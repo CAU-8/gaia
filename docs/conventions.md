@@ -1,4 +1,4 @@
-# B-PCG 개발 규칙
+# Gaia 개발 규칙
 
 > 세 사람이 한 저장소를 함께 고치면, 이름과 단위를 저마다 다르게 쓰거나 같은 설정에서 컴퓨터마다 다른 결과가 나오기 쉽습니다. 이 파일은 그런 일을 막는 규칙을 모으고, 규칙마다 어기면 무엇이 깨지는지 적습니다. 하루 일하는 순서(브랜치, PR, 리뷰)는 [CONTRIBUTING.md](../CONTRIBUTING.md)에, 글 쓰는 법은 [CLAUDE.md](../CLAUDE.md)와 [Humanize.md](../Humanize.md)에 있습니다.
 
@@ -10,32 +10,32 @@
 
 | 항목 | 규칙 | 자세히 |
 |---|---|---|
-| 이름 | 폴더·GitHub 저장소·배포 이름은 `b-pcg`. C# 네임스페이스는 `Bpcg`, 파이썬 import 이름은 `bpcg_studio`(스튜디오, 매개변수를 바꿔 행성을 다시 만들고 결과를 지도로 보는 브라우저 도구), 명령 이름은 `bpcg` | 2절 |
-| C# | .NET SDK 10(`global.json`), net10.0. 생성기 `src/Bpcg`, 콘솔 `src/Bpcg.Cli`, 결과 그림 `src/Bpcg.Figures`, 엔진 `engine/`. NuGet 잠금 파일(`packages.lock.json`)을 커밋합니다 | 1·11절 |
+| 이름 | 폴더·GitHub 저장소·배포 이름은 `gaia`. C# 네임스페이스는 `Gaia`, 파이썬 import 이름은 `gaia_studio`(스튜디오, 매개변수를 바꿔 행성을 다시 만들고 결과를 지도로 보는 브라우저 도구), 명령 이름은 `gaia` | 2절 |
+| C# | .NET SDK 10(`global.json`), net10.0. 생성기 `src/Gaia`, 콘솔 `src/Gaia.Cli`, 결과 그림 `src/Gaia.Figures`, 엔진 `engine/`. NuGet 잠금 파일(`packages.lock.json`)을 커밋합니다 | 1·11절 |
 | 파이썬 | 스튜디오·검사·분석·도구용. 3.13 고정(`.python-version`). uv(파이썬 버전과 패키지를 한 번에 맞춰 설치하는 도구)로만 설치하고 `uv.lock`을 커밋합니다 | 11절 |
 | 언어 | 변수·함수·파일 이름은 영어. 주석·docstring·문서·커밋·PR은 한국어(합니다체). README 첫 문단만 영어 요약. 글 쓰는 법은 [CLAUDE.md](../CLAUDE.md)와 [Humanize.md](../Humanize.md) | 13절 |
 | 스타일 | C#은 `dotnet format`(`.editorconfig`, 경고는 오류). 파이썬은 `ruff format` + `ruff check`(한 줄 100자). CI(GitHub가 PR마다 자동으로 돌리는 빌드·시험)가 통과해야 합칩니다 | 5절 |
 | 단위 | SI에 시간만 연(yr): m, yr, m/yr, m³/yr, kg/m³. 각도는 안에서 라디안, 입출력에서만 도 | 3절 |
 | 격자 | 가이드 1장 큐브스피어(주사위 여섯 면을 부풀려 공 모양으로 만든 격자) 규칙. `n`은 면 한 변의 칸 수, `n_cells = 6·n²`, 칸 번호 `c = f·n² + j·n + i` | 4절 |
-| 경로 | 코드에 절대 경로를 쓰지 않습니다. C#은 `Bpcg.Core.Paths`, 파이썬은 `bpcg_studio.paths`로만 찾습니다 | 8절 |
+| 경로 | 코드에 절대 경로를 쓰지 않습니다. C#은 `Gaia.Core.Paths`, 파이썬은 `gaia_studio.paths`로만 찾습니다 | 8절 |
 | 데이터 | `data/`는 올리지 않습니다(README와 manifest만). 커밋하는 바이너리는 1 MB 이하 | 8절 |
 | 라이선스 | 코드와 문서는 MIT(`LICENSE`). 다른 프로젝트에서 옮겨 온 코드와 진짜 지구 자료에서 잘라 온 파일은 `THIRD_PARTY_NOTICES.md`에 적습니다 | 9절 |
 | 라이선스 격리 | GPL 도구(fastscapelib, TopoToolbox, pysheds, richdem)는 `analysis/`에서만 import합니다. ruff가 막습니다 | 9절 |
-| 재현성 | 생성기의 난수와 노이즈(무작위 값을 매끈하게 겹쳐 만든 높이 무늬)는 시드(난수 계산기가 출발점으로 삼는 번호)를 받은 정수 해시(`Bpcg.Core.Hashing`)로만. `System.Random`은 쓰지 않음 | 6절 |
+| 재현성 | 생성기의 난수와 노이즈(무작위 값을 매끈하게 겹쳐 만든 높이 무늬)는 시드(난수 계산기가 출발점으로 삼는 번호)를 받은 정수 해시(`Gaia.Core.Hashing`)로만. `System.Random`은 쓰지 않음 | 6절 |
 | git | main 직접 커밋 금지. 기능 브랜치 → PR → 리뷰 1명 → squash 합치기 | 10절 |
 | 커밋 메시지 | `종류(범위): 한국어 요약`. 예: `feat(hydro): 우선순위 홍수 채우기 추가` | 10절 |
 
 ## 1. 폴더 구조
 
-새 파일을 어디에 둘지는 이 그림에서 찾습니다. 그림의 '사슬'은 기능을 묶는 원인-결과 줄 셋(1 뼈대, 2 조각, 3 내부)입니다. '가이드'는 맨 처음 설계안 [planet_guide.md](guide/planet_guide.md)이고, '콘솔'은 명령줄 프로그램 `bpcg`입니다.
+새 파일을 어디에 둘지는 이 그림에서 찾습니다. 그림의 '사슬'은 기능을 묶는 원인-결과 줄 셋(1 뼈대, 2 조각, 3 내부)입니다. '가이드'는 맨 처음 설계안 [planet_guide.md](guide/planet_guide.md)이고, '콘솔'은 명령줄 프로그램 `gaia`입니다.
 
 ```text
-b-pcg/
-├── Bpcg.slnx            C# 솔루션 (src/Bpcg, src/Bpcg.Cli, src/Bpcg.Figures, engine, tests/Bpcg.Tests)
+gaia/
+├── Gaia.slnx            C# 솔루션 (src/Gaia, src/Gaia.Cli, src/Gaia.Figures, engine, tests/Gaia.Tests)
 ├── Directory.Build.props, global.json, .editorconfig   C# 공통 설정
 ├── LICENSE, THIRD_PARTY_NOTICES.md   이 저장소의 라이선스(MIT)와, 옮겨 온 코드·잘라 온 자료의 목록
 ├── src/
-│   ├── Bpcg/            생성기 본체 (C# 라이브러리, Godot에 의존하지 않음)
+│   ├── Gaia/            생성기 본체 (C# 라이브러리, Godot에 의존하지 않음)
 │   │   ├── Core/        격자·이웃·거리·행성 상수·노이즈·설정·경로 (가이드 1장, 공통 뼈대)
 │   │   ├── IO/          npy·npz·JSON·TOML 읽기·쓰기
 │   │   ├── Numerics/    scipy 대신 직접 짠 수치 함수 (KD-tree, ndimage 등)
@@ -50,13 +50,13 @@ b-pcg/
 │   │   ├── Metrics/     점수표(만든 지형이 물리 법칙과 지구 통계에 맞는지 채점한 표) 지표
 │   │   ├── Compare/     기존 지형 생성 방법론과 같은 시드로 비교 (docs/compare.md)
 │   │   └── Pipeline.cs, Runs.cs   생성 순서, 실행 단위 (콘솔과 엔진이 같이 씀)
-│   ├── Bpcg.Cli/        콘솔 bpcg planet·hero·bake·all·compare·figures
-│   ├── Bpcg.Figures/    결과 그림(축·글자·색 막대가 붙은 PNG). ScottPlot·SkiaSharp·PureHDF 를 씀
-│   └── bpcg_studio/     웹 스튜디오 (파이썬). 계산은 C# 콘솔을 불러 시킴
+│   ├── Gaia.Cli/        콘솔 gaia planet·hero·bake·all·compare·figures
+│   ├── Gaia.Figures/    결과 그림(축·글자·색 막대가 붙은 PNG). ScottPlot·SkiaSharp·PureHDF 를 씀
+│   └── gaia_studio/     웹 스튜디오 (파이썬). 계산은 C# 콘솔을 불러 시킴
 ├── engine/              Godot(3D 세계를 보여 주는 오픈소스 게임 엔진) 4.7.2 .NET 프로젝트. 처음 화면에서 생성하고, 구운 파일을 보여 줌
-├── tests/               pytest: C# 콘솔·엔진 결과 검사. Bpcg.Tests/: C# 단위·golden 대조 시험
+├── tests/               pytest: C# 콘솔·엔진 결과 검사. Gaia.Tests/: C# 단위·golden 대조 시험
 ├── analysis/            한 번 돌리는 연구 스크립트(파이썬). GPL 도구 허용
-├── tools/               설치 전에도 도는 스크립트 (자료 받기, 환경 점검). ComputeBench/ 는 계산 속도를 비교하는 C# 도구 (Bpcg.slnx 밖)
+├── tools/               설치 전에도 도는 스크립트 (자료 받기, 환경 점검). ComputeBench/ 는 계산 속도를 비교하는 C# 도구 (Gaia.slnx 밖)
 ├── scripts/             설치 스크립트 (setup.sh, setup.ps1)
 ├── configs/             planets/(행성 값), profiles/(해상도), learned/(맞춘 값), compare/(방법 비교 설정)
 ├── docs/                규칙, 개발 단계, 설계도(원본), 가이드, 그림, 라이선스 원문
@@ -75,21 +75,21 @@ Core, IO, Numerics → Planet, Geology, Hydro → Landscape → Subsurface → H
 
 - **`Metrics`.** 점수표 지표를 재는 `Metrics`는 어느 폴더든 쓸 수 있습니다. 다만 생성 단계 안에서 `Metrics`를 부르는 곳은 점수표를 만드는 `Pipeline`뿐입니다.
 - **`Compare`.** 기존 지형 생성 방법과 견주는 도구라, 생성 단계 어디서도 부르지 않습니다. `Compare`는 평면 히어로(`Hero`), 물길(`Hydro`), 색표(`Bake`)를 씁니다.
-- **콘솔과 엔진.** `src/Bpcg.Cli`와 `engine/`은 `src/Bpcg`를 참조하고, `src/Bpcg`는 둘을 모릅니다. 그래서 생성기는 Godot 없이 콘솔과 시험에서 돕니다.
-- **결과 그림.** `src/Bpcg.Figures`는 `src/Bpcg`를 참조하고, 콘솔만 `src/Bpcg.Figures`를 참조합니다. 엔진이 그림용 네이티브 라이브러리(SkiaSharp)를 싣지 않게 막기 위해서입니다.
-- **파이썬.** `bpcg_studio`, `analysis/`, `tools/`, `tests/`는 C#을 콘솔 명령으로만 부르고, C# 결과 파일을 읽습니다. 파이썬 쪽에는 생성기 코드가 없습니다([history.md](history.md)의 2026-10-03 줄).
-- **스튜디오.** `src/bpcg_studio`는 `analysis/`와 `tools/`를 import하지 않습니다. `analysis/`는 GPL 도구를 import해도 되는 곳이라, 스튜디오가 그곳을 import하면 9절의 라이선스 격리가 깨집니다.
+- **콘솔과 엔진.** `src/Gaia.Cli`와 `engine/`은 `src/Gaia`를 참조하고, `src/Gaia`는 둘을 모릅니다. 그래서 생성기는 Godot 없이 콘솔과 시험에서 돕니다.
+- **결과 그림.** `src/Gaia.Figures`는 `src/Gaia`를 참조하고, 콘솔만 `src/Gaia.Figures`를 참조합니다. 엔진이 그림용 네이티브 라이브러리(SkiaSharp)를 싣지 않게 막기 위해서입니다.
+- **파이썬.** `gaia_studio`, `analysis/`, `tools/`, `tests/`는 C#을 콘솔 명령으로만 부르고, C# 결과 파일을 읽습니다. 파이썬 쪽에는 생성기 코드가 없습니다([history.md](history.md)의 2026-10-03 줄).
+- **스튜디오.** `src/gaia_studio`는 `analysis/`와 `tools/`를 import하지 않습니다. `analysis/`는 GPL 도구를 import해도 되는 곳이라, 스튜디오가 그곳을 import하면 9절의 라이선스 격리가 깨집니다.
 
 ### 무엇을 어디에 두나
 
 - **계산과 파일을 나눕니다.** 계산 함수(과학)는 파일을 읽거나 쓰지 않습니다. 읽기는 `IO`·`Bake/Bundle`, 쓰기는 `Bake`·`Runs.cs`에서만 합니다(비교 도구 `Compare` 는 자기 결과 폴더만 씀). 그래서 시험은 배열만 넘겨 계산 함수를 부를 수 있고, 콘솔과 엔진은 같은 계산을 한 뒤 결과를 쓰는 폴더만 다릅니다(8절).
-- **계산은 `src/Bpcg`에만 둡니다.** 엔진(`engine/Scripts`)에는 Godot 자료형으로 바꾸어 보여 주는 코드만 둡니다. 엔진 안 생성 결과가 콘솔 결과와 바이트까지 같아야 하기 때문입니다(12절).
+- **계산은 `src/Gaia`에만 둡니다.** 엔진(`engine/Scripts`)에는 Godot 자료형으로 바꾸어 보여 주는 코드만 둡니다. 엔진 안 생성 결과가 콘솔 결과와 바이트까지 같아야 하기 때문입니다(12절).
 - **긴 파일.** 파일 하나가 500줄을 넘으면 여러 파일로 나눌지 검토합니다.
-- **실험 코드.** `analysis/`에서 시작하고, 시험을 붙여 `src/Bpcg`로 옮깁니다. `src/Bpcg`의 코드는 시험이 있어야 '완료'로 칩니다(7절).
+- **실험 코드.** `analysis/`에서 시작하고, 시험을 붙여 `src/Gaia`로 옮깁니다. `src/Gaia`의 코드는 시험이 있어야 '완료'로 칩니다(7절).
 
 ## 2. 이름 짓기
 
-폴더·GitHub 저장소·배포 이름은 `b-pcg`입니다. C# 네임스페이스는 `Bpcg`, 파이썬 import 이름은 `bpcg_studio`(스튜디오), 명령 이름은 `bpcg`입니다(예: `uv run bpcg all`).
+폴더·GitHub 저장소·배포 이름은 `gaia`입니다. C# 네임스페이스는 `Gaia`, 파이썬 import 이름은 `gaia_studio`(스튜디오), 명령 이름은 `gaia`입니다(예: `uv run gaia all`).
 
 C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경고를 오류로 세므로, 어기면 빌드가 실패합니다. 파이썬 이름은 자동으로 검사하지 않습니다.
 
@@ -102,13 +102,13 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
 | 파이썬 모듈·함수·변수 | snake_case, 함수는 동사로 시작 | `hero_grid_size`, `load_bundle` |
 | 필드·설정 키·파일 이름 | snake_case (묶음·TOML·JSON 형식 그대로) | `z_m`, `is_ocean`, `rivers.min_discharge_m3_per_s` |
 | 참·거짓 | `Is`·`Has`(C#, 인자는 `is`·`has`), `is_`·`has_`(파이썬, 필드)로 시작 | `Corridor.HasBeds`, 인자 `isOcean`, 필드 `is_ocean` |
-| 테스트 | C# `tests/Bpcg.Tests/<폴더>/<모듈>Tests.cs`, pytest `tests/test_<대상>.py`, `test_<무엇이_어떻다>` | `Core/CubesphereTests.cs`, `test_drainage_area_is_accumulated_area` |
+| 테스트 | C# `tests/Gaia.Tests/<폴더>/<모듈>Tests.cs`, pytest `tests/test_<대상>.py`, `test_<무엇이_어떻다>` | `Core/CubesphereTests.cs`, `test_drainage_area_is_accumulated_area` |
 | 브랜치 | `종류/짧은-영어-설명` | `feat/priority-flood`, `fix/seam-areas` |
 
 - **지역 변수에 규칙을 두지 않는 까닭.** 옛 Python 판 이름과 수식 기호(z, Q, A, k_s …)를 그대로 쓰기 위해서입니다(`.editorconfig` 주석).
 - **필드·설정 키.** C#과 스튜디오(파이썬)가 같은 파일을 같은 이름으로 읽습니다. 그래서 한쪽 형식에 맞춰 이름을 바꾸지 않고, 묶음·TOML·JSON에 적힌 이름을 그대로 씁니다.
-- **참·거짓.** 이름만 보고 참·거짓 값인지 알 수 있습니다. 다만 묶음 필드 가운데 `bare_rock`, `fan`, `dam`, `lake_closed`, `not_steady`는 참·거짓 값인데 `is_`로 시작하지 않습니다. C# 필드 표(`src/Bpcg/Core/Fields.cs`)와 스튜디오 필드 표(`src/bpcg_studio/fields.py`)가 같은 이름을 쓰므로, 바꾸려면 두 곳을 같은 PR에서 고칩니다.
-- **테스트.** `<폴더>`는 `src/Bpcg`의 폴더 이름입니다. pytest는 `test_`로 시작하는 파일과 함수를 찾아 돌립니다.
+- **참·거짓.** 이름만 보고 참·거짓 값인지 알 수 있습니다. 다만 묶음 필드 가운데 `bare_rock`, `fan`, `dam`, `lake_closed`, `not_steady`는 참·거짓 값인데 `is_`로 시작하지 않습니다. C# 필드 표(`src/Gaia/Core/Fields.cs`)와 스튜디오 필드 표(`src/gaia_studio/fields.py`)가 같은 이름을 쓰므로, 바꾸려면 두 곳을 같은 PR에서 고칩니다.
+- **테스트.** `<폴더>`는 `src/Gaia`의 폴더 이름입니다. pytest는 `test_`로 시작하는 파일과 함수를 찾아 돌립니다.
 - **브랜치.** 종류는 커밋 종류와 같습니다([CONTRIBUTING.md](../CONTRIBUTING.md) '커밋 종류').
 
 ### 수식 기호
@@ -144,12 +144,12 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
 
 행성 겉은 큐브스피어로 칸을 나눕니다. 위도·경도 격자와 달리 극에서 칸이 몰리지 않습니다. 기호는 이렇게 읽습니다: `f`는 면 번호(0~5), `n`은 면 한 변의 칸 수, `i`·`j`는 면 안에서 칸의 가로·세로 위치(0~n−1), `c`는 행성 전체의 칸 번호입니다.
 
-- **면 기저.** 면 방향의 기준은 `Bpcg.Core.Cubesphere`의 `FaceU`, `FaceV`, `FaceN`입니다([가이드](guide/planet_guide.md) 1장 표, 오른손 좌표계 u×v = n). u·v는 면 위의 두 방향이고, n은 면이 바라보는 바깥 방향입니다. 묶음 manifest(결과 폴더의 목차 파일)에도 이 표를 그대로 씁니다. 엔진과 생성기가 같은 표를 읽어야, 면 방향을 서로 다르게 해석해 면 경계에 이음새가 생기는 일이 없습니다(가이드 8장).
+- **면 기저.** 면 방향의 기준은 `Gaia.Core.Cubesphere`의 `FaceU`, `FaceV`, `FaceN`입니다([가이드](guide/planet_guide.md) 1장 표, 오른손 좌표계 u×v = n). u·v는 면 위의 두 방향이고, n은 면이 바라보는 바깥 방향입니다. 묶음 manifest(결과 폴더의 목차 파일)에도 이 표를 그대로 씁니다. 엔진과 생성기가 같은 표를 읽어야, 면 방향을 서로 다르게 해석해 면 경계에 이음새가 생기는 일이 없습니다(가이드 8장).
 - **칸 번호.** `c = f·n² + j·n + i`입니다. i는 u 방향, j는 v 방향 위치입니다. 예를 들어 n = 512이면 둘째 면(f = 1)의 첫 칸은 c = 1·512² = 262,144이고, 칸은 모두 6·512² = 1,572,864개(157만 개)입니다.
 - **칸 중심.** 면 위 좌표는 −1에서 1까지이고, 칸 중심은 `a_i = -1 + (2i+1)/n`입니다. 예를 들어 n = 4이면 칸 중심은 −0.75, −0.25, 0.25, 0.75입니다.
 - **배열 모양.** 칸마다 하나인 값은 `(n_cells,)` 평평한 배열로 저장합니다. 면별로 볼 때만 `reshape(6, n, n)`으로 `[f, j, i]`를 씁니다. 칸 번호 공식과 같은 순서라, 평평한 배열을 그대로 접을 수 있습니다.
 - **경위도.** 입출력 경계(설정의 히어로 위치, 지구본·스튜디오 표시)에서만 씁니다(도 단위). 안쪽은 단위 벡터(행성 중심에서 겉의 점을 가리키는 길이 1인 화살표)입니다.
-- **엔진 좌표.** 굽기(`Bpcg.Bake`)가 회랑 기준점에서 지역 좌표로 바꿔 굽습니다. Godot 좌표는 X = 동, Y = 위, Z = 남입니다. 기준점은 manifest에 적습니다. 자세한 형식은 [engine/README.md](../engine/README.md)에 있습니다.
+- **엔진 좌표.** 굽기(`Gaia.Bake`)가 회랑 기준점에서 지역 좌표로 바꿔 굽습니다. Godot 좌표는 X = 동, Y = 위, Z = 남입니다. 기준점은 manifest에 적습니다. 자세한 형식은 [engine/README.md](../engine/README.md)에 있습니다.
     - 기준점을 원점으로 삼으면 좌표 숫자가 작아집니다. Godot 공식 빌드는 float32를 쓰는데, float32는 행성 중심에서 6,371 km 떨어진 점의 위치를 0.5 m 단위로만 담습니다.
 
 ## 5. 코드 스타일
@@ -158,7 +158,7 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
     - 저장소 맨 위 `.editorconfig`와 `Directory.Build.props`가 기준입니다. 경고는 오류이고, 빌드 중에 코드 스타일을 검사합니다.
     - 검사하는 규칙: `int`·`double` 같은 기본형과 배열에는 `var`를 쓰지 않음, 중괄호 늘 씀, nullable 켬(null이 될 수 있는 값을 형식에 표시하는 C# 기능), private 필드는 `_camelCase`.
     - 기본형에 `var`를 쓰지 않아야 숫자 형식(float·double·long)이 코드에서 바로 보입니다(`.editorconfig` 주석).
-    - PR 전에 `dotnet format Bpcg.slnx --verify-no-changes`를 통과시킵니다. CI의 `csharp` 작업이 같은 명령을 돌리고, 어긋나면 PR을 합칠 수 없습니다. 고치려면 `dotnet format Bpcg.slnx`를 돌립니다.
+    - PR 전에 `dotnet format Gaia.slnx --verify-no-changes`를 통과시킵니다. CI의 `csharp` 작업이 같은 명령을 돌리고, 어긋나면 PR을 합칠 수 없습니다. 고치려면 `dotnet format Gaia.slnx`를 돌립니다.
 - **파이썬 포맷과 린트.** 저장할 때 `ruff format`을 돌리고, `ruff check`를 통과시킵니다(설정은 `pyproject.toml`). CI의 `lint` 작업이 `ruff check`와 `ruff format --check`를 돌립니다.
 - **설명 주석.** 다른 곳에서 부르는 형·메서드에는 `/// <summary>`를 붙입니다(파이썬은 타입 힌트와 docstring). 첫 줄에 한 문장 요약을 쓰고, 단위와 배열 모양을 적습니다. 배열 형식만 보고는 단위와 모양을 알 수 없고, 리뷰에서도 단위가 있는지 봅니다.
 
@@ -171,7 +171,7 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
 
 - **주석.** '무엇'보다 '왜'를 씁니다. 무엇을 하는지는 코드에 보이지만, 왜 그렇게 하는지는 보이지 않습니다. 근거가 논문이면 `// Yuan 2019 식 (7)`처럼 출처를 남깁니다. 그래야 다른 사람이 원문과 맞대어 확인할 수 있습니다.
 - **병렬.** 같은 시드면 몇 개의 코어로 돌려도 같은 행성이 나와야 합니다(6절). 그런데 소수 덧셈은 순서에 따라 마지막 자리가 달라집니다. 예를 들어 double로 (0.1 + 0.2) + 0.3은 0.6000000000000001이고, 0.1 + (0.2 + 0.3)은 0.6입니다. 그래서 병렬은 이렇게만 씁니다.
-    - 병렬 반복은 .NET의 `Parallel.For`를 바로 부르지 않고, `Bpcg.Core.Parallelism`의 `For`·`ForChunks`·`ForTasks`·`ForEach`·`ForCoarse`·`ForLevels`로 씁니다. 이 함수들은 설정 `profile.compute.numba_threads`로 정한 스레드 수를 지키고, 병렬 반복 안에서 다시 부른 반복은 한 스레드로 돌립니다.
+    - 병렬 반복은 .NET의 `Parallel.For`를 바로 부르지 않고, `Gaia.Core.Parallelism`의 `For`·`ForChunks`·`ForTasks`·`ForEach`·`ForCoarse`·`ForLevels`로 씁니다. 이 함수들은 설정 `profile.compute.numba_threads`로 정한 스레드 수를 지키고, 병렬 반복 안에서 다시 부른 반복은 한 스레드로 돌립니다.
     - 이 함수들은 반복 안에서 예외가 나면, .NET이 여러 스레드의 예외를 묶어 던지는 `AggregateException` 대신 원래 예외를 다시 던집니다. 그래서 스레드 수가 달라도 예외의 형이 같고, 부르는 쪽의 `catch`가 똑같이 동작합니다.
     - 칸마다 독립이고 경쟁 조건이 없는 계산에만 씁니다. 경쟁 조건은 여러 스레드가 같은 자리를 동시에 읽고 써서 결과가 실행마다 달라지는 현상입니다. 다만 `ForLevels`는 솔버가 출구에서 상류로 높이를 쌓을 때처럼, 아래 칸이 끝나야 위 칸을 계산할 수 있는 일에 씁니다. 출구에서 같은 칸 수만큼 떨어진 칸들(한 층)끼리만 동시에 돌리므로, 같은 층 안의 칸끼리만 독립이면 됩니다.
     - 합처럼 순서에 따라 값이 달라지는 계산은 병렬로 나누지 않거나, 나눈 순서를 고정해 결과가 늘 같게 합니다.
@@ -185,23 +185,23 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
 같은 설정과 시드로 돌리면, 몇 개의 코어로 돌려도 같은 행성이 나와야 합니다. 같은 운영체제와 같은 종류의 CPU에서는 결과 파일이 바이트까지 같습니다. 운영체제가 다르면 지수·로그 같은 계산의 마지막 자리가 운영체제의 수학 라이브러리를 따라 달라, 값이 아주 조금 다를 수 있습니다.
 
 - **설정 파일.** 값은 `configs/`의 TOML에서 읽습니다. 행성 값은 `planets/`, 해상도는 `profiles/`, 맞춘 값은 `learned/`에 둡니다. 코드 안에 숫자를 흩어 두지 않습니다. 값이 설정 파일에 있어야 `--set 키=값`으로 코드를 고치지 않고 바꿔 돌릴 수 있고, 결과의 manifest에 쓴 값이 남습니다.
-- **난수와 노이즈.** 지형 모양을 바꾸는 노이즈와 노드 흔들기는 시드를 받은 정수 해시(`Bpcg.Core.Hashing`의 SplitMix64)로 만듭니다. 정수 해시는 같은 수를 넣으면 늘 같은 수를 내는 계산입니다.
+- **난수와 노이즈.** 지형 모양을 바꾸는 노이즈와 노드 흔들기는 시드를 받은 정수 해시(`Gaia.Core.Hashing`의 SplitMix64)로 만듭니다. 정수 해시는 같은 수를 넣으면 늘 같은 수를 내는 계산입니다.
     - `System.Random`은 .NET 판마다 수열이 달라질 수 있어서 쓰지 않습니다.
     - 맥과 연구실 PC가 같은 무작위 값을 쓰려면 해시가 필요합니다.
-- **기록.** 생성 결과의 manifest에는 git 커밋, 그때 `src/`·`configs/`에 커밋하지 않은 변경이 있었는지(`git_dirty`, git이 없으면 null), 설정 파일 내용, 시드, bpcg 버전을 적습니다. 그래서 결과 폴더만 보고도 어떤 코드와 설정으로 만들었는지 알 수 있습니다.
+- **기록.** 생성 결과의 manifest에는 git 커밋, 그때 `src/`·`configs/`에 커밋하지 않은 변경이 있었는지(`git_dirty`, git이 없으면 null), 설정 파일 내용, 시드, gaia 버전을 적습니다. 그래서 결과 폴더만 보고도 어떤 코드와 설정으로 만들었는지 알 수 있습니다.
 - **설정 해시.** manifest의 `config_digest`는 설정 내용으로 만든 12글자 값입니다. 두 결과의 설정 해시와 시드가 같으면 같은 설정으로 만든 결과입니다.
     - 결과 파일을 바꾸지 않는 키는 빼고 셉니다(`Config.DigestIgnoredKeys`). 지금은 스레드 수 `profile.compute.numba_threads` 하나입니다. 위에 적은 대로 스레드 수가 달라도 결과 파일은 바이트까지 같기 때문입니다. 그래서 스레드 수만 다른 두 실행은 설정 해시가 같습니다.
-    - 키를 더 빼려면, 그 키만 바꿔 돌린 결과 파일이 바이트까지 같은지 시험으로 먼저 보입니다. 그리고 C#의 `Config.DigestIgnoredKeys`와 스튜디오의 `DIGEST_IGNORED_KEYS`(`src/bpcg_studio/config.py`)를 함께 고칩니다.
+    - 키를 더 빼려면, 그 키만 바꿔 돌린 결과 파일이 바이트까지 같은지 시험으로 먼저 보입니다. 그리고 C#의 `Config.DigestIgnoredKeys`와 스튜디오의 `DIGEST_IGNORED_KEYS`(`src/gaia_studio/config.py`)를 함께 고칩니다.
     - 히어로·회랑·지구본의 manifest는 만들 때 읽은 위 단계 묶음의 설정 해시와 시드도 적습니다(`parent`). 명령줄과 스튜디오는 이 값으로 같은 실행 폴더의 묶음이 같은 실행에서 나왔는지 확인합니다([pipeline.md](pipeline.md) 11장 '실행 폴더').
 
 ## 7. 테스트
 
 - **도구와 위치.** 두 겹입니다.
-    - C# 단위 시험: `tests/Bpcg.Tests/`(xunit v3). 함수 하나를 golden 자료와 비트 단위로 맞대어 봅니다. golden 자료는 옛 Python 판이 만든 기준 결과이고, `tests/golden/data/`에 있습니다(큰 사례는 `out/golden/`). C# 판이 옛 Python 판과 같은 답을 내는지 확인합니다. `dotnet test --solution Bpcg.slnx`로 돕니다. 큰 사례가 없으면 그 시험만 건너뜁니다.
-    - 결과 검사: `tests/test_<대상>.py`(pytest). C# 콘솔(`bpcg all` 등)이 쓴 묶음·굽기 파일을 읽어 불변식(물은 아래로, 넓이 합, 형식 약속)을 봅니다. 엔진은 `tests/test_engine.py`가 Godot을 띄워 봅니다.
-- **출력이 바뀌었는지 보는 시험.** `tests/Bpcg.Tests/RunDigestTests.cs`가 tiny 프로필·시드 0으로 전체 단계를 돌리고, 결과 파일 133개의 지문(SHA-256)을 `tests/fixtures/run_digest_tiny_seed0.json`과 비교합니다. 코드를 고친 뒤 결과가 한 바이트라도 달라지면 바뀐 파일 이름과 함께 실패합니다. 출력을 일부러 바꾼 PR은 `BPCG_UPDATE_DIGEST=1 dotnet test --solution Bpcg.slnx`로 지문 파일을 다시 써서 함께 올립니다([tests/fixtures/README.md](../tests/fixtures/README.md)).
+    - C# 단위 시험: `tests/Gaia.Tests/`(xunit v3). 함수 하나를 golden 자료와 비트 단위로 맞대어 봅니다. golden 자료는 옛 Python 판이 만든 기준 결과이고, `tests/golden/data/`에 있습니다(큰 사례는 `out/golden/`). C# 판이 옛 Python 판과 같은 답을 내는지 확인합니다. `dotnet test --solution Gaia.slnx`로 돕니다. 큰 사례가 없으면 그 시험만 건너뜁니다.
+    - 결과 검사: `tests/test_<대상>.py`(pytest). C# 콘솔(`gaia all` 등)이 쓴 묶음·굽기 파일을 읽어 불변식(물은 아래로, 넓이 합, 형식 약속)을 봅니다. 엔진은 `tests/test_engine.py`가 Godot을 띄워 봅니다.
+- **출력이 바뀌었는지 보는 시험.** `tests/Gaia.Tests/RunDigestTests.cs`가 tiny 프로필·시드 0으로 전체 단계를 돌리고, 결과 파일 133개의 지문(SHA-256)을 `tests/fixtures/run_digest_tiny_seed0.json`과 비교합니다. 코드를 고친 뒤 결과가 한 바이트라도 달라지면 바뀐 파일 이름과 함께 실패합니다. 출력을 일부러 바꾼 PR은 `GAIA_UPDATE_DIGEST=1 dotnet test --solution Gaia.slnx`로 지문 파일을 다시 써서 함께 올립니다([tests/fixtures/README.md](../tests/fixtures/README.md)).
 - **지문 시험이 보지 못하는 기능을 켠 시험.** tiny 프로필·시드 0에는 석회암 땅에서 땅속으로 사라지는 개울, 그 개울이 들어가는 구멍(싱크홀)에서 샘까지의 동굴 통로, 증발이 많아 넘치지 못하는 호수가 생기지 않습니다. 그래서 이 기능들이 바뀌어도 지문 시험은 잡지 못합니다.
-    - `tests/Bpcg.Tests/FeatureRunTests.cs`가 tiny 프로필에 설정 다섯 개를 덮어써(`FeatureRun.Overrides`) 세 기능이 생기게 합니다. 행성과 히어로 유역(행성에서 고른 강 유역 하나를 더 촘촘한 칸으로 다시 계산한 땅)을 메모리에서 만들고, 파일은 쓰지 않습니다.
+    - `tests/Gaia.Tests/FeatureRunTests.cs`가 tiny 프로필에 설정 다섯 개를 덮어써(`FeatureRun.Overrides`) 세 기능이 생기게 합니다. 행성과 히어로 유역(행성에서 고른 강 유역 하나를 더 촘촘한 칸으로 다시 계산한 땅)을 메모리에서 만들고, 파일은 쓰지 않습니다.
     - 정확한 값 대신 성질을 봅니다. 예를 들어 땅속으로 사라진 물과 샘에서 다시 솟은 물의 합이 같은지, 넘치지 못하는 호수가 들어오는 물보다 많이 증발시키지 않는지 봅니다. 그래서 기능을 고쳐 값이 바뀌어도, 성질을 지키면 시험은 그대로 통과합니다.
     - 시험 세 개가 행성·히어로 유역·동굴 통로 그물을 함께 만들어 맥북 에어 M3에서 0.8~1.2초 걸립니다(다른 작업이 함께 돌던 상태, 2026-11-26).
 - **표시(marker).** 시험에 붙여 언제 돌지를 정하는 이름표입니다.
@@ -211,7 +211,7 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
     | `slow` | 모든 시험이 같이 쓰는 tiny 실행 말고 C# 실행을 따로 돌려 몇 초 넘게 걸림. 손으로 빠르게 확인할 때 `uv run pytest -m "not slow"`로 뺌 |
     | `godot` | Godot .NET 판과 dotnet이 필요함, 없으면 건너뜀 (`tests/test_engine.py`) |
 
-    `slow`는 시험 다섯 개에 붙어 있습니다. 스레드 수를 바꿔 돌린 결과 비교, ETOPO 없이 그린 결과 그림, 평면 히어로 크기 바꾸기, 방법 비교 서버, 파이썬 입구 `bpcg` 입니다. 다른 코드가 읽는 기록 줄을 보는 시험에는 붙이지 않습니다. 예를 들어 결과 그림의 마지막 줄 `그림을 썼습니다`는 스튜디오 진행률이 읽으므로, 그 줄을 보는 `test_figures_results_writes_every_figure`는 빠른 확인에 남깁니다. CI는 표시와 상관없이 모든 파이썬 시험을 돌립니다(`uv run pytest`). C# 시험은 CI의 `csharp` 작업(macOS)이 돌립니다. golden 비트 일치는 macOS arm64에서 확인했습니다. golden 자료는 macOS arm64의 Python이 만든 값이고, 삼각함수 같은 계산은 운영체제의 수학 라이브러리(libm)를 따르기 때문입니다(`.github/workflows/ci.yml` 주석).
+    `slow`는 시험 다섯 개에 붙어 있습니다. 스레드 수를 바꿔 돌린 결과 비교, ETOPO 없이 그린 결과 그림, 평면 히어로 크기 바꾸기, 방법 비교 서버, 파이썬 입구 `gaia` 입니다. 다른 코드가 읽는 기록 줄을 보는 시험에는 붙이지 않습니다. 예를 들어 결과 그림의 마지막 줄 `그림을 썼습니다`는 스튜디오 진행률이 읽으므로, 그 줄을 보는 `test_figures_results_writes_every_figure`는 빠른 확인에 남깁니다. CI는 표시와 상관없이 모든 파이썬 시험을 돌립니다(`uv run pytest`). C# 시험은 CI의 `csharp` 작업(macOS)이 돌립니다. golden 비트 일치는 macOS arm64에서 확인했습니다. golden 자료는 macOS arm64의 Python이 만든 값이고, 삼각함수 같은 계산은 운영체제의 수학 라이브러리(libm)를 따르기 때문입니다(`.github/workflows/ci.yml` 주석).
 - **허용 오차.** 허용 오차(얼마나 틀려도 통과로 볼지)에는 근거를 주석으로 남깁니다. 예: `# 가이드 1장: 면적 합 상대 오차 < 1e-12`(1e-12는 1조분의 1). 리뷰에서 이 근거를 봅니다([CONTRIBUTING.md](../CONTRIBUTING.md) '리뷰할 때 확인하는 항목').
 - **시험 자료.** `tests/fixtures/`에 1 MB 이하로 두고, 출처를 `tests/fixtures/README.md`에 적습니다. 예를 들어 가봉 로페 숲의 30 m 지형 조각 `lope_tile512_30m.npz`는 약 0.87 MB입니다. 공개 저장소라 커밋하는 바이너리를 작게 둡니다(8절).
 - **GPL 도구와 비교.** `analysis/`에서 미리 계산해 결과만 `tests/fixtures/`에 저장합니다. 테스트는 GPL 도구를 import하지 않고 저장된 결과와 비교만 합니다. 9절의 라이선스 격리 때문입니다.
@@ -232,28 +232,28 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
 - **커밋하는 파일.** 원자료, zip, GeoTIFF, GeoJSON, 큰 npz는 커밋하지 않습니다. 커밋하는 바이너리는 시험 자료와 문서 근거용 작은 결과(각 1 MB 이하)뿐입니다. 그보다 큰 파일은 먼저 팀에 묻습니다(큰 파일을 저장소 밖에 두는 Git LFS는 아직 쓰지 않음).
     - 저장소는 공개입니다. 설계도 6장은 FABDEM·MERIT·Hydrography90m·OCTOPUS의 원자료를 저장소에 넣지 않기로 정했습니다.
     - 크기도 큽니다. 파일럿 자료만 약 4.5 GB입니다.
-- **경로.** 코드에 절대 경로를 쓰지 않습니다. C#은 `Bpcg.Core.Paths`, 파이썬은 `bpcg_studio.paths`로만 찾습니다. 절대 경로는 팀원 컴퓨터마다 다르고, 이 저장소는 맥·윈도우·리눅스에서 돕니다(11절).
-- **다른 디스크에 둘 때.** 큰 자료는 `BPCG_DATA=/다른/디스크/data`로 옮겨 쓸 수 있습니다.
+- **경로.** 코드에 절대 경로를 쓰지 않습니다. C#은 `Gaia.Core.Paths`, 파이썬은 `gaia_studio.paths`로만 찾습니다. 절대 경로는 팀원 컴퓨터마다 다르고, 이 저장소는 맥·윈도우·리눅스에서 돕니다(11절).
+- **다른 디스크에 둘 때.** 큰 자료는 `GAIA_DATA=/다른/디스크/data`로 옮겨 쓸 수 있습니다.
 - **결과 파일.** 콘솔·스튜디오의 생성 결과는 `out/`에, `--engine`으로 엔진에 넘기는 결과는 `engine/baked/`에, 엔진 처음 화면의 결과는 Godot `user://runs/`에 씁니다. 모두 git에서 빠집니다. 같은 설정으로 다시 만들 수 있고 크기 때문입니다. 예를 들어 laptop 실행의 동굴 메시 `caves.glb` 하나가 시드 0·3·15에서 0.9~8.3 MB로, 커밋할 수 있는 바이너리 크기(1 MB)를 넘습니다([brief.md](brief.md) 9절).
 
 ## 9. 라이선스
 
 라이선스 글이 없으면 공개 저장소라도 남이 코드를 쓸 수 없습니다. 반대로 남의 코드나 자료를 원래 조건을 지키지 않고 넣으면, 이 저장소를 MIT로 나눠 줄 수 없게 됩니다. 그래서 무엇을 넣어도 되는지와, 넣으면 어디에 적는지를 정합니다.
 
-- **이 저장소의 라이선스.** 코드와 문서(그림과 로고 포함)는 MIT입니다(`LICENSE`, 저작권자 `B-PCG contributors`). MIT는 저작권 문구와 라이선스 글을 남기면 누구나 쓰고, 고치고, 다시 나눠 주고, 팔 수 있게 허락하는 라이선스입니다. PR로 올린 코드와 문서도 MIT로 들어갑니다.
+- **이 저장소의 라이선스.** 코드와 문서(그림과 로고 포함)는 MIT입니다(`LICENSE`, 저작권자 `Gaia contributors`). MIT는 저작권 문구와 라이선스 글을 남기면 누구나 쓰고, 고치고, 다시 나눠 주고, 팔 수 있게 허락하는 라이선스입니다. PR로 올린 코드와 문서도 MIT로 들어갑니다.
 - **목록 파일.** 다른 프로젝트에서 옮겨 온 코드와 색표, 진짜 지구 자료에서 잘라 온 파일은 `THIRD_PARTY_NOTICES.md`에 적습니다. 라이선스 원문은 `docs/licenses/`에 둡니다. 이 파일들은 MIT가 아니라 원래 조건을 따릅니다.
 - **다른 프로젝트의 코드를 옮길 때.**
     - MIT와 섞어 쓸 수 있는 허용형 라이선스(MIT, BSD, Apache-2.0, PSF, ISC 등)의 코드만 옮깁니다. GPL 코드와 비상업 조건의 코드는 옮기지 않습니다.
     - 옮긴 파일의 머리 주석에 원본 프로젝트, 판, 파일 이름을 적습니다.
     - `THIRD_PARTY_NOTICES.md` 2절 표에 한 줄을 더하고, 원문이 `docs/licenses/`에 없으면 함께 넣습니다.
-    - 예: `src/Bpcg/Numerics/Interp.cs`의 `Brentq`는 scipy의 `brentq.c`를 옮겼습니다. scipy 원문은 `docs/licenses/scipy_license.txt`에 있습니다.
+    - 예: `src/Gaia/Numerics/Interp.cs`의 `Brentq`는 scipy의 `brentq.c`를 옮겼습니다. scipy 원문은 `docs/licenses/scipy_license.txt`에 있습니다.
 - **GPL 도구.** `analysis/`에서만 씁니다. GPL은 그 코드를 가져다 쓴 프로그램에도 GPL 조건을 따르게 하는 라이선스입니다. `analysis/` 밖에서 import하면 ruff가 막습니다(`TID251`).
 - **연구 코드.** Tzathas 2024 코드는 Inria 연구·평가 전용(비상업) 라이선스라 가져다 쓰지 않습니다. 논문을 보고 다시 구현하고, 그 코드는 결과 비교용으로만 돌립니다(설계도 6장).
-- **패키지.** `src/Bpcg`는 NuGet 패키지를 하나도 쓰지 않습니다. 다른 프로젝트가 쓰는 NuGet 패키지도 MIT·BSD·Apache-2.0처럼 MIT 저장소와 섞어 쓸 수 있는 허용형 라이선스만 허용합니다. 프로젝트마다 쓰는 패키지는 그 폴더의 `packages.lock.json`에 있고, 라이선스(패키지 설명 파일 `.nuspec`에 적힌 값)는 이렇습니다.
-    - 결과 그림 `src/Bpcg.Figures`: ScottPlot·SkiaSharp·HarfBuzzSharp·PureHDF, 모두 MIT. 명령줄 `src/Bpcg.Cli`와 C# 시험도 이 프로젝트를 거쳐 같은 패키지를 씁니다.
+- **패키지.** `src/Gaia`는 NuGet 패키지를 하나도 쓰지 않습니다. 다른 프로젝트가 쓰는 NuGet 패키지도 MIT·BSD·Apache-2.0처럼 MIT 저장소와 섞어 쓸 수 있는 허용형 라이선스만 허용합니다. 프로젝트마다 쓰는 패키지는 그 폴더의 `packages.lock.json`에 있고, 라이선스(패키지 설명 파일 `.nuspec`에 적힌 값)는 이렇습니다.
+    - 결과 그림 `src/Gaia.Figures`: ScottPlot·SkiaSharp·HarfBuzzSharp·PureHDF, 모두 MIT. 명령줄 `src/Gaia.Cli`와 C# 시험도 이 프로젝트를 거쳐 같은 패키지를 씁니다.
     - 엔진 `engine/`: GodotSharp·GodotSharpEditor·Godot.SourceGenerators(Godot을 C#에서 부르는 패키지), 모두 MIT.
-    - C# 시험 `tests/Bpcg.Tests`: xunit.v3과 그 하위 패키지는 Apache-2.0, 함께 딸려 오는 Microsoft.Testing.Platform 등은 MIT.
-    - 계산 속도 비교 도구 `tools/ComputeBench`(`Bpcg.slnx` 밖): ILGPU(C# 코드를 GPU에서 돌리는 라이브러리) 1.5.3, University of Illinois/NCSA 라이선스(MIT와 거의 같은 허용형). nuget.org의 패키지 설명 파일이 가리키는 `LICENSE.txt`에서 확인했습니다. MIT처럼 쓰고 고치고 다시 나눠 줄 수 있고, BSD처럼 저작권 문구를 남기고 만든 사람의 이름을 홍보에 쓰지 않는다는 조건이 붙습니다.
+    - C# 시험 `tests/Gaia.Tests`: xunit.v3과 그 하위 패키지는 Apache-2.0, 함께 딸려 오는 Microsoft.Testing.Platform 등은 MIT.
+    - 계산 속도 비교 도구 `tools/ComputeBench`(`Gaia.slnx` 밖): ILGPU(C# 코드를 GPU에서 돌리는 라이브러리) 1.5.3, University of Illinois/NCSA 라이선스(MIT와 거의 같은 허용형). nuget.org의 패키지 설명 파일이 가리키는 `LICENSE.txt`에서 확인했습니다. MIT처럼 쓰고 고치고 다시 나눠 줄 수 있고, BSD처럼 저작권 문구를 남기고 만든 사람의 이름을 홍보에 쓰지 않는다는 조건이 붙습니다.
 - **빌드한 프로그램을 나눠 줄 때.** Godot로 내보낸 게임이나 `dotnet publish` 결과에는 패키지와 Godot 엔진이 들어갑니다. 이런 실행 파일을 나눠 줄 때는 들어간 패키지와 Godot의 라이선스 글을 함께 넣습니다(`THIRD_PARTY_NOTICES.md` 4절).
 - **데이터.** 출처와 의무 문구는 `data/README.md`와 `docs/licenses/`에 있습니다.
     - 자료를 잘라 저장소에 넣으면 `THIRD_PARTY_NOTICES.md` 3절 표에 원자료, 조건, 인용을 적습니다. 자료에서 나온 결과에는 자료의 라이선스 조건이 따라붙기 때문입니다.
@@ -321,14 +321,14 @@ C# 이름 규칙은 `.editorconfig`에 적혀 있습니다. 이 저장소는 경
 - **스타일.** 5절의 C# 규칙을 따릅니다. 여기에 Godot .NET의 규칙이 더해집니다.
     - Godot 노드 클래스는 `partial`이고, 파일 이름과 클래스 이름이 같아야 합니다.
     - 신호는 `[Signal]` 대리자, 편집기에 보이는 값은 `[Export]` 속성으로 씁니다.
-- **엔진의 역할.** 처음 화면에서 `src/Bpcg`의 `Runs`를 불러 행성을 만들고 굽습니다.
-    - 계산 코드는 여전히 `src/Bpcg`에만 두고, `engine/Scripts`는 구운 파일을 Godot 자료형으로 바꾸어 보여 줍니다.
+- **엔진의 역할.** 처음 화면에서 `src/Gaia`의 `Runs`를 불러 행성을 만들고 굽습니다.
+    - 계산 코드는 여전히 `src/Gaia`에만 두고, `engine/Scripts`는 구운 파일을 Godot 자료형으로 바꾸어 보여 줍니다.
     - 엔진 안 생성 결과는 같은 설정의 콘솔 결과와 바이트까지 같아야 합니다. 엔진과 콘솔은 같은 `Runs`를 부릅니다([csharp_port.md](csharp_port.md) 0장).
-- **커밋하는 파일.** `*.cs`, `*.tscn`, `*.gdshader`, `*.import`, `*.uid`, `Bpcg.Engine.csproj`·`.sln`·`packages.lock.json`은 커밋합니다. `.godot/`(C# 빌드 출력 포함)와 `baked/`는 커밋하지 않습니다. `.godot/`는 Godot이 만드는 캐시와 빌드 출력이고, `baked/`는 다시 구울 수 있는 결과입니다(8절).
+- **커밋하는 파일.** `*.cs`, `*.tscn`, `*.gdshader`, `*.import`, `*.uid`, `Gaia.Engine.csproj`·`.sln`·`packages.lock.json`은 커밋합니다. `.godot/`(C# 빌드 출력 포함)와 `baked/`는 커밋하지 않습니다. `.godot/`는 Godot이 만드는 캐시와 빌드 출력이고, `baked/`는 다시 구울 수 있는 결과입니다(8절).
 - **스크립트로 실행할 때.** `--headless`(화면 없이)로 돌리고, HOME을 임시 폴더로 바꿉니다.
     - 그러지 않으면 Godot이 내 컴퓨터의 Godot 편집기 설정과 `user://`를 덮어씁니다([history.md](history.md)의 2026-10-02 줄, Godot 설정 사고).
     - 예: CI는 `HOME="$(mktemp -d)" "$GODOT" --headless --version`처럼 돌립니다.
-    - 실행 전에 `dotnet build engine/Bpcg.Engine.csproj`로 C#을 빌드합니다.
+    - 실행 전에 `dotnet build engine/Gaia.Engine.csproj`로 C#을 빌드합니다.
 
 ## 13. 문서
 

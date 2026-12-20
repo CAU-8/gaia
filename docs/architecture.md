@@ -1,23 +1,23 @@
 # 코드베이스 구조와 작동 원리 안내서
 
-> 이 문서는 B-PCG 저장소가 무엇을 만드는 프로젝트이고, 코드가 어떤 순서와 원리로 돌아가는지 처음부터 끝까지 설명합니다. 판 운동·기후·암석에서 출발해 행성 전체(약 19.5 km 간격)부터 걸어 다니는 땅(2 m 간격)까지 세 가지 배율로 지형과 땅속 구조를 이어서 계산합니다. 이 문서의 칸 크기와 칸 수는 노트북 기본 설정(laptop 프로필)의 값이고, 다른 설정에서는 달라집니다. 같은 설정과 출발 번호(시드)로 만든 결과가 바이트까지 같다는 보장은 같은 운영체제와 CPU 종류 안에서만 맞습니다.
+> 이 문서는 Gaia 저장소가 무엇을 만드는 프로젝트이고, 코드가 어떤 순서와 원리로 돌아가는지 처음부터 끝까지 설명합니다. 판 운동·기후·암석에서 출발해 행성 전체(약 19.5 km 간격)부터 걸어 다니는 땅(2 m 간격)까지 세 가지 배율로 지형과 땅속 구조를 이어서 계산합니다. 이 문서의 칸 크기와 칸 수는 노트북 기본 설정(laptop 프로필)의 값이고, 다른 설정에서는 달라집니다. 같은 설정과 출발 번호(시드)로 만든 결과가 바이트까지 같다는 보장은 같은 운영체제와 CPU 종류 안에서만 맞습니다.
 
 ---
 
 ## 직접 돌려 보기
 
-저장소 루트에서 아래 명령을 차례로 복사해 실행하면, 가장 작은 설정으로 행성부터 3D 뷰어용 파일까지 만들고 비교 도구까지 확인할 수 있습니다. `uv run bpcg`는 uv(파이썬 버전과 패키지를 한 번에 맞춰 설치하는 도구)로 띄우는 입구입니다. C# 명령줄(`src/Bpcg.Cli`)을 바뀐 파일만 빌드한 뒤 부릅니다(`src/bpcg_studio/cli.py`).
+저장소 루트에서 아래 명령을 차례로 복사해 실행하면, 가장 작은 설정으로 행성부터 3D 뷰어용 파일까지 만들고 비교 도구까지 확인할 수 있습니다. `uv run gaia`는 uv(파이썬 버전과 패키지를 한 번에 맞춰 설치하는 도구)로 띄우는 입구입니다. C# 명령줄(`src/Gaia.Cli`)을 바뀐 파일만 빌드한 뒤 부릅니다(`src/gaia_studio/cli.py`).
 
 ```bash
 # 1. 가장 작은 프로필(tiny)로 행성 → 히어로 유역 → 회랑 → 지구본 한 번에 만들기
-uv run bpcg all --profile tiny --out out/tiny
+uv run gaia all --profile tiny --out out/tiny
 
 # 2. 만든 결과로 그림 9장과 요약 파일 뽑기
-uv run bpcg figures results out/tiny
+uv run gaia figures results out/tiny
 
 # 3. 기본 비교 설정의 12개(방법 11개와 매개변수만 바꾼 변형 1개)를 64 × 64 격자에서 돌리고 표로 비교하기
-uv run bpcg compare run --param grid.n=64 --seeds 0 --out out/compare/try
-uv run bpcg compare list --set try
+uv run gaia compare run --param grid.n=64 --seeds 0 --out out/compare/try
+uv run gaia compare list --set try
 ```
 
 - 맞게 돌았으면:
@@ -37,7 +37,7 @@ uv run bpcg compare list --set try
 1. **물길이 이어지지 않습니다.** 노이즈로 만든 땅에 빗물을 흘려보내면 사방이 막힌 웅덩이(사방이 더 높은 땅에 막혀 물이 고이는 자리)에 물이 갇혀 바다까지 내려가지 못합니다.
 2. **땅 위와 땅속이 따로 놉니다.** 산 모양을 먼저 그리고 강·호수·동굴·지층을 나중에 덧칠하기 때문에, 왜 거기에 절벽이 서고 왜 그 높이에 동굴이 뚫렸는지 앞뒤가 맞지 않습니다.
 
-B-PCG는 무작위 무늬를 쌓는 대신 **땅이 솟아오르는 힘, 비가 내려 흐르는 물길, 암석의 단단함**이라는 세 가지 물리 조건에서 출발합니다.
+Gaia는 무작위 무늬를 쌓는 대신 **땅이 솟아오르는 힘, 비가 내려 흐르는 물길, 암석의 단단함**이라는 세 가지 물리 조건에서 출발합니다.
 
 ### 1.2 수천만 년을 기다리지 않고 '다 자란 모양'만 바로 구하기
 
@@ -47,7 +47,7 @@ B-PCG는 무작위 무늬를 쌓는 대신 **땅이 솟아오르는 힘, 비가 
 
 ### 1.3 행성 전체에서 발밑까지 이어지는 3단계 해상도 사다리
 
-지구만 한 행성 전체를 사람 키 수준(2 m)의 촘촘한 격자로 한 번에 나누면 칸 수가 약 128조 개(1.28 × 10^14)입니다. 지구 겉넓이 약 5.1억 km²를 칸 넓이 4 m²로 나눈 값입니다. 칸마다 높이 하나(4바이트)만 담아도 약 510 TB라 일반 컴퓨터 메모리에 들어가지 않습니다. 그래서 B-PCG는 해상도를 세 가지 배율로 나누어 필요한 곳만 확대합니다. 이 세 배율은 3장의 계산 순서(1~4단계)와 다른 말입니다.
+지구만 한 행성 전체를 사람 키 수준(2 m)의 촘촘한 격자로 한 번에 나누면 칸 수가 약 128조 개(1.28 × 10^14)입니다. 지구 겉넓이 약 5.1억 km²를 칸 넓이 4 m²로 나눈 값입니다. 칸마다 높이 하나(4바이트)만 담아도 약 510 TB라 일반 컴퓨터 메모리에 들어가지 않습니다. 그래서 Gaia는 해상도를 세 가지 배율로 나누어 필요한 곳만 확대합니다. 이 세 배율은 3장의 계산 순서(1~4단계)와 다른 말입니다.
 
 | 배율 | 코드 표기 | 다루는 범위 | 칸 간격 (`laptop` 기준) | 칸 개수 | 일상 크기 비유 |
 |---|---|---|---|---|---|
@@ -61,36 +61,36 @@ B-PCG는 무작위 무늬를 쌓는 대신 **땅이 솟아오르는 힘, 비가 
 
 ## 2. 코드베이스 전체 구조와 역할 분담
 
-이 저장소는 크게 **C# 지형 생성기**, **Godot 3D 뷰어**, **Python 웹 스튜디오 및 분석 스크립트** 세 부분으로 나뉩니다. 스튜디오와 생성기는 디스크에 저장된 묶음(한 단계가 만든 지도 파일과 목차를 한 폴더에 모은 결과물) 폴더로만 값을 주고받습니다. 엔진은 구운 파일을 읽어 보여 주고, 처음 화면에서는 생성기 라이브러리(`src/Bpcg`)를 직접 불러 행성을 만듭니다.
+이 저장소는 크게 **C# 지형 생성기**, **Godot 3D 뷰어**, **Python 웹 스튜디오 및 분석 스크립트** 세 부분으로 나뉩니다. 스튜디오와 생성기는 디스크에 저장된 묶음(한 단계가 만든 지도 파일과 목차를 한 폴더에 모은 결과물) 폴더로만 값을 주고받습니다. 엔진은 구운 파일을 읽어 보여 주고, 처음 화면에서는 생성기 라이브러리(`src/Gaia`)를 직접 불러 행성을 만듭니다.
 
 ```mermaid
 flowchart TD
-    CFG["configs/<br/>행성 값 · 해상도 프로필 · 비교 설정"] --> CLI["src/Bpcg.Cli & src/Bpcg/<br/>C# 지형 생성기 (.NET 10)"]
-    STUDIO["src/bpcg_studio/<br/>Python 웹 스튜디오 & bpcg 명령 입구"] -->|"명령줄 실행 · 기록 줄 읽기"| CLI
+    CFG["configs/<br/>행성 값 · 해상도 프로필 · 비교 설정"] --> CLI["src/Gaia.Cli & src/Gaia/<br/>C# 지형 생성기 (.NET 10)"]
+    STUDIO["src/gaia_studio/<br/>Python 웹 스튜디오 & gaia 명령 입구"] -->|"명령줄 실행 · 기록 줄 읽기"| CLI
     CLI -->|"묶음과 구운 파일 저장 (.npy, .npz, .bin, .json)"| OUT[("out/<br/>planet · hero · corridor · globe · compare")]
     OUT -->|"지도 · 점수표 읽기"| STUDIO
     OUT -->|"구운 파일 읽기"| GODOT["engine/<br/>Godot 4.7.2 .NET 3D 뷰어"]
-    GODOT -->|"처음 화면에서 src/Bpcg 를 직접 불러 생성"| CLI
-    OUT -->|"그림 그리기 · 묶음 점검"| PY["src/Bpcg.Figures/ & tools/<br/>결과 그림 · 저장된 묶음 점검"]
+    GODOT -->|"처음 화면에서 src/Gaia 를 직접 불러 생성"| CLI
+    OUT -->|"그림 그리기 · 묶음 점검"| PY["src/Gaia.Figures/ & tools/<br/>결과 그림 · 저장된 묶음 점검"]
 ```
 
 ### 2.1 폴더별 핵심 파일과 역할
 
 | 폴더 / 프로젝트 | 언어 | 하는 일 | 핵심 파일 |
 |---|---|---|---|
-| `src/Bpcg/` (`Bpcg.csproj`) | C# (.NET 10) | 행성·히어로 유역·회랑·지구본을 계산하고 파일로 굽는 핵심 라이브러리 | `Pipeline.cs`, `Runs.cs`, `Core/Config.cs` |
-| `src/Bpcg.Cli/` (`Bpcg.Cli.csproj`) | C# (.NET 10) | `planet`, `hero`, `bake`, `all`, `compare`, `figures` 명령을 실행하는 콘솔 입구. 지구본은 `bake`와 `all`이 함께 굽습니다 | `Program.cs`, `CompareCommand.cs`, `FiguresCommand.cs` |
-| `src/Bpcg.Figures/` (`Bpcg.Figures.csproj`) | C# (.NET 10) | `bpcg figures`가 그리는 결과 그림(행성 지도, 고도 분포, 히어로 지도, 단면, 3D 조감) | `ResultFigures.cs`, `PlanetFigures.cs`, `HeroFigures.cs` |
-| `engine/` (`Bpcg.Engine.csproj`) | C# (Godot 4.7.2 .NET) | 처음 화면에서 행성을 만들고, 구운 회랑과 지구본을 3D로 보여 주는 뷰어. 걸어 다니며 단면을 자를 수 있습니다 | `Scripts/StartMenu.cs`, `Scripts/Main.cs`, `Scripts/BakedLayers.cs`, `Scripts/StrataVolume.cs`, `Scripts/GlobeMain.cs` |
-| `src/bpcg_studio/` | Python 3.13 | 웹 브라우저에서 설정을 바꾸고 지도를 뜯어보는 로컬 스튜디오(`127.0.0.1:8765`)와 `bpcg` 명령의 입구 | `cli.py`, `server.py`, `jobs.py`, `params.py`, `views.py` |
+| `src/Gaia/` (`Gaia.csproj`) | C# (.NET 10) | 행성·히어로 유역·회랑·지구본을 계산하고 파일로 굽는 핵심 라이브러리 | `Pipeline.cs`, `Runs.cs`, `Core/Config.cs` |
+| `src/Gaia.Cli/` (`Gaia.Cli.csproj`) | C# (.NET 10) | `planet`, `hero`, `bake`, `all`, `compare`, `figures` 명령을 실행하는 콘솔 입구. 지구본은 `bake`와 `all`이 함께 굽습니다 | `Program.cs`, `CompareCommand.cs`, `FiguresCommand.cs` |
+| `src/Gaia.Figures/` (`Gaia.Figures.csproj`) | C# (.NET 10) | `gaia figures`가 그리는 결과 그림(행성 지도, 고도 분포, 히어로 지도, 단면, 3D 조감) | `ResultFigures.cs`, `PlanetFigures.cs`, `HeroFigures.cs` |
+| `engine/` (`Gaia.Engine.csproj`) | C# (Godot 4.7.2 .NET) | 처음 화면에서 행성을 만들고, 구운 회랑과 지구본을 3D로 보여 주는 뷰어. 걸어 다니며 단면을 자를 수 있습니다 | `Scripts/StartMenu.cs`, `Scripts/Main.cs`, `Scripts/BakedLayers.cs`, `Scripts/StrataVolume.cs`, `Scripts/GlobeMain.cs` |
+| `src/gaia_studio/` | Python 3.13 | 웹 브라우저에서 설정을 바꾸고 지도를 뜯어보는 로컬 스튜디오(`127.0.0.1:8765`)와 `gaia` 명령의 입구 | `cli.py`, `server.py`, `jobs.py`, `params.py`, `views.py` |
 | `configs/` | TOML | 행성 값(`planets/earth.toml`, 화성 크기 행성 `planets/mars.toml`), 해상도 프로필(`profiles/`의 `tiny`·`laptop`·`lab`), 비교 설정(`compare/default.toml`), 지구 자료로 맞춘 값을 둘 자리(`learned/`, 지금은 비어 있음). `mars.toml`은 반지름, 밀도, 자전 주기, 바다 물의 부피, 지각 세기 한계 높이만 `earth.toml`과 다릅니다 | `earth.toml`, `laptop.toml`, `tiny.toml` |
-| `tests/` | C# & Python | C# 단위·정답 대조 시험(`tests/Bpcg.Tests/`)과 Python 통합·스튜디오·엔진 시험(`tests/test_*.py`) | `Golden.cs`, `test_pipeline.py`, `test_engine.py` |
+| `tests/` | C# & Python | C# 단위·정답 대조 시험(`tests/Gaia.Tests/`)과 Python 통합·스튜디오·엔진 시험(`tests/test_*.py`) | `Golden.cs`, `test_pipeline.py`, `test_engine.py` |
 | `analysis/` & `data/` | Python | `analysis/`는 설계도의 숫자를 뒷받침하려고 한 번씩 돌린 연구 스크립트입니다(가봉 숲 레이더 자료 AfriSAR 분석, 행성 크기 계산 등). 생성기와 스튜디오는 이 폴더를 부르지 않습니다. `data/`는 받은 지구 자료를 두는 곳이고 git에 올리지 않습니다(`data/pilot/`, AfriSAR는 `data/external/afrisar/`) | `analysis/scale/scale_ladder_calcs.py`, `analysis/afrisar/`, `analysis/dem_catalog/` |
 | `tools/` | Python | 개발 환경 점검(`doctor.py`), 파일럿 데이터 내려받기(`download_pilot.py`), 저장된 행성·히어로 묶음을 읽어 지표와 지도를 뽑는 점검(`plausibility_audit.py`) | `doctor.py`, `download_pilot.py` |
 
-### 2.2 `src/Bpcg/` 내부 모듈 지도
+### 2.2 `src/Gaia/` 내부 모듈 지도
 
-C# 생성기 라이브러리(`src/Bpcg/`)는 계산 단계에 따라 13개 하위 폴더로 나뉩니다. 아래 목록은 함께 쓰는 폴더를 묶어 아홉 줄로 적었습니다.
+C# 생성기 라이브러리(`src/Gaia/`)는 계산 단계에 따라 13개 하위 폴더로 나뉩니다. 아래 목록은 함께 쓰는 폴더를 묶어 아홉 줄로 적었습니다.
 
 1. **`Core/`**: 큐브스피어(주사위 여섯 면을 부풀려 공 모양으로 만든 격자)와 평면 격자(`Cubesphere.cs`, `Graph.cs`), 구면 보간(`Resample.cs`), 가장 가까운 출발 칸까지의 거리(`Distance.cs`), 시드(같은 행성을 다시 만들 때 쓰는 출발 번호)와 칸 번호로 무작위 값을 만드는 정수 해시(`Hashing.cs`)와 노이즈(`Noise.cs`), 설정 읽기(`Config.cs`), 병렬 반복(`Parallelism.cs`).
 2. **`IO/` & `Numerics/`**: 배열을 `.npy`/`.npz`로 읽고 쓰는 `IO/Npy.cs`·`IO/Npz.cs`, TOML과 JSON을 읽고 쓰는 `IO/Toml.cs`·`IO/PyJson.cs`. `Numerics/`는 numpy·scipy(파이썬 수치 계산 라이브러리)와 같은 값을 내도록 연산 순서를 맞춘 함수입니다: 스칼라 연산(`NpMath.cs`), 짝지어 더하기(`NpReduce.cs`), 3차원 벡터 연산(`LinAlg.cs`), 가까운 점을 찾는 `KdTree.cs`.
@@ -100,13 +100,13 @@ C# 생성기 라이브러리(`src/Bpcg/`)는 계산 단계에 따라 13개 하�
 6. **`Landscape/`**: 지형 높이를 구하는 솔버(지형 높이를 구하는 계산기)인 `Solver.cs`, 산골짜기 입구에 흙을 쌓는 `Fans.cs`, 산사태 둑을 놓고 그 뒤를 흙으로 메우는 `Dams.cs`, 행성 지도에 호수 자리를 만들고 작은 웅덩이를 메우는 `Hollows.cs`, 큰 칸 안의 작은 기복을 추정하는 `Relief.cs`, 히어로 유역을 거친 격자에서 먼저 푸는 `Warmstart.cs`.
 7. **`Subsurface/`**: 호수·강 수면과 강의 폭·깊이(`Water.cs`), 토양·충적층 두께(`Soil.cs`), 지하수면(땅속 빈틈이 물로 가득 차기 시작하는 높이)을 어림하는 `Groundwater.cs`, 동굴 층의 높이와 입구를 정하는 `Caves.cs`, 히어로 유역의 석회암 땅에서 작은 개울을 땅속으로 보내고 그 물을 큰 강가의 샘으로 다시 솟게 하는 `KarstStreams.cs`, 회랑을 구울 때 물이 땅속으로 들어가는 구멍에서 샘까지 동굴 통로를 잇는 `CaveNetwork.cs`.
 8. **`Hero/` & `Volume/`**: 히어로 유역을 둘 자리를 고르는 `Finder.cs`, 구면 조각을 평면 격자로 펴는 `Domain.cs`, L0 값을 받아 2~4단계를 다시 푸는 `Refine.cs`, 행성 없이 히어로 유역만 만드는 `Flat.cs`, 임의의 $(x, y, z)$ 점이 공기·물·어떤 암석인지 판정하는 3D 샘플 함수 `Volume/Sample.cs`(`HeroVolume`).
-9. **`Bake/`, `Metrics/`, `Compare/`**: 묶음을 읽고 쓰는 `Bundle.cs`, Godot 엔진이 읽을 파일을 굽는 `Corridor.cs`와 `Globe.cs`, 행성 지도 16개와 히어로 유역 13개 항목을 채점하는 `Scorecard.cs`, 기존 지형 생성법 10가지와 B-PCG를 같은 격자에서 맞비교하는 `CompareRunner.cs`.
+9. **`Bake/`, `Metrics/`, `Compare/`**: 묶음을 읽고 쓰는 `Bundle.cs`, Godot 엔진이 읽을 파일을 굽는 `Corridor.cs`와 `Globe.cs`, 행성 지도 16개와 히어로 유역 13개 항목을 채점하는 `Scorecard.cs`, 기존 지형 생성법 10가지와 Gaia를 같은 격자에서 맞비교하는 `CompareRunner.cs`.
 
 ---
 
 ## 3. 세 갈래 인과 사슬과 4단계 생성 파이프라인
 
-생성 파이프라인(`src/Bpcg/Pipeline.cs`)은 세 갈래 인과 사슬을 따라 행성 하나를 네 단계로 만듭니다. 1단계는 재료(판, 지각, 융기, 기후, 지질), 2단계는 솔버, 3단계는 후처리(산 앞에 쌓인 흙과 큰 칸 안의 높이 차를 덧붙임), 4단계는 땅속 값입니다. 실행 기록 줄의 `[1단계]`~`[4단계]`가 이 번호입니다. 히어로 유역은 같은 2~4단계를 25 m 칸으로 다시 돌리고, 회랑 굽기에는 단계 번호가 없습니다.
+생성 파이프라인(`src/Gaia/Pipeline.cs`)은 세 갈래 인과 사슬을 따라 행성 하나를 네 단계로 만듭니다. 1단계는 재료(판, 지각, 융기, 기후, 지질), 2단계는 솔버, 3단계는 후처리(산 앞에 쌓인 흙과 큰 칸 안의 높이 차를 덧붙임), 4단계는 땅속 값입니다. 실행 기록 줄의 `[1단계]`~`[4단계]`가 이 번호입니다. 히어로 유역은 같은 2~4단계를 25 m 칸으로 다시 돌리고, 회랑 굽기에는 단계 번호가 없습니다.
 
 ```mermaid
 flowchart LR
@@ -182,7 +182,7 @@ K 배율은 뒤의 강 경사 식에 들어갑니다. 예를 들어 같은 융�
 
 ### 3.2 2단계: 정상상태 지형과 물길 풀기 (`Hydro/` & `Landscape/`)
 
-2단계는 이 프로젝트의 심장부인 `Solver.SolveSteadyState`(`src/Bpcg/Landscape/Solver.cs`)가 맡습니다. 물길은 땅 높이를 따라 흐르고, 땅 높이는 물길을 따라 쌓이므로 두 값을 한 번에 알 수 없습니다. 그래서 물길 방향이 더 이상 바뀌지 않을 때까지 다섯 걸음(①~⑤)을 되풀이합니다.
+2단계는 이 프로젝트의 심장부인 `Solver.SolveSteadyState`(`src/Gaia/Landscape/Solver.cs`)가 맡습니다. 물길은 땅 높이를 따라 흐르고, 땅 높이는 물길을 따라 쌓이므로 두 값을 한 번에 알 수 없습니다. 그래서 물길 방향이 더 이상 바뀌지 않을 때까지 다섯 걸음(①~⑤)을 되풀이합니다.
 
 ```text
 2단계: 산과 강의 모양 풀기 (SolveSteadyState)
@@ -321,9 +321,9 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 
 후보는 육지이고, 위도 55° 안이고, 바다에서 히어로 유역이 다 들어갈 만큼 떨어진 칸입니다(`Finder.CandidateMask`). 호수 칸과, 물이 빠져나가지 못하는 분지의 바닥 칸(넘치지 못하는 호수의 바닥, 마른 분지의 바닥)은 뺍니다. 히어로는 중심 칸의 물이 흘러 나가는 쪽에 출구를 두는데, 분지 바닥에는 그 방향이 없기 때문입니다.
 
-후보가 하나도 없거나 고른 칸에서 출구를 정하지 못하면, `bpcg all`(`Runs.All`)은 평면 히어로(행성 없이 정해 둔 융기와 출구로 바로 만드는 히어로 유역)로 바꿉니다. 이 경우(`NoHeroSiteException`)에만 평면 히어로로 바꾸고, 설정 값 오류 같은 다른 오류는 실행을 멈춥니다.
+후보가 하나도 없거나 고른 칸에서 출구를 정하지 못하면, `gaia all`(`Runs.All`)은 평면 히어로(행성 없이 정해 둔 융기와 출구로 바로 만드는 히어로 유역)로 바꿉니다. 이 경우(`NoHeroSiteException`)에만 평면 히어로로 바꾸고, 설정 값 오류 같은 다른 오류는 실행을 멈춥니다.
 
-자리를 직접 정할 수도 있습니다. 설정 `hero.site_lat_lon_deg`에 [위도, 경도]를 넣으면 점수와 상관없이 그 자리에서 가장 가까운 `L0` 칸을 씁니다. 그 칸이 후보가 아니면 이유와 가장 가까운 후보 자리를 알려 주고 멈춥니다. 이미 만든 행성에서는 `uv run bpcg hero --from <실행 폴더> --set 'hero.site_lat_lon_deg=[8.39, -0.92]'`처럼 돌려, 행성을 다시 만들지 않고 자리만 옮깁니다.
+자리를 직접 정할 수도 있습니다. 설정 `hero.site_lat_lon_deg`에 [위도, 경도]를 넣으면 점수와 상관없이 그 자리에서 가장 가까운 `L0` 칸을 씁니다. 그 칸이 후보가 아니면 이유와 가장 가까운 후보 자리를 알려 주고 멈춥니다. 이미 만든 행성에서는 `uv run gaia hero --from <실행 폴더> --set 'hero.site_lat_lon_deg=[8.39, -0.92]'`처럼 돌려, 행성을 다시 만들지 않고 자리만 옮깁니다.
 
 고른 칸을 중심으로 $32\text{ km} \times 32\text{ km}$ 접평면 격자(`L2`, 칸 간격 25 m)를 깝니다. 이때 `L2`를 처음부터 따로 만들지 않습니다. 행성 `L0`에서 구한 융기 속도, 강수량과 유출, 깎인 두께, 지층이 쌓인 순서를 25 m 격자로 옮겨 옵니다(`Refine.SampleL0Fields`). `L0` 값은 칸 정중앙이 아니라 노드 흔들기로 옮긴 대표점의 값이라, 대표점들을 삼각형으로 이어 그 안에서 섞고, 지층이 쌓인 순서(템플릿)는 가장 가까운 대표점의 값을 씁니다(`NodeStencil`, [pipeline.md](pipeline.md) 3장 '대표점 보간'). 경계 조건은 두 가지입니다(`Refine.HeroBoundary`). 출구는 `L0`에서 물이 흘러 나가는 쪽 가장자리의 5칸이고, 그 높이를 `L0` 높이에 고정합니다. 나머지 가장자리는 닫혀 있습니다. `L0` 중심 칸의 유량이 히어로 유역 안에 내린 비보다 많으면, 그 차이를 상류 쪽 가장자리 칸에 들어오는 물(`extra_inflow`)로 넣습니다. 그다음 4배 거친 격자에서 먼저 풀어 출발 지형을 만들고(`Warmstart.CoarseWarmStart`), 2~4단계를 25 m 해상도로 다시 풉니다.
 
@@ -358,11 +358,11 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 1. **`check` (결과를 다시 재는 합격 판정)**: 솔버가 멈춤 조건에 닿았는지, 솔버가 낸 경사가 평형 경사 식과 모든 칸에서 1% 안으로 맞는지, 격자 정렬 지수($1.3$ 미만)입니다. 솔버가 덜 풀렸거나 강이 바둑판 방향을 따르면 실제로 어길 수 있습니다. **어기면 그 항목을 불합격(`pass: false`) 처리합니다.** 행성 지도에 4개, 히어로 유역에 3개가 있습니다.
 2. **`self` (코드 자기 검사)**: 물길 역류 칸 수(`0`이어야 합격), 물·퇴적물 수지 오차(칸마다 $10^{-6}$ 이하), 동굴 자리의 암석이 물에 녹는 암석인 비율(100%), 지하수면 규칙 위반 칸 수(`0`), 강이 바다·호수·출구에 닿는 비율(100%), 경사를 만든 암석과 보이는 암석이 같은 비율(100%)입니다. 만드는 코드가 늘 맞게 짜여 있어, 어기면 코드 결함이라 불합격입니다. 맞아도 지구와 닮았다는 근거가 아닙니다. 행성 지도와 히어로 유역에 7개씩 있습니다.
 3. **`forced` (입력이 정한 지표)**: 대륙·해양 지각 비율과 지각 평형 공식을 넣어 주었기 때문에 두 봉우리 간격이 벌어지는 고도 쌍봉 분포(`planet.hypsometry_bimodal`)처럼, 입력 조건이 거의 정하는 값입니다. 바다 비율(`planet.ocean_fraction`)도 대륙 지각 넓이 입력(`plates.continental_area_fraction`)이 거의 정해 이 종류입니다. 맞아도 지구와 닮았다는 근거로 쓰지 않습니다.
-4. **`emergent` (저절로 나온 창발 지표)**: 공식에 직접 넣은 적 없는데 솔버가 지형을 풀고 나니 결과로 나타난 값입니다. 예를 들어 강 유역 넓이 $A$와 본류 길이 $L$의 거듭제곱 관계인 헥(Hack)의 법칙 지수(`planet.hack_exponent`, `hero.hack_exponent`, $L \propto A^h$)가 이 종류입니다. $h = 0.587$이면 넓이가 4배인 유역의 본류가 $4^{0.587} \approx 2.3$배 깁니다. 시드 0에서 `tiny` 프로필은 행성 $0.567$, 히어로 $0.561$이고, `laptop` 프로필은 행성 $0.587$, 히어로 $0.514$입니다([brief.md](brief.md) 9장). 지구 강의 범위는 $0.49 \sim 0.6$입니다. 다만 이 지표는 노이즈 지형과 B-PCG를 구분하지 못합니다. 방법 비교(256 × 256칸, 시드 3개 평균)에서 노이즈를 겹쳐 만든 지형(`fbm`)이 $0.51$, B-PCG가 $0.52$였습니다([brief.md](brief.md) 9장). 그래서 헥 지수는 값을 보고만 하고, 지구와 닮았다는 근거로 쓰지 않습니다.
+4. **`emergent` (저절로 나온 창발 지표)**: 공식에 직접 넣은 적 없는데 솔버가 지형을 풀고 나니 결과로 나타난 값입니다. 예를 들어 강 유역 넓이 $A$와 본류 길이 $L$의 거듭제곱 관계인 헥(Hack)의 법칙 지수(`planet.hack_exponent`, `hero.hack_exponent`, $L \propto A^h$)가 이 종류입니다. $h = 0.587$이면 넓이가 4배인 유역의 본류가 $4^{0.587} \approx 2.3$배 깁니다. 시드 0에서 `tiny` 프로필은 행성 $0.567$, 히어로 $0.561$이고, `laptop` 프로필은 행성 $0.587$, 히어로 $0.514$입니다([brief.md](brief.md) 9장). 지구 강의 범위는 $0.49 \sim 0.6$입니다. 다만 이 지표는 노이즈 지형과 Gaia를 구분하지 못합니다. 방법 비교(256 × 256칸, 시드 3개 평균)에서 노이즈를 겹쳐 만든 지형(`fbm`)이 $0.51$, Gaia가 $0.52$였습니다([brief.md](brief.md) 9장). 그래서 헥 지수는 값을 보고만 하고, 지구와 닮았다는 근거로 쓰지 않습니다.
 
 ### 4.2 기존 지형 생성법 10가지와의 맞비교 (`Compare/`)
 
-`src/Bpcg/Compare/`는 같은 평면 격자, 같은 시드, 같은 지표 계산기 위에서 B-PCG 평면 히어로와 기존 지형 생성 방법 10가지를 나란히 돌려 비교합니다. `MethodRegistry.Builtins()`에 등록된 방법은 B-PCG까지 11개입니다. 기본 설정(`configs/compare/default.toml`)은 `ridged`의 매개변수만 바꾼 변형 `ridged_sharp`를 더해 12개를 돌립니다.
+`src/Gaia/Compare/`는 같은 평면 격자, 같은 시드, 같은 지표 계산기 위에서 Gaia 평면 히어로와 기존 지형 생성 방법 10가지를 나란히 돌려 비교합니다. `MethodRegistry.Builtins()`에 등록된 방법은 Gaia까지 11개입니다. 기본 설정(`configs/compare/default.toml`)은 `ridged`의 매개변수만 바꾼 변형 `ridged_sharp`를 더해 12개를 돌립니다.
 
 '직접 돌려 보기' 3번의 $64 \times 64$ 격자(칸 간격 50 m, 한 변 3.2 km, 시드 0) 실행 결과에서 다섯 가지를 추리면 다음과 같습니다. 생성 시간은 맥북 에어 M3에서 2026-11-12에 세 번 잰 범위이고, 나머지 값은 다시 돌려도 같았습니다.
 
@@ -372,15 +372,15 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 | `warped` | 좌표를 비튼 노이즈 | 0.001~0.003초 | 1,500 | 11.2% | 0.596 | -0.283 |
 | `hydraulic` | 빗방울 입자 수력 침식 | 약 0.010초 | 1,315 | 7.42% | 0.504 | -0.183 |
 | `stream_power` | 시간 적분 하천 침식 (250걸음) | 0.11~0.12초 | 655 | 0.195% | 0.925 | 1.24 |
-| **`bpcg`** | **정상상태 솔버 + 3D 지층 (우리 방법)** | **0.06~0.08초** | **2,023** | **0%** | **0.715** | **0.382** |
+| **`gaia`** | **정상상태 솔버 + 3D 지층 (우리 방법)** | **0.06~0.08초** | **2,023** | **0%** | **0.715** | **0.382** |
 
 이 표는 읽을 때 세 가지를 지킵니다.
 
-- **웅덩이 넓이.** 노이즈 계열(`fbm`, `warped`)과 입자 침식(`hydraulic`)은 빠르지만 땅의 $7 \sim 18\%$가 물이 빠져나가지 못하는 웅덩이로 남습니다. `bpcg`는 $0\%$입니다. 다만 이 값은 솔버가 출구에서부터 물길을 따라 높이를 쌓기 때문에 나오는 값입니다. 그래서 지구와 닮았다는 근거가 아니라, 강이 끊기지 않는다는 기능을 보이는 데 씁니다([brief.md](brief.md) 9장).
-- **오목도 $\theta$.** `bpcg`(입력 $0.45$)와 `stream_power`(입력 $0.5$)는 입력으로 정한 규칙에서 나오는 값(forced)이라 근거로 쓰지 않습니다([compare.md](compare.md) '지표'). 이 작은 격자에서 다시 잰 값은 입력과 같지 않습니다(`bpcg` $0.382$, `stream_power` $1.24$).
+- **웅덩이 넓이.** 노이즈 계열(`fbm`, `warped`)과 입자 침식(`hydraulic`)은 빠르지만 땅의 $7 \sim 18\%$가 물이 빠져나가지 못하는 웅덩이로 남습니다. `gaia`는 $0\%$입니다. 다만 이 값은 솔버가 출구에서부터 물길을 따라 높이를 쌓기 때문에 나오는 값입니다. 그래서 지구와 닮았다는 근거가 아니라, 강이 끊기지 않는다는 기능을 보이는 데 씁니다([brief.md](brief.md) 9장).
+- **오목도 $\theta$.** `gaia`(입력 $0.45$)와 `stream_power`(입력 $0.5$)는 입력으로 정한 규칙에서 나오는 값(forced)이라 근거로 쓰지 않습니다([compare.md](compare.md) '지표'). 이 작은 격자에서 다시 잰 값은 입력과 같지 않습니다(`gaia` $0.382$, `stream_power` $1.24$).
 - **기복.** 노이즈 계열의 1,500 m는 `grid.relief_m`에 맞춘 값이라 비교 대상이 아닙니다.
 
-`stream_power`는 암석이 한 종류이고 땅속 값을 만들지 않습니다. `bpcg`는 같은 실행에서 지층·지하수면·동굴 층까지 만듭니다. 이 표는 칸이 4,096개뿐인 작은 격자의 시드 하나 값입니다. 기본 설정(256 × 256칸, 시드 3개)으로 돌리는 법은 [compare.md](compare.md)에 있습니다.
+`stream_power`는 암석이 한 종류이고 땅속 값을 만들지 않습니다. `gaia`는 같은 실행에서 지층·지하수면·동굴 층까지 만듭니다. 이 표는 칸이 4,096개뿐인 작은 격자의 시드 하나 값입니다. 기본 설정(256 × 256칸, 시드 3개)으로 돌리는 법은 [compare.md](compare.md)에 있습니다.
 
 ---
 
@@ -390,7 +390,7 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 
 1. **상태 없는 정수 해시(`Core/Hashing.cs`)**: 난수 생성기 객체를 두지 않고 `System.Random`도 쓰지 않습니다. `Hashing.Hash3`가 정수 세 개(예: 칸 번호, 시드, 용도 번호)를 SplitMix64 섞기로 64비트 값 하나로 바꾸고, `Hashing.HashUnit`이 그 값을 0 이상 1 미만의 실수로 바꿉니다. 용도마다 정수 번호를 다르게 줍니다. 예를 들어 노드 흔들기는 101과 102(`Graph.cs`), 판의 씨앗은 301(`Plates.StreamPlateSeed`)입니다. 같은 정수를 넣으면 부르는 순서나 횟수와 상관없이 같은 값이 나옵니다. 그래서 기후 단계에서 무작위 값을 몇 번 더 쓰더라도 판 운동이나 다른 단계의 값이 바뀌지 않습니다.
 2. **연산 순서를 고정한 수치 함수(`Numerics/`)**: 실수 덧셈은 더하는 순서가 바뀌면 마지막 자리가 달라질 수 있습니다. 높이의 마지막 자리 하나가 D8 물길 방향을 바꾸면 하류 유량과 산 모양이 함께 달라집니다. 그래서 `NpReduce.Sum`은 배열을 반씩 쪼개 더하는 짝지어 더하기(Pairwise summation)를 numpy와 같은 순서로 하고, `LinAlg.cs`는 곱셈과 덧셈을 한 번에 반올림하는 CPU 명령(FMA)을 쓰지 않고 정해진 순서로 계산합니다. 병렬 계산은 칸마다 서로 독립인 일에만 씁니다(`Core/Parallelism.cs`). 다만 지수·로그·삼각함수의 마지막 자리는 운영체제의 수학 라이브러리를 따릅니다. 그래서 바이트까지 같다는 보장은 같은 운영체제와 CPU 종류 안에서만 맞고, 확인한 곳은 macOS arm64입니다([tests/fixtures/README.md](../tests/fixtures/README.md)).
-3. **고정 정답 대조 시험과 출력 지문 시험(`tests/golden/data/` & `tests/Bpcg.Tests/`)**: `tests/golden/data/`에는 격자, 물길, 판·지각 같은 행성 재료, 파일 입출력 함수의 입력과 정답 배열이 `.npz` 파일로 들어 있습니다. 옛 Python 생성기가 낸 값입니다. `dotnet test --solution Bpcg.slnx`를 실행하면 현재 C# 계산 결과가 이 정답과 비트까지 같은지 검사합니다(`tests/Bpcg.Tests/Compare.cs`). 같은 명령이 출력 지문 시험(`RunDigestTests`)도 돌립니다. `tiny` 프로필·시드 0으로 전체 단계를 돌린 뒤, 결과 파일마다 지문을 구해 `tests/fixtures/run_digest_tiny_seed0.json`과 비교합니다. 정답과 지문은 macOS arm64에서 만든 값이라, 다른 플랫폼에서는 출력 지문 시험을 건너뜁니다. C# 시험은 모두 305개이고, 그 가운데 27개는 저장소에 올리지 않은 큰 golden 사례를 써서 건너뜁니다(2026-11-26, 맥북 에어 M3). 그 사례 파일은 다시 만들 수 없습니다([tests/golden/data/README.md](../tests/golden/data/README.md)).
+3. **고정 정답 대조 시험과 출력 지문 시험(`tests/golden/data/` & `tests/Gaia.Tests/`)**: `tests/golden/data/`에는 격자, 물길, 판·지각 같은 행성 재료, 파일 입출력 함수의 입력과 정답 배열이 `.npz` 파일로 들어 있습니다. 옛 Python 생성기가 낸 값입니다. `dotnet test --solution Gaia.slnx`를 실행하면 현재 C# 계산 결과가 이 정답과 비트까지 같은지 검사합니다(`tests/Gaia.Tests/Compare.cs`). 같은 명령이 출력 지문 시험(`RunDigestTests`)도 돌립니다. `tiny` 프로필·시드 0으로 전체 단계를 돌린 뒤, 결과 파일마다 지문을 구해 `tests/fixtures/run_digest_tiny_seed0.json`과 비교합니다. 정답과 지문은 macOS arm64에서 만든 값이라, 다른 플랫폼에서는 출력 지문 시험을 건너뜁니다. C# 시험은 모두 305개이고, 그 가운데 27개는 저장소에 올리지 않은 큰 golden 사례를 써서 건너뜁니다(2026-11-26, 맥북 에어 M3). 그 사례 파일은 다시 만들 수 없습니다([tests/golden/data/README.md](../tests/golden/data/README.md)).
 
 ---
 
@@ -398,7 +398,7 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 
 ### 6.1 Godot 4.7.2 .NET 3D 뷰어 (`engine/`)
 
-`engine/` 프로젝트는 생성기 라이브러리(`src/Bpcg`)를 참조합니다. 처음 화면(`scenes/start.tscn`, `Scripts/StartMenu.cs`)에서 '행성 만들기'를 누르면 `Runs.All`을 직접 불러 행성 → 히어로 유역 → 회랑 → 지구본을 만듭니다. 명령줄이나 스튜디오가 미리 구운 폴더도 그대로 엽니다. 보여 주는 장면은 둘입니다.
+`engine/` 프로젝트는 생성기 라이브러리(`src/Gaia`)를 참조합니다. 처음 화면(`scenes/start.tscn`, `Scripts/StartMenu.cs`)에서 '행성 만들기'를 누르면 `Runs.All`을 직접 불러 행성 → 히어로 유역 → 회랑 → 지구본을 만듭니다. 명령줄이나 스튜디오가 미리 구운 폴더도 그대로 엽니다. 보여 주는 장면은 둘입니다.
 
 - **회랑 장면(`scenes/main.tscn`, `Scripts/Main.cs`)**: 구운 폴더(`<실행>/corridor/`)에서 2 m 높이맵(`heightmap.bin`), 주변 25 m 지형(`surround25.bin`), 수면(`water.bin`), 지하수면(`water_table.bin`, `water_table_lower.bin`), 동굴 메시(`caves.glb`), 3D 재질 부피(`strata.u8`, `strata_top.bin`)를 읽습니다(`Scripts/BakedLayers.cs`).
   - `HeightmapTerrain.cs`가 높이맵 한 장을 통째로 메시와 충돌체로 만듭니다. 카메라 거리에 따라 해상도를 바꾸는 기능(LOD)은 없습니다.
@@ -406,9 +406,9 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
   - 플레이어가 `X` 키를 누르면 눈앞 15 m에 단면 칼(눈앞의 땅을 잘라 속 지층을 보여 주는 세로 평면)을 세웁니다. 지형 셰이더(`shaders/cross_section.gdshader`)가 그 면과 눈 사이의 땅을 지웁니다. 단면 셰이더(`shaders/strata_section.gdshader`)가 잘린 면에 `strata.u8` 3차원 텍스처에서 읽은 암석 색을 칠하고, 아래 지하수면 아래를 파랗게 물들이고, 두 지하수면에 선을 긋습니다. 동굴 자리는 비워서 뒤의 동굴 메시가 보이게 합니다.
 - **지구본 장면(`scenes/globe.tscn`, `Scripts/GlobeMain.cs`)**: `<실행>/globe/` 폴더의 목차 `globe.json`과 레이어마다 하나씩인 `.bin` 13개(고도, 칸 안 기복, 판, 판 경계, 지각 종류, 융기 속도, 해양저 나이, 기온, 강수량, 강 유량, 지표 암석, 지층이 쌓인 순서, 동굴), 겹쳐 그리는 강·호수(`rivers.bin`, `lakes.bin`), 꼭짓점 고도(`corners_elevation_m.bin`)를 읽습니다. 행성을 돌려 보며 레이어를 바꿔 칠하고, 히어로 유역이 행성 어디에 자리 잡았는지 주황 핀으로 표시합니다. 파일 형식은 [engine/GLOBE.md](../engine/GLOBE.md)에 있습니다.
 
-### 6.2 Python 웹 스튜디오 (`src/bpcg_studio/`)
+### 6.2 Python 웹 스튜디오 (`src/gaia_studio/`)
 
-`uv run bpcg studio`를 실행하면 Python 표준 라이브러리(`http.server`)로 짠 로컬 웹 서버(`127.0.0.1:8765`)가 뜹니다(`server.py`).
+`uv run gaia studio`를 실행하면 Python 표준 라이브러리(`http.server`)로 짠 로컬 웹 서버(`127.0.0.1:8765`)가 뜹니다(`server.py`).
 - **설정 파일 자동 해석(`params.py`)**: `configs/planets/earth.toml`에 적힌 매개변수와 그 줄 끝의 `#` 주석을 읽어 웹 화면의 입력 칸과 한글 도움말을 자동으로 만듭니다(`params.read_comments`). 줄 끝 주석이 없는 키는 바로 위의 주석 줄을 도움말로 씁니다.
 - **실시간 진행 표시(`jobs.py`, `progress.py`)**: 사용자가 웹에서 **[실행]** 버튼을 누르면 `jobs.py`가 C# 명령줄을 빌드하고 `all` 명령을 하위 프로세스로 돌립니다. `progress.py`가 표준 출력으로 나오는 `[1단계]`, `[2단계] 솔버 끝`, `[히어로] 끝` 기록 줄을 읽어 진행 막대와 단계별 걸린 시간을 갱신합니다.
 - **지도 탐색과 비교(`views.py`, `labels.py`, `compare_api.py`)**: 묶음의 `.npy` 배열을 지도용 격자로 바꿔 보내면(`views.py`) 브라우저가 색을 칠합니다. 필드마다 이름과 읽는 법을 붙이고(`labels.py`), 마우스를 올린 칸의 값을 읽어 주고, 칸을 누르면 그 칸의 모든 필드 값을 보여 줍니다. '방법 비교' 화면은 비교 묶음의 지표 표와 높이 그림, 연산 과정을 한 화면에서 보여 줍니다(`compare_api.py`).
@@ -419,9 +419,9 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 
 | 보이는 현상 | 까닭 | 고치는 법 |
 |---|---|---|
-| `compare list --set try`가 `비교 결과가 없습니다: …/out/compare/try (먼저 bpcg compare run)`으로 끝남 | `out/compare/try/`에 비교 묶음(`compare.json`)이 없음 | '직접 돌려 보기' 3번의 `compare run … --out out/compare/try`를 먼저 돌립니다. 다른 폴더에 만들었으면 `--set`에 그 폴더 경로를 줍니다 |
-| `bpcg all`이 1분 안팎 또는 몇 분씩 걸림 | `--profile`을 주지 않으면 `laptop`(면당 512칸, 157만 칸)으로 돕니다. `lab`은 면당 1,024칸(629만 칸)입니다 | 끝까지 도는지만 볼 때는 `--profile tiny`(명령 전체 약 2초)를 붙입니다. 프로필은 `tiny`, `laptop`, `lab` 셋뿐입니다(`configs/profiles/`). `laptop`은 약 50~90초 걸리고 메모리를 최대 약 3.4 GB 씁니다([README](../README.md) '직접 돌려 보기' 3) |
-| 설정 파일(`earth.toml`)의 주석을 다음 줄로 이어 썼더니 스튜디오 도움말에 둘째 줄이 나오지 않음 | `bpcg_studio/params.py`의 `read_comments`는 키와 같은 줄 끝의 `#` 주석을 그 키의 도움말로 읽습니다. 키 아래의 주석만 있는 줄은 다음 키의 도움말로 읽습니다(다음 키에 줄 끝 주석이 없을 때) | 도움말은 키 하나에 줄 끝 주석 한 줄로 쓰고, 긴 설명은 `docs/pipeline.md`에 적습니다 |
+| `compare list --set try`가 `비교 결과가 없습니다: …/out/compare/try (먼저 gaia compare run)`으로 끝남 | `out/compare/try/`에 비교 묶음(`compare.json`)이 없음 | '직접 돌려 보기' 3번의 `compare run … --out out/compare/try`를 먼저 돌립니다. 다른 폴더에 만들었으면 `--set`에 그 폴더 경로를 줍니다 |
+| `gaia all`이 1분 안팎 또는 몇 분씩 걸림 | `--profile`을 주지 않으면 `laptop`(면당 512칸, 157만 칸)으로 돕니다. `lab`은 면당 1,024칸(629만 칸)입니다 | 끝까지 도는지만 볼 때는 `--profile tiny`(명령 전체 약 2초)를 붙입니다. 프로필은 `tiny`, `laptop`, `lab` 셋뿐입니다(`configs/profiles/`). `laptop`은 약 50~90초 걸리고 메모리를 최대 약 3.4 GB 씁니다([README](../README.md) '직접 돌려 보기' 3) |
+| 설정 파일(`earth.toml`)의 주석을 다음 줄로 이어 썼더니 스튜디오 도움말에 둘째 줄이 나오지 않음 | `gaia_studio/params.py`의 `read_comments`는 키와 같은 줄 끝의 `#` 주석을 그 키의 도움말로 읽습니다. 키 아래의 주석만 있는 줄은 다음 키의 도움말로 읽습니다(다음 키에 줄 끝 주석이 없을 때) | 도움말은 키 하나에 줄 끝 주석 한 줄로 쓰고, 긴 설명은 `docs/pipeline.md`에 적습니다 |
 
 ---
 
@@ -430,6 +430,6 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 - **프로젝트 배경과 실제 실행 수치 요약**: [docs/brief.md](brief.md)
 - **단계별 수식·함수 약속·파일 형식·점수표 항목**: [docs/pipeline.md](pipeline.md)
 - **웹 스튜디오 화면 구성과 API**: [docs/studio.md](studio.md)
-- **기존 방법 10가지와 B-PCG 맞비교 상세**: [docs/compare.md](compare.md)
+- **기존 방법 10가지와 Gaia 맞비교 상세**: [docs/compare.md](compare.md)
 - **Godot 3D 회랑 뷰어와 지구본 뷰어 조작법**: [engine/README.md](../engine/README.md), [engine/GLOBE.md](../engine/GLOBE.md)
 - **용어집과 문서 작성 규칙**: [docs/glossary.md](glossary.md), [Humanize.md](../Humanize.md)

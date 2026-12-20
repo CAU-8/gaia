@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 from bundles import load_config_dict, outlet_of, topo_order
 
-from bpcg_studio.fields import FIELDS, HERO_ONLY
-from bpcg_studio.hero import hero_grid_size
+from gaia_studio.fields import FIELDS, HERO_ONLY
+from gaia_studio.hero import hero_grid_size
 
 # 판정이 있으면 반드시 합격해야 하는 일관성 검사 (pipeline.md 12장)
 MUST_PASS = (

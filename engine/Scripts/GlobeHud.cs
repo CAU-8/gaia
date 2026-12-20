@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 지구본 화면의 글과 패널.
@@ -43,7 +43,7 @@ public partial class GlobeHud : CanvasLayer
     /// <summary>자료 폴더에 globe.json 이 없을 때의 알림.</summary>
     public const string MissingText =
         "지구본 자료가 없습니다. N을 눌러 처음 화면에서 행성을 만들면 지구본도 함께 만듭니다. "
-        + "명령줄에서는 uv run bpcg all 이 지구본까지 만듭니다. 평면 히어로나 bake --no-globe 로 만든 결과에는 지구본이 없습니다.";
+        + "명령줄에서는 uv run gaia all 이 지구본까지 만듭니다. 평면 히어로나 bake --no-globe 로 만든 결과에는 지구본이 없습니다.";
 
     /// <summary>globe.json 은 있는데 형식이 틀리거나 파일이 모자랄 때의 알림.</summary>
     public const string BrokenText =

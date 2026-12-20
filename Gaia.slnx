@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Gaia/Gaia.csproj" />
+  <Project Path="src/Gaia.Cli/Gaia.Cli.csproj" />
+  <Project Path="src/Gaia.Figures/Gaia.Figures.csproj" />
+  <Project Path="engine/Gaia.Engine.csproj" />
+  <Project Path="tests/Gaia.Tests/Gaia.Tests.csproj" />
+</Solution>

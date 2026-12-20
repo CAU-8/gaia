@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 높이맵 한 장을 읽어 그리기용 메시와 충돌체(StaticBody3D)를 자식으로 만듭니다.

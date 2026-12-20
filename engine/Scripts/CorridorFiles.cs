@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 회랑을 불러올 때 읽을 경로와 회랑 지형 설정. 주 스레드에서 만들어 다른 스레드로 넘깁니다.
@@ -59,7 +59,7 @@ public sealed class CorridorFiles
         "동굴 입구 목록(entrances.json) 읽는 중",
     ];
 
-    public const string CorridorFormat = "bpcg-corridor";
+    public const string CorridorFormat = "gaia-corridor";
 
     private HashSet<string> _listed = [];
 
@@ -157,11 +157,11 @@ public sealed class CorridorFiles
     {
         if (Dir.StartsWith("res://", StringComparison.Ordinal))
         {
-            return "다시 구우세요: uv run bpcg bake --engine --hero <실행 폴더>/hero";
+            return "다시 구우세요: uv run gaia bake --engine --hero <실행 폴더>/hero";
         }
         string dir = Dir.TrimEnd('/');
         string run = Path.GetFileName(dir) == "corridor" ? Path.GetDirectoryName(dir) ?? "<실행 폴더>" : "<실행 폴더>";
-        return $"다시 구우세요: uv run bpcg bake --hero {run}/hero";
+        return $"다시 구우세요: uv run gaia bake --hero {run}/hero";
     }
 
     private void ReadAll(CorridorRequest request, LoadProgress progress)

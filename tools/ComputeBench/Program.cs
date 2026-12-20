@@ -4,11 +4,11 @@ using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
-using Bpcg.Core;
+using Gaia.Core;
 using ILGPU;
 using ILGPU.Runtime;
 
-namespace Bpcg.ComputeBench;
+namespace Gaia.ComputeBench;
 
 internal static class Program
 {

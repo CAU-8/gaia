@@ -4,7 +4,7 @@
 원점을 (-640, 0, -640) 으로 두어 지형 가운데가 Godot 좌표 원점에 옵니다.
 난수를 쓰지 않으므로 다시 만들어도 같은 파일이 나옵니다.
 
-파일 형식은 engine/README.md 의 '높이맵' 절(C# src/Bpcg/Bake/Heightmap.cs 가 쓰는 것과 같음)입니다.
+파일 형식은 engine/README.md 의 '높이맵' 절(C# src/Gaia/Bake/Heightmap.cs 가 쓰는 것과 같음)입니다.
 
 실행 (저장소 맨 위에서): uv run --no-sync python engine/samples/make_sample.py
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-BPCG_VERSION = "0.1.0"  # src/Bpcg/Package.cs
+GAIA_VERSION = "0.1.0"  # src/Gaia/Package.cs
 
 SIZE = 129
 SPACING_M = 10.0
@@ -58,7 +58,7 @@ def write_heightmap(stem: Path, z: np.ndarray, spacing_m: float, origin: tuple) 
         "origin": [float(v) for v in origin],
         "min": float(data.min()),
         "max": float(data.max()),
-        "bpcg_version": BPCG_VERSION,
+        "gaia_version": GAIA_VERSION,
     }
     stem.with_suffix(".bin").write_bytes(data.tobytes(order="C"))
     # 엔진은 .json 을 보고 .bin 을 읽으므로 .json 을 나중에 씁니다.

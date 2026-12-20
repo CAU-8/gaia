@@ -136,9 +136,9 @@ def write_fixture_globe(out: Path, n: int = 32) -> dict:
     hero_planet = np.array([0.6, 0.5, 0.62])
     hero_planet /= np.linalg.norm(hero_planet)
     meta = {
-        "format": "bpcg-globe",
+        "format": "gaia-globe",
         "format_version": 1,
-        "bpcg_version": None,
+        "gaia_version": None,
         "git_commit": None,
         "config_digest": None,
         "seed": None,

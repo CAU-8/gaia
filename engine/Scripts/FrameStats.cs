@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 화면 속도와 그리기 비용을 읽습니다. 회랑 HUD 의 속도 줄(<see cref="Hud"/>)과 그리기 비용 재기 장면(Tests/perf.tscn)이 같이 씁니다.

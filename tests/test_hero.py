@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from bundles import load_bundle, outlet_of
 
-from bpcg_studio.fields import FIELDS
+from gaia_studio.fields import FIELDS
 
 # 2~4단계가 늘 만드는 필드 (평면이라 relief_m·z_mean_m 없음)
 STAGE_FIELDS = {

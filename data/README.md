@@ -37,9 +37,9 @@ uv run python tools/download_pilot.py --verify-only
 | `cache/` | 지워도 되는 임시 파일 (zip 에서 꺼낸 파일 등) | 필요할 때 다시 생깁니다 |
 | `logs/` | 내려받기 기록 | 지워도 됩니다 |
 
-스튜디오의 '진짜 지구와 비교' 탭은 이 자료를 직접 읽지 않습니다. `uv run bpcg earth-ref` 가 이 자료로 만든 작은 기준 파일(`configs/reference/earth.json`)을 읽습니다([configs/reference/README.md](../configs/reference/README.md)).
+스튜디오의 '진짜 지구와 비교' 탭은 이 자료를 직접 읽지 않습니다. `uv run gaia earth-ref` 가 이 자료로 만든 작은 기준 파일(`configs/reference/earth.json`)을 읽습니다([configs/reference/README.md](../configs/reference/README.md)).
 
-코드에서는 이 경로를 직접 쓰지 않고 `bpcg_studio.paths`(파이썬)의 `PILOT`, `EXTERNAL`, `DERIVED`, `CACHE` 와 `Bpcg.Core.Paths`(C#)의 `Pilot`, `External`, `Derived`, `Cache` 를 씁니다.
+코드에서는 이 경로를 직접 쓰지 않고 `gaia_studio.paths`(파이썬)의 `PILOT`, `EXTERNAL`, `DERIVED`, `CACHE` 와 `Gaia.Core.Paths`(C#)의 `Pilot`, `External`, `Derived`, `Cache` 를 씁니다.
 
 ## 자료 목록
 
@@ -168,18 +168,18 @@ uv run python tools/download_pilot.py --reselect --write-manifest
 - `--write-manifest` 는 받은 파일의 크기와 sha256 으로 `manifest.json` 을 새로 씁니다. 원본이 바뀌어 크기나 sha256 이 달라진 파일을 받아들일 때도 씁니다(이때는 받은 파일을 `manifest.json` 과 비교하지 않습니다).
 - 두 파일(`configs/pilot_basins.csv`, `data/manifest.json`)을 함께 커밋합니다.
 
-## 다른 디스크에 두기 (BPCG_DATA)
+## 다른 디스크에 두기 (GAIA_DATA)
 
-자료가 크면 환경 변수 `BPCG_DATA` 로 데이터 폴더를 옮길 수 있습니다. 옮긴 폴더 안의 구조(`pilot/`, `external/`, ...)는 그대로 둡니다. `bpcg_studio.paths`, `Bpcg.Core.Paths`, `tools/download_pilot.py` 가 모두 이 값을 따릅니다. `manifest.json` 은 저장소의 `data/` 에 그대로 두고, 그 안의 경로는 데이터 폴더를 기준으로 읽습니다.
+자료가 크면 환경 변수 `GAIA_DATA` 로 데이터 폴더를 옮길 수 있습니다. 옮긴 폴더 안의 구조(`pilot/`, `external/`, ...)는 그대로 둡니다. `gaia_studio.paths`, `Gaia.Core.Paths`, `tools/download_pilot.py` 가 모두 이 값을 따릅니다. `manifest.json` 은 저장소의 `data/` 에 그대로 두고, 그 안의 경로는 데이터 폴더를 기준으로 읽습니다.
 
 ```bash
 # macOS, Linux
-export BPCG_DATA="<외장 디스크 경로>/bpcg-data"
+export GAIA_DATA="<외장 디스크 경로>/gaia-data"
 ```
 
 ```powershell
 # Windows PowerShell
-$env:BPCG_DATA = "<외장 디스크 경로>\bpcg-data"
+$env:GAIA_DATA = "<외장 디스크 경로>\gaia-data"
 ```
 
 한 번만 바꿔 실행하려면 `--data <폴더>` 를 붙여도 됩니다.
@@ -206,7 +206,7 @@ $env:BPCG_DATA = "<외장 디스크 경로>\bpcg-data"
 }
 ```
 
-- `path` 는 데이터 폴더(기본 `data/`, 또는 `BPCG_DATA`) 기준 상대 경로입니다.
+- `path` 는 데이터 폴더(기본 `data/`, 또는 `GAIA_DATA`) 기준 상대 경로입니다.
 - `group` 은 `pilot` 또는 `external`, `redownload` 는 `script`(스크립트로 다시 받음) 또는 `manual`(손으로 받음)입니다.
 - `glo90_no_tile` 은 바다만 있어서 서버에 타일이 없는 칸(HTTP 404)의 이름입니다. 지금은 비어 있습니다.
 - `.DS_Store` 와 `logs/` 는 넣지 않습니다.

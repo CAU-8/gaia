@@ -2,7 +2,7 @@
 
 큐브스피어 면 기저·셀 번호·이웃 표·넓이·이웃 거리(구면 대원 거리, 평면 직선 거리), 가장 가까운
 출발 칸 거리(dist_*_m)의 성질을 결과 파일에서 봅니다. 노이즈·고스트 보간 같은 함수 단위 값은
-tests/Bpcg.Tests 의 golden 대조 시험이 봅니다.
+tests/Gaia.Tests 의 golden 대조 시험이 봅니다.
 """
 
 import numpy as np

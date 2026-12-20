@@ -25,19 +25,19 @@ import numpy as np
 import pytest
 from bundles import run_cli
 
-import bpcg_studio.server as server_mod
-import bpcg_studio.views as views_mod
-from bpcg_studio import godot as gd
-from bpcg_studio import summary as sm
-from bpcg_studio.bundle import read_manifest
-from bpcg_studio.config import (
+import gaia_studio.server as server_mod
+import gaia_studio.views as views_mod
+from gaia_studio import godot as gd
+from gaia_studio import summary as sm
+from gaia_studio.bundle import read_manifest
+from gaia_studio.config import (
     BareText,
     Config,
     checked_overrides,
     load_config,
     parse_assignment,
 )
-from bpcg_studio.jobs import (
+from gaia_studio.jobs import (
     JobError,
     JobManager,
     cost_of,
@@ -49,18 +49,18 @@ from bpcg_studio.jobs import (
     toml_literal,
     validate_request,
 )
-from bpcg_studio.names import bare_name, relative_name, run_folder_name
-from bpcg_studio.params import (
+from gaia_studio.names import bare_name, relative_name, run_folder_name
+from gaia_studio.params import (
     CATEGORIES,
     build_schema,
     config_diff,
     config_missing,
     profile_names,
 )
-from bpcg_studio.paths import CONFIGS
-from bpcg_studio.progress import STAGE_INDEX, STAGES, ProgressTracker
-from bpcg_studio.server import Studio, StudioHTTPServer, create_server
-from bpcg_studio.views import PLANET_H, PLANET_W, ViewStore
+from gaia_studio.paths import CONFIGS
+from gaia_studio.progress import STAGE_INDEX, STAGES, ProgressTracker
+from gaia_studio.server import Studio, StudioHTTPServer, create_server
+from gaia_studio.views import PLANET_H, PLANET_W, ViewStore
 
 
 def _run_cli(args: list[str]) -> list[str]:
@@ -312,7 +312,7 @@ def test_progress_config_error_gets_its_own_warning():
     tr = ProgressTracker()
     tr.start(0.0)
     tr.feed("profile.hero 는 spacing_m > 0, size_m ≥ 3·spacing_m 이어야 합니다: 50.0, 25.0", 1.0)
-    tr.feed("  (오류가 난 곳: Bpcg.Hero.Domain.HeroGridSize)", 1.0)
+    tr.feed("  (오류가 난 곳: Gaia.Hero.Domain.HeroGridSize)", 1.0)
     domain, where = tr.snapshot(1.0)["warnings"]
     assert "영역 설정" in domain["message"] and "줄이거나" not in domain["message"]
     assert "설정 값이나 입력 파일" in where["message"]
@@ -424,7 +424,7 @@ def test_server_api_smoke(runs, tmp_path):
     thread.start()
     base = f"http://127.0.0.1:{port}"
     try:
-        assert b"B-PCG" in _get(base, "/", raw=True)
+        assert b"Gaia" in _get(base, "/", raw=True)
         assert b"MapView" in _get(base, "/static/app.js", raw=True)
         params = _get(base, "/api/params?planet=earth&profile=tiny")
         assert any(p["key"] == "landscape.theta" for p in params["params"])
@@ -474,9 +474,9 @@ def test_server_api_smoke(runs, tmp_path):
 @pytest.mark.parametrize("built", [True, False])
 def test_generate_always_builds_console_first(monkeypatch, tmp_path, built):
     # DLL 이 이미 있어도 빌드합니다 (바뀐 것만 빌드). git pull 뒤 예전 DLL 로 생성하지 않게.
-    import bpcg_studio.jobs as jobs_mod
+    import gaia_studio.jobs as jobs_mod
 
-    dll = tmp_path / "Bpcg.Cli.dll"
+    dll = tmp_path / "Gaia.Cli.dll"
     if built:
         dll.touch()
     monkeypatch.setattr(jobs_mod, "cli_command", lambda args: ["dotnet", str(dll), *args])
@@ -490,9 +490,9 @@ def test_generate_always_builds_console_first(monkeypatch, tmp_path, built):
 
 @pytest.mark.parametrize("flat", [False, True])
 def test_figures_step_calls_csharp_figures_command(monkeypatch, tmp_path, flat):
-    import bpcg_studio.jobs as jobs_mod
+    import gaia_studio.jobs as jobs_mod
 
-    dll = tmp_path / "Bpcg.Cli.dll"
+    dll = tmp_path / "Gaia.Cli.dll"
     dll.touch()
     monkeypatch.setattr(jobs_mod, "cli_command", lambda args: ["dotnet", str(dll), *args])
     monkeypatch.setattr(jobs_mod, "build_command", lambda: ["dotnet", "build"])
@@ -662,7 +662,7 @@ def test_install_corridor_copies_manifest_files(runs, tmp_path):
     baked.mkdir()
     # 이전 회랑: 이번에 없는 파일과 그 .import 는 지우고, 모르는 파일은 둡니다.
     (baked / "manifest.json").write_text(
-        json.dumps({"format": "bpcg-corridor", "files": ["old_only.bin"]}), encoding="utf-8"
+        json.dumps({"format": "gaia-corridor", "files": ["old_only.bin"]}), encoding="utf-8"
     )
     (baked / "old_only.bin").write_bytes(b"old")
     (baked / "old_only.bin.import").write_text("x")
@@ -721,7 +721,7 @@ def test_install_corridor_skips_a_globe_baked_with_another_hero(runs, tmp_path):
     assert marker["globe"] is False and not (baked / "globe").exists()
     assert marker["globe_note"].startswith("지구본은 넣지 않았습니다")
     assert "행성 없이 만든 평면 히어로" in marker["globe_note"]
-    assert "bpcg bake --hero" in marker["globe_note"]
+    assert "gaia bake --hero" in marker["globe_note"]
     # 같은 실행의 회랑과 지구본은 그대로 옮깁니다.
     assert "globe_note" not in gd.install_corridor(out / "tiny" / "corridor", baked, run_key="tiny")
 
@@ -739,7 +739,7 @@ def test_summary_warns_when_bundles_come_from_different_runs(runs, tmp_path):
     shutil.copytree(out / "flat" / "hero", run / "hero")
     messages = [w["message"] for w in sm.run_summary(run, "mixed")["warnings"]]
     assert any(
-        m.startswith("히어로(hero/)는 행성 없이 만든 평면 히어로인데") and "bpcg hero --from" in m
+        m.startswith("히어로(hero/)는 행성 없이 만든 평면 히어로인데") and "gaia hero --from" in m
         for m in messages
     ), messages
     assert not any("행성 위에 놓지 못해" in m for m in messages), messages
@@ -898,7 +898,7 @@ def test_names_for_paths_and_run_folders(tmp_path):
     cor = tmp_path / "corridor"
     cor.mkdir()
     (cor / "manifest.json").write_text(
-        json.dumps({"format": "bpcg-corridor", "files": ["D:heightmap.bin"]}), encoding="utf-8"
+        json.dumps({"format": "gaia-corridor", "files": ["D:heightmap.bin"]}), encoding="utf-8"
     )
     with pytest.raises(gd.GodotError, match="올바르지"):
         gd.corridor_files(cor)
@@ -1156,7 +1156,7 @@ def test_job_survives_job_json_write_errors(tmp_path, monkeypatch):
     def locked(path, obj):
         raise PermissionError(13, "다른 프로그램이 파일을 쓰는 중", str(path))
 
-    monkeypatch.setattr("bpcg_studio.jobs.write_json", locked)
+    monkeypatch.setattr("gaia_studio.jobs.write_json", locked)
     jm = JobManager(out_dir=tmp_path)
     _stub(jm, "print('[행성] 시작: x', flush=True); print('끝', flush=True)")
     job = jm.start({"profile": "tiny", "figures": False})

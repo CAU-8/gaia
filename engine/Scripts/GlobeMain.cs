@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 지구본 장면 (scenes/globe.tscn). 구운 지구본 자료를 불러와 지구본을 만들고, 키와 자리 읽기를 맡습니다.
@@ -254,7 +254,7 @@ public partial class GlobeMain : Node3D
         }
         var lines = new List<string>
         {
-            $"B-PCG 지구본 · {Data!.LabelOf(Globe.ActiveField)} · 고도 과장 ×{GlobeHud.FormatFactor(Globe.Exaggeration)}"
+            $"Gaia 지구본 · {Data!.LabelOf(Globe.ActiveField)} · 고도 과장 ×{GlobeHud.FormatFactor(Globe.Exaggeration)}"
                 + $" · 자동 회전 {(Camera.AutoRotate ? "켜짐" : "꺼짐")}",
             $"카메라: 해수면 위 약 {GlobeData.FormatNumber((Camera.Distance - 1.0) * Data.RadiusM / 1000.0)} km",
         };

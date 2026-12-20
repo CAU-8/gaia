@@ -10,7 +10,7 @@ import random
 
 import pytest
 
-from bpcg_studio.paths import ROOT
+from gaia_studio.paths import ROOT
 
 
 def _load_script():
@@ -177,9 +177,9 @@ def test_dedupe_by_id():
 
 
 def test_data_dir_honors_env(monkeypatch, tmp_path):
-    monkeypatch.setenv("BPCG_DATA", str(tmp_path))
+    monkeypatch.setenv("GAIA_DATA", str(tmp_path))
     assert dp.data_dir() == tmp_path
-    monkeypatch.delenv("BPCG_DATA")
+    monkeypatch.delenv("GAIA_DATA")
     assert dp.data_dir() == ROOT / "data"
 
 
@@ -273,7 +273,7 @@ def test_main_verify_only(tmp_path, monkeypatch):
     monkeypatch.setattr(dp, "MANIFEST", mpath)
     monkeypatch.setattr(dp, "BASINS_CSV", csv_path)
     assert dp.main(["--verify-only", "--data", str(data)]) == 0
-    monkeypatch.setenv("BPCG_DATA", str(data))
+    monkeypatch.setenv("GAIA_DATA", str(data))
     assert dp.main(["--verify-only"]) == 0
     (data / "pilot/etopo/x.nc").unlink()
     assert dp.main(["--verify-only"]) == 1

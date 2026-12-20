@@ -1,7 +1,7 @@
 # 출처: 옵시디언 볼트 'VAULT/프로젝트/(캡스톤) B-PCG/figures/make_figures.py' 를 2026-10-02 에 옮긴 사본입니다.
 # 예전 코드(legacy)라 ruff 검사에서 뺍니다. 바꾼 것은 그림을 저장하는 폴더(OUT) 하나뿐입니다.
 # 실행: uv run python analysis/legacy/make_figures.py  -> docs/guide/figures/ 에 PNG 22장을 씁니다.
-"""b-pcg 가이드 문서용 그림 생성 스크립트.
+"""gaia 가이드 문서용 그림 생성 스크립트.
 
 모든 그림은 가이드에 적힌 수식을 그대로 계산해서 그린다.
 실행: uv run python docs/figures/make_figures.py

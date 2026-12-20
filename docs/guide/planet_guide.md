@@ -6,7 +6,7 @@
 
 - 2026-10-02에 옵시디언 볼트(`VAULT/프로젝트/(캡스톤) B-PCG`)에서 옮긴 사본입니다. 그림 링크만 저장소 기준 상대 경로(`figures/`)로 고쳤습니다.
 - 설계도 [docs/design/blueprint.md](../design/blueprint.md)와 다르면 설계도가 맞습니다. 구현 기준은 [docs/pipeline.md](../pipeline.md)이고, 그 문서는 이 가이드와 바뀐 곳을 '가이드와 다름'으로 표시합니다.
-- 지금 생성기는 C#(`src/Bpcg/`)입니다. 이 문서의 파이썬 코드와 파일 이름(`src/bpcg/…/*.py`)은 처음 설계 때의 스케치이고, 지금 코드와 이름이 다릅니다.
+- 지금 생성기는 C#(`src/Gaia/`)입니다. 이 문서의 파이썬 코드와 파일 이름(`src/gaia/…/*.py`)은 처음 설계 때의 스케치이고, 지금 코드와 이름이 다릅니다.
 - 처음 보는 말은 [용어집](../glossary.md)에 있습니다. 그림과 코드 속 '셀(cell)'은 이 문서의 '칸'과 같은 말입니다.
 
 ## 지금과 다른 곳
@@ -15,15 +15,15 @@
 
 | 장 | 이 가이드의 설계 | 지금 | 지금 코드 |
 |---|---|---|---|
-| 1 격자 | 큐브스피어 격자 | 같음 | `src/Bpcg/Core/Cubesphere.cs`, 칸 그래프 `Core/Graph.cs`(`CellGraph`) |
-| 2 물길 | 적응형 MFD로 격자의 결을 없앰 | MFD는 만들지 않음. D8 + 노드 흔들기(4장 끝) | `src/Bpcg/Hydro/` |
+| 1 격자 | 큐브스피어 격자 | 같음 | `src/Gaia/Core/Cubesphere.cs`, 칸 그래프 `Core/Graph.cs`(`CellGraph`) |
+| 2 물길 | 적응형 MFD로 격자의 결을 없앰 | MFD는 만들지 않음. D8 + 노드 흔들기(4장 끝) | `src/Gaia/Hydro/` |
 | 3 규칙 배우기 | 진짜 높이 지도에서 θ·k_s·S_crit를 맞춰 `configs/learned/stream_power.toml`에 씀 | 아직 하지 않음. 모든 값이 논문 값(`configs/planets/earth.toml`) | 맞춘 값이 생기면 `configs/learned/` |
-| 4 솔버 | 경사 = min(k_s Q^−θ, S_crit). 수신 칸이 안 바뀌면 멈춤 | 강 경사와 산비탈 경사를 섞고, 강이 흙을 내려놓는 효과와 지층마다 다른 경사를 더함. 물길 방향이 안 바뀌고 높이 변화가 0.1 m 미만이면 멈춤 | `src/Bpcg/Landscape/Solver.cs` |
-| 5 행성 재료 | k_s를 학습한 두 값 사이에서 융기(땅이 솟는 속도)로 보간 | 이론식 k_s = (E/K)^(1/n) (기호는 3장) | `src/Bpcg/Planet/` |
-| 6 파생 지도 | 호수·강 수면, 지하수면, 퇴적물을 솔버 뒤에 만듦 | 같은 생각을 4단계 '땅속 값'(물, 흙, 지하수면, 동굴 층)에서 씀 | `src/Bpcg/Subsurface/` |
-| 6 호수 | 모든 땅에 작은 기복 Δ_2D를 더해 웅덩이를 만들고, 강 가까이에서는 기복을 줄임 | 행성 지도는 땅의 일부만 낮추고(올리지 않음), 강이 실어 온 흙이 쌓인 두께만큼 덜 낮추며, 물이 고이는 칸만 낮춘 채로 둠. 히어로 유역은 산사태 둑으로 골짜기를 막고, 강이 실어 온 흙이 덜 메운 둑 뒤에만 호수가 남음 | `src/Bpcg/Landscape/Hollows.cs`, `Dams.cs`, [pipeline.md](../pipeline.md) 7.4·7.5 |
-| 6·7 지층 | 산꼭대기를 이은 면(퇴적 기준면)에서 잰 깊이로 지층을 칠함 | 하나의 3D 지질 모델 + 산이 자라는 동안 깎인 두께 | `src/Bpcg/Geology/` |
-| 7 3D | 행성 전체를 복셀로 | 히어로 유역 안의 회랑만 3D로 굽기 | `src/Bpcg/Volume/Sample.cs`(`HeroVolume`) |
+| 4 솔버 | 경사 = min(k_s Q^−θ, S_crit). 수신 칸이 안 바뀌면 멈춤 | 강 경사와 산비탈 경사를 섞고, 강이 흙을 내려놓는 효과와 지층마다 다른 경사를 더함. 물길 방향이 안 바뀌고 높이 변화가 0.1 m 미만이면 멈춤 | `src/Gaia/Landscape/Solver.cs` |
+| 5 행성 재료 | k_s를 학습한 두 값 사이에서 융기(땅이 솟는 속도)로 보간 | 이론식 k_s = (E/K)^(1/n) (기호는 3장) | `src/Gaia/Planet/` |
+| 6 파생 지도 | 호수·강 수면, 지하수면, 퇴적물을 솔버 뒤에 만듦 | 같은 생각을 4단계 '땅속 값'(물, 흙, 지하수면, 동굴 층)에서 씀 | `src/Gaia/Subsurface/` |
+| 6 호수 | 모든 땅에 작은 기복 Δ_2D를 더해 웅덩이를 만들고, 강 가까이에서는 기복을 줄임 | 행성 지도는 땅의 일부만 낮추고(올리지 않음), 강이 실어 온 흙이 쌓인 두께만큼 덜 낮추며, 물이 고이는 칸만 낮춘 채로 둠. 히어로 유역은 산사태 둑으로 골짜기를 막고, 강이 실어 온 흙이 덜 메운 둑 뒤에만 호수가 남음 | `src/Gaia/Landscape/Hollows.cs`, `Dams.cs`, [pipeline.md](../pipeline.md) 7.4·7.5 |
+| 6·7 지층 | 산꼭대기를 이은 면(퇴적 기준면)에서 잰 깊이로 지층을 칠함 | 하나의 3D 지질 모델 + 산이 자라는 동안 깎인 두께 | `src/Gaia/Geology/` |
+| 7 3D | 행성 전체를 복셀로 | 히어로 유역 안의 회랑만 3D로 굽기 | `src/Gaia/Volume/Sample.cs`(`HeroVolume`) |
 | 8 엔진 | GDScript로 7장의 3D 함수를 엔진에 옮겨, 실행 중에 행성 복셀을 만듦 | C#(Godot 4.7.2 .NET), 미리 구운 회랑 + 단면 칼 | `engine/Scripts/` |
 
 표에 나온 말 가운데 장 밖의 말은 이렇습니다.
@@ -174,7 +174,7 @@ flowchart TD
 
 예: 0번 면(+X)은 $\mathbf u=(0,1,0)$, $\mathbf v=(0,0,1)$입니다. 외적은 $(1\cdot1-0\cdot0,\ 0\cdot0-0\cdot1,\ 0\cdot0-1\cdot0)=(1,0,0)$으로 $\mathbf n$과 같습니다.
 
-생성기는 이 표를 묶음의 `manifest.json`에 `face_basis`로 그대로 적고, 엔진도 이 값을 읽어서 씁니다. 지금 코드에서는 `Bpcg.Core.Cubesphere`의 `FaceU`·`FaceV`·`FaceN`이 이 표입니다.
+생성기는 이 표를 묶음의 `manifest.json`에 `face_basis`로 그대로 적고, 엔진도 이 값을 읽어서 씁니다. 지금 코드에서는 `Gaia.Core.Cubesphere`의 `FaceU`·`FaceV`·`FaceN`이 이 표입니다.
 
 **등각 사상 (면 좌표 → 구면).** 면 위의 한 점을 공 위의 점으로 옮기는 식입니다. 면 좌표 $(a,b)$는 각각 $-1$에서 $1$ 사이입니다.
 
@@ -309,7 +309,7 @@ $$
 
 ### 구현 메모
 
-`src/bpcg/core/cubesphere.py`에 다음 함수를 만듭니다.
+`src/gaia/core/cubesphere.py`에 다음 함수를 만듭니다.
 
 | 함수 | 입력 → 출력 |
 |---|---|
@@ -323,7 +323,7 @@ $$
 
 여섯 면은 모양이 똑같으므로 넓이와 거리는 면 하나분만 저장하고, `c % n**2`로 찾습니다.
 
-지금 코드: `src/Bpcg/Core/Cubesphere.cs`(격자), `src/Bpcg/Core/Graph.cs`(`CellGraph`). `CellGraph`는 칸마다 위치, 이웃 8개, 이웃까지 거리, 넓이를 담은 표이고, 공 모양 행성과 평면 유역을 같은 코드로 다루게 해 줍니다.
+지금 코드: `src/Gaia/Core/Cubesphere.cs`(격자), `src/Gaia/Core/Graph.cs`(`CellGraph`). `CellGraph`는 칸마다 위치, 이웃 8개, 이웃까지 거리, 넓이를 담은 표이고, 공 모양 행성과 평면 유역을 같은 코드로 다루게 해 줍니다.
 
 ### 확인하기
 
@@ -588,14 +588,14 @@ $$
 
 ### 구현 메모
 
-`src/bpcg/hydro/`에 `depressions.py`(채움), `routing.py`(수신 칸, 순서), `accumulate.py`(유량)를 둡니다.
+`src/gaia/hydro/`에 `depressions.py`(채움), `routing.py`(수신 칸, 순서), `accumulate.py`(유량)를 둡니다.
 
 - 채움은 힙을 쓰므로 칸 수 $N$에 대해 $O(N\log N)$, 나머지는 $O(N)$ 시간이 듭니다.
 - 모두 순서대로 한 칸씩 처리하는 알고리즘이라, 파이썬 코드를 기계어로 바꿔 빠르게 돌리는 Numba로 CPU에서 돌립니다.
 - 이웃은 늘 `neighbor(c, k)` 도우미 함수로만 읽습니다.
 - MFD는 `mfd.py`에 두고, D8과 MFD를 설정으로 바꿀 수 있게 합니다(`routing = "d8" | "mfd"`). D8은 fastscapelib(지형 진화 계산 라이브러리) 비교 같은 기준 검증에, MFD는 실제 행성 생성에 씁니다.
 
-지금 코드: `src/Bpcg/Hydro/`의 `Depressions.cs`(채움), `Routing.cs`(D8 수신 칸, 순서), `Accumulate.cs`(유량), `Network.cs`(유역, 강 구간)입니다. MFD는 없습니다.
+지금 코드: `src/Gaia/Hydro/`의 `Depressions.cs`(채움), `Routing.cs`(D8 수신 칸, 순서), `Accumulate.cs`(유량), `Network.cs`(유역, 강 구간)입니다. MFD는 없습니다.
 
 ### 확인하기
 
@@ -928,9 +928,9 @@ $\lambda$는 한 번에 움직이는 몫입니다. 예를 들어 $\Phi$가 어�
 
 ### 구현 메모
 
-`src/bpcg/landscape/steady_state.py`에 둡니다. 평면 격자와 상수 입력으로 먼저 검증하고, 5장이 끝나면 행성 입력으로 바꿉니다. `receivers()`는 이전 수신 칸과 $\eta$를 인자로 받도록 만듭니다.
+`src/gaia/landscape/steady_state.py`에 둡니다. 평면 격자와 상수 입력으로 먼저 검증하고, 5장이 끝나면 행성 입력으로 바꿉니다. `receivers()`는 이전 수신 칸과 $\eta$를 인자로 받도록 만듭니다.
 
-지금 코드: `src/Bpcg/Landscape/Solver.cs`(`Solver.SolveSteadyState`), 히어로 유역을 거친 격자에서 먼저 푸는 `Warmstart.cs`, D8 수신 칸은 `src/Bpcg/Hydro/Routing.cs`(`Routing.D8Receivers`)입니다. 경사 규칙과 멈춤 조건이 바뀐 내용은 [pipeline.md](../pipeline.md) 7.1절에 있습니다.
+지금 코드: `src/Gaia/Landscape/Solver.cs`(`Solver.SolveSteadyState`), 히어로 유역을 거친 격자에서 먼저 푸는 `Warmstart.cs`, D8 수신 칸은 `src/Gaia/Hydro/Routing.cs`(`Routing.D8Receivers`)입니다. 경사 규칙과 멈춤 조건이 바뀐 내용은 [pipeline.md](../pipeline.md) 7.1절에 있습니다.
 
 ### 확인하기
 
@@ -1107,9 +1107,9 @@ $$
 
 ### 구현 메모
 
-`src/bpcg/planet/`의 `plates.py`(판, 경계, 융기), `climate.py`(강수), `lithology.py`(암석, $\lambda_\ell$), `ocean.py`(바다, 해저)입니다. 칸마다 따로 하는 계산(노이즈, 판 배정)은 Warp(GPU 계산 도구)로, 다익스트라 거리 계산은 Numba로 합니다.
+`src/gaia/planet/`의 `plates.py`(판, 경계, 융기), `climate.py`(강수), `lithology.py`(암석, $\lambda_\ell$), `ocean.py`(바다, 해저)입니다. 칸마다 따로 하는 계산(노이즈, 판 배정)은 Warp(GPU 계산 도구)로, 다익스트라 거리 계산은 Numba로 합니다.
 
-지금 코드: `src/Bpcg/Planet/`의 `Plates.cs`, `Crust.cs`, `Ocean.cs`, `Uplift.cs`, `Climate.cs`, `Materials.cs`이고, 노이즈는 `src/Bpcg/Core/Noise.cs`입니다. Warp는 맥에서 CPU로만 돌아 뺐습니다(설계도 부록 A-4).
+지금 코드: `src/Gaia/Planet/`의 `Plates.cs`, `Crust.cs`, `Ocean.cs`, `Uplift.cs`, `Climate.cs`, `Materials.cs`이고, 노이즈는 `src/Gaia/Core/Noise.cs`입니다. Warp는 맥에서 CPU로만 돌아 뺐습니다(설계도 부록 A-4).
 
 ### 확인하기
 
@@ -1129,7 +1129,7 @@ $$
 
 왜 필요한가요? 4장의 지형에는 높이만 있습니다. 3D 세계에서 강물을 채우고, 땅속 물의 높이를 정하고, 지층과 흙을 칠하려면 지도가 더 필요합니다.
 
-지금 코드에서는 같은 생각을 4단계 '땅속 값'(물, 흙, 지하수면, 동굴 층, `src/Bpcg/Subsurface/`)에서 씁니다. 지층은 퇴적 기준면 대신 3D 지질 모델로 칠합니다('지금과 다른 곳' 표).
+지금 코드에서는 같은 생각을 4단계 '땅속 값'(물, 흙, 지하수면, 동굴 층, `src/Gaia/Subsurface/`)에서 씁니다. 지층은 퇴적 기준면 대신 3D 지질 모델로 칠합니다('지금과 다른 곳' 표).
 
 ![파생 맵 단면](figures/f6_derived_profile.png)
 
@@ -1244,9 +1244,9 @@ $$
 
 ### 구현 메모
 
-`src/bpcg/derive/`의 `water.py`(호수, 수면, 지하수면), `rivers.py`(강 칸, 수리 기하, 꺾은선), `datum.py`(기준면, 퇴적물)입니다.
+`src/gaia/derive/`의 `water.py`(호수, 수면, 지하수면), `rivers.py`(강 칸, 수리 기하, 꺾은선), `datum.py`(기준면, 퇴적물)입니다.
 
-지금 코드: `src/Bpcg/Subsurface/`의 `Water.cs`(호수, 강, 수면), `Groundwater.cs`(지하수면), `Soil.cs`(흙, 충적층), `Caves.cs`(동굴 층)이고, 강 구간은 `src/Bpcg/Hydro/Network.cs`입니다.
+지금 코드: `src/Gaia/Subsurface/`의 `Water.cs`(호수, 강, 수면), `Groundwater.cs`(지하수면), `Soil.cs`(흙, 충적층), `Caves.cs`(동굴 층)이고, 강 구간은 `src/Gaia/Hydro/Network.cs`입니다.
 
 ### 확인하기
 
@@ -1267,7 +1267,7 @@ $$
 
 왜 필요한가요? 2D 지도에는 지표 높이만 있어서, 절벽 밑이 파인 곳이나 땅속 동굴을 담을 수 없습니다. 3D의 모든 점에 답하는 함수 하나를 두면, 지표·지층·동굴·물을 한 규칙으로 만듭니다. 파이썬 참조 구현과 엔진이 같은 함수를 쓰면 결과를 점마다 견줄 수도 있습니다.
 
-지금 코드: `src/Bpcg/Volume/Sample.cs`의 `HeroVolume`이 이 함수입니다. 행성 전체가 아니라 히어로 유역 안의 회랑만 3D로 굽습니다.
+지금 코드: `src/Gaia/Volume/Sample.cs`의 `HeroVolume`이 이 함수입니다. 행성 전체가 아니라 히어로 유역 안의 회랑만 3D로 굽습니다.
 
 ### 비유
 
@@ -1451,9 +1451,9 @@ $$
 
 ### 구현 메모
 
-`src/bpcg/volume/sample.py`에 `sample(x) -> (d, material, water)`를 만들고, `slices.py`로 위와 같은 단면 이미지를 그려 확인합니다. `golden.py`는 테스트 점 1만 개와 그 정답값을 JSON으로 내보내, 8장의 엔진 검증에 씁니다. 고스트 줄 채우기는 `src/bpcg/core/bundle.py`에서 맵을 저장하거나 불러올 때 합니다.
+`src/gaia/volume/sample.py`에 `sample(x) -> (d, material, water)`를 만들고, `slices.py`로 위와 같은 단면 이미지를 그려 확인합니다. `golden.py`는 테스트 점 1만 개와 그 정답값을 JSON으로 내보내, 8장의 엔진 검증에 씁니다. 고스트 줄 채우기는 `src/gaia/core/bundle.py`에서 맵을 저장하거나 불러올 때 합니다.
 
-지금 코드: `src/Bpcg/Volume/Sample.cs`(`HeroVolume`), `src/Bpcg/Volume/Slices.cs`(단면)이고, 고스트 줄은 `src/Bpcg/Core/Resample.cs`(`Resample.AddGhostLayers`)입니다. 지금의 golden 대조 시험(`tests/golden`)은 이 정답값 비교가 아니라, Python 판 생성기의 결과와 C# 결과가 비트까지 같은지 보는 시험입니다.
+지금 코드: `src/Gaia/Volume/Sample.cs`(`HeroVolume`), `src/Gaia/Volume/Slices.cs`(단면)이고, 고스트 줄은 `src/Gaia/Core/Resample.cs`(`Resample.AddGhostLayers`)입니다. 지금의 golden 대조 시험(`tests/golden`)은 이 정답값 비교가 아니라, Python 판 생성기의 결과와 C# 결과가 비트까지 같은지 보는 시험입니다.
 
 ### 확인하기
 
@@ -1566,7 +1566,7 @@ $$
 
 `engine/planet/bundle_loader.gd`(묶음 읽기), `planet_generator.gd`(7장 샘플 함수 옮기기), `engine/player/local_frame.gd`(국소 프레임, 중력), `engine/tests/golden_check.gd`(정답값 비교)입니다.
 
-지금 코드: 엔진은 Godot 4.7.2 .NET이고, C# 코드(`engine/Scripts/*.cs`)가 생성기(`src/Bpcg`)를 그대로 씁니다. 실행 중에 땅을 바꾸는 복셀 대신, 미리 구운 회랑과 단면 칼을 씁니다([brief.md](../brief.md) 6장).
+지금 코드: 엔진은 Godot 4.7.2 .NET이고, C# 코드(`engine/Scripts/*.cs`)가 생성기(`src/Gaia`)를 그대로 씁니다. 실행 중에 땅을 바꾸는 복셀 대신, 미리 구운 회랑과 단면 칼을 씁니다([brief.md](../brief.md) 6장).
 
 ### 확인하기
 

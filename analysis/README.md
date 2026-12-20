@@ -21,8 +21,8 @@ uv run python analysis/scale/scale_ladder_calcs.py
 
 - **결과는 설계 문서로.** 결과 숫자는 설계도(`docs/design/blueprint.md`)와 조사 기록(`docs/design/research/`)에 옮겨 적습니다. 아래 표의 '뒷받침하는 주장' 열이 그 연결입니다.
 - **GPL 도구는 여기서만.** fastscapelib(지형 침식을 시간 순서로 푸는 프로그램), topotoolbox(높이 지도에서 물길과 강 경사를 구하는 프로그램), pysheds와 richdem(높이 지도에서 유역과 물길을 뽑는 프로그램)은 GPL 라이선스라, 쓰면 그 코드도 GPL로 공개해야 할 수 있습니다. 그래서 이 폴더에서만 씁니다. ruff의 GPL import 검사(TID251)도 여기서는 꺼 둡니다.
-- **생성기와 스튜디오는 여기를 쓰지 않습니다.** `src/Bpcg`(C# 생성기)와 `src/bpcg_studio`(스튜디오, 매개변수를 바꿔 행성을 다시 만들고 결과를 지도로 보는 브라우저 도구)는 이 폴더를 부르지 않습니다. 여기서 쓸 만한 계산이 나오면 C#으로 다시 짜서 `src/Bpcg` 로 옮깁니다.
-- **경로는 `bpcg_studio.paths` 로.** `EXTERNAL`, `CACHE`, `DERIVED` 를 쓰고 절대 경로를 쓰지 않습니다.
+- **생성기와 스튜디오는 여기를 쓰지 않습니다.** `src/Gaia`(C# 생성기)와 `src/gaia_studio`(스튜디오, 매개변수를 바꿔 행성을 다시 만들고 결과를 지도로 보는 브라우저 도구)는 이 폴더를 부르지 않습니다. 여기서 쓸 만한 계산이 나오면 C#으로 다시 짜서 `src/Gaia` 로 옮깁니다.
+- **경로는 `gaia_studio.paths` 로.** `EXTERNAL`, `CACHE`, `DERIVED` 를 쓰고 절대 경로를 쓰지 않습니다.
 - **저장소 맨 위에서 파일로 실행합니다**: `uv run python analysis/<폴더>/<파일>.py …`. 같은 폴더의 모듈은 `from hydro import d8` 처럼 가져옵니다. `analysis/veg` 는 `afrisar_link.py` 를 거쳐 `analysis/afrisar` 의 `hydro`, `extract` 를 씁니다(옆 폴더 경로를 더하는 곳은 그 파일 하나뿐).
 
 ## 낯선 말

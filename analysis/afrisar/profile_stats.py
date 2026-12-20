@@ -16,7 +16,7 @@ import h5py
 import numpy as np
 from extract import ensure_member
 
-from bpcg_studio.paths import DERIVED
+from gaia_studio.paths import DERIVED
 
 OUT_DIR = DERIVED / "afrisar"
 

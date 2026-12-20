@@ -1,5 +1,5 @@
 <Project>
-  <!-- 저장소의 모든 C# 프로젝트(src/Bpcg, src/Bpcg.Cli, engine, tests/Bpcg.Tests)에 같은 설정을 줍니다. -->
+  <!-- 저장소의 모든 C# 프로젝트(src/Gaia, src/Gaia.Cli, engine, tests/Gaia.Tests)에 같은 설정을 줍니다. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>

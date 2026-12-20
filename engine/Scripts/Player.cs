@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 1인칭으로 날거나(노클립) 걷습니다. V 로 둘을 바꿉니다.

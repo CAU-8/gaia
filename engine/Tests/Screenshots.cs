@@ -2,7 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Godot;
 
-namespace Bpcg.Engine.Tests;
+namespace Gaia.Engine.Tests;
 
 /// <summary>
 /// 화면 캡처. 회랑 장면을 여러 시점·레이어 조합으로, 지구본 장면을 몇 가지 레이어로 찍어 PNG 로 남깁니다 (보고서, 리뷰용).
@@ -11,7 +11,7 @@ namespace Bpcg.Engine.Tests;
 /// 창이 떠야 그려지므로 --headless 를 쓰지 않습니다. 편집기 설정을 덮어쓰지 않게 HOME 을 임시 폴더로 바꿔 돌립니다.
 /// 찍는 동안에는 키보드·마우스 입력을 받지 않습니다 (창이 초점을 가져가 다른 곳에 치던 키가 들어오는 것을 막음).
 /// <c>HOME=$(mktemp -d) godot --path . --resolution 1600x900 res://Tests/screenshots.tscn -- --shots-dir=/절대/경로 --baked-dir=&lt;폴더&gt;</c>.
-/// 끝나면 'BPCG_SHOTS_OK &lt;장 수&gt;' 를 찍고 끝납니다.
+/// 끝나면 'GAIA_SHOTS_OK &lt;장 수&gt;' 를 찍고 끝납니다.
 /// </remarks>
 public partial class Screenshots : Node
 {
@@ -36,7 +36,7 @@ public partial class Screenshots : Node
         }
         if (_dir.Length == 0)
         {
-            GD.Print("BPCG_SHOTS_FAIL: --shots-dir=<폴더> 가 필요합니다");
+            GD.Print("GAIA_SHOTS_FAIL: --shots-dir=<폴더> 가 필요합니다");
             GetTree().Quit(1);
             return;
         }
@@ -52,7 +52,7 @@ public partial class Screenshots : Node
         }
         catch (Exception e)
         {
-            GD.Print($"BPCG_SHOTS_FAIL: 예외: {e}");
+            GD.Print($"GAIA_SHOTS_FAIL: 예외: {e}");
             GetTree().Quit(1);
         }
     }
@@ -82,7 +82,7 @@ public partial class Screenshots : Node
         HeightmapTerrain terrain = main.Terrain;
         if (!baked.Loaded)
         {
-            GD.Print("BPCG_SHOTS_FAIL: 구운 묶음이 없습니다");
+            GD.Print("GAIA_SHOTS_FAIL: 구운 묶음이 없습니다");
             GetTree().Quit(1);
             return;
         }
@@ -147,7 +147,7 @@ public partial class Screenshots : Node
         }
         // 10~. 지구본 장면 (행성 전체): 고도, 판, 강수, 히어로로 날아가기
         await GlobeShots(main);
-        GD.Print($"BPCG_SHOTS_OK {_count}");
+        GD.Print($"GAIA_SHOTS_OK {_count}");
         GetTree().Quit(0);
     }
 

@@ -25,7 +25,7 @@
   uv run python tools/download_pilot.py --verify-only --verify-hash    sha256 까지 검사합니다
   uv run python tools/download_pilot.py --reselect         유역을 OCTOPUS 에서 다시 고릅니다
 
-데이터 폴더는 기본 <저장소>/data 이고, 환경 변수 BPCG_DATA 나 --data 로 바꿀 수 있습니다.
+데이터 폴더는 기본 <저장소>/data 이고, 환경 변수 GAIA_DATA 나 --data 로 바꿀 수 있습니다.
 data/manifest.json 의 path 는 이 데이터 폴더를 기준으로 한 상대 경로입니다.
 """
 
@@ -42,7 +42,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / "data" / "manifest.json"  # 저장소에 올리는 목록 (BPCG_DATA 와 상관없이 여기)
+MANIFEST = ROOT / "data" / "manifest.json"  # 저장소에 올리는 목록 (GAIA_DATA 와 상관없이 여기)
 BASINS_CSV = ROOT / "configs" / "pilot_basins.csv"  # 파일럿 유역의 기준 목록 (저장소에 올림)
 
 ETOPO_URL = (
@@ -149,8 +149,8 @@ def say(msg=""):
 
 
 def data_dir():
-    """데이터 폴더. 환경 변수 BPCG_DATA 가 있으면 그 폴더, 없으면 <저장소>/data 입니다."""
-    env = os.environ.get("BPCG_DATA")
+    """데이터 폴더. 환경 변수 GAIA_DATA 가 있으면 그 폴더, 없으면 <저장소>/data 입니다."""
+    env = os.environ.get("GAIA_DATA")
     return Path(env) if env else ROOT / "data"
 
 
@@ -775,7 +775,7 @@ def parse_args(argv=None):
     ap.add_argument(
         "--data",
         metavar="DIR",
-        help="데이터 폴더 (기본: 환경 변수 BPCG_DATA, 없으면 <저장소>/data)",
+        help="데이터 폴더 (기본: 환경 변수 GAIA_DATA, 없으면 <저장소>/data)",
     )
     ap.add_argument(
         "--verify-only",

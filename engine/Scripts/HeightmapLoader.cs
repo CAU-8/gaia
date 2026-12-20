@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Bpcg.Core;
+using Gaia.Core;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
-/// 굽기(Bpcg.Bake.Heightmap)가 쓴 높이맵 한 장(.bin + .json)을 읽습니다.
+/// 굽기(Gaia.Bake.Heightmap)가 쓴 높이맵 한 장(.bin + .json)을 읽습니다.
 /// 읽은 뒤 그리기용 메시(한 장 <see cref="BuildMesh"/>, 조각으로 나눈 <see cref="BuildChunkArrays"/>)와
 /// 충돌용 <see cref="HeightMapShape3D"/> 조각을 만듭니다.
 /// </summary>

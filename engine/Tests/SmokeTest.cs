@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
-namespace Bpcg.Engine.Tests;
+namespace Gaia.Engine.Tests;
 
 /// <summary>
 /// 엔진 연기 검사(smoke test). 화면 없이(--headless) 돌려 회랑 장면의 핵심 경로가 살아 있는지 봅니다.
@@ -13,8 +13,8 @@ namespace Bpcg.Engine.Tests;
 /// 실행 (engine 폴더에서, 처음 한 번과 코드를 바꾼 뒤에는 dotnet build 와 --import 를 먼저):
 /// <c>HOME=$(mktemp -d) godot --headless --path . res://Tests/smoke.tscn -- [--baked-dir=&lt;폴더&gt;] [--expect-baked]</c>.
 /// HOME 을 임시 폴더로 바꾸지 않으면 내 Godot 편집기 설정과 user:// 를 덮어씁니다 (engine/README.md 의 '검사').
-/// Godot 는 스크립트 오류가 있어도 종료 코드 0 으로 끝나므로, 성공하면 'BPCG_SMOKE_OK' 를 찍고 Quit(0),
-/// 실패하면 'BPCG_SMOKE_FAIL: &lt;이유&gt;' 를 찍고 Quit(1) 합니다. 구운 묶음이 있으면 레이어 불러오기와
+/// Godot 는 스크립트 오류가 있어도 종료 코드 0 으로 끝나므로, 성공하면 'GAIA_SMOKE_OK' 를 찍고 Quit(0),
+/// 실패하면 'GAIA_SMOKE_FAIL: &lt;이유&gt;' 를 찍고 Quit(1) 합니다. 구운 묶음이 있으면 레이어 불러오기와
 /// 보이기·숨기기, 단면, 프랙탈 디테일, 동굴 걷기(충돌면, 입구 구멍, 걸어 들어가기)도 검사합니다. 낙하 한계는 늘 검사합니다.
 /// --expect-baked 를 주면 묶음이 없거나 불러오기 문제가 있을 때 실패합니다.
 /// --expect-problems=&lt;글&gt;|&lt;글&gt; 을 주면 화면의 '불러오기 문제' 상자에 그 글들이 다 있는지만 보고 끝냅니다
@@ -965,14 +965,14 @@ public partial class SmokeTest : Node
         }
         GD.Print($"레이어: {string.Join(", ", ids)}, 동굴 삼각형 {baked.CaveFaces} ({baked.CaveSource}), "
             + $"입구 {baked.EntrancesInside.Count}, 재질 부피 {baked.Strata.Cols} × {baked.Strata.Layers} × {baked.Strata.Rows}");
-        // 노이즈 비교본이면 상태 글 맨 위에 그렇다고 알리는 줄이 있어야 하고, B-PCG 회랑에는 없어야 합니다.
+        // 노이즈 비교본이면 상태 글 맨 위에 그렇다고 알리는 줄이 있어야 하고, Gaia 회랑에는 없어야 합니다.
         main.UpdateStatus();
         string first = hud.StatusText.Split('\n')[0];
         if (main.IsNoiseWorld != (first == Main.NoiseWorldLine))
         {
             return Fail($"노이즈 비교본 표시가 맞지 않습니다: 노이즈 비교본 {main.IsNoiseWorld}, 상태 글 첫 줄 '{first}'");
         }
-        GD.Print($"만든 방법: {(main.IsNoiseWorld ? "노이즈 비교본" : "B-PCG")}, 상태 글 첫 줄 '{first}'");
+        GD.Print($"만든 방법: {(main.IsNoiseWorld ? "노이즈 비교본" : "Gaia")}, 상태 글 첫 줄 '{first}'");
         return true;
     }
 
@@ -1246,10 +1246,10 @@ public partial class SmokeTest : Node
             return false;
         }
         HeightmapLoader hm = terrain.Heightmap!;
-        if (hm.SpacingM > Bpcg.Subsurface.CaveNetwork.RadiusMinM + 1e-3f || nOpen == 0)
+        if (hm.SpacingM > Gaia.Subsurface.CaveNetwork.RadiusMinM + 1e-3f || nOpen == 0)
         {
             GD.Print($"동굴 걷기: 충돌 삼각형 {baked.CaveCollisionFaces} (조각 {baked.CaveCollisionTiles}), 입구 구멍 표본 {nOpen}. "
-                + $"걸어 들어가기는 건너뜀 (회랑 간격 {hm.SpacingM:F0} m, 가장 가는 통로 반지름 {Bpcg.Subsurface.CaveNetwork.RadiusMinM:F0} m, 입구 구멍 {nOpen})");
+                + $"걸어 들어가기는 건너뜀 (회랑 간격 {hm.SpacingM:F0} m, 가장 가는 통로 반지름 {Gaia.Subsurface.CaveNetwork.RadiusMinM:F0} m, 입구 구멍 {nOpen})");
             return true;
         }
 
@@ -1721,7 +1721,7 @@ public partial class SmokeTest : Node
             return;
         }
         _done = true;
-        GD.Print("BPCG_SMOKE_OK");
+        GD.Print("GAIA_SMOKE_OK");
         GetTree().Quit(0);
     }
 
@@ -1730,7 +1730,7 @@ public partial class SmokeTest : Node
         if (!_done)
         {
             _done = true;
-            GD.Print("BPCG_SMOKE_FAIL: " + reason);
+            GD.Print("GAIA_SMOKE_FAIL: " + reason);
             GetTree().Quit(1);
         }
         return false;

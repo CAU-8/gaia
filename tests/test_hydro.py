@@ -1,6 +1,6 @@
 """물길 검사 (docs/pipeline.md 6장): C# 이 쓴 수신 셀·집수 넓이·유량·퇴적물·강 구간.
 
-채움·D8·히스테리시스 같은 함수 하나하나는 tests/Bpcg.Tests 의 hydro golden 대조 시험(비트 일치)이
+채움·D8·히스테리시스 같은 함수 하나하나는 tests/Gaia.Tests 의 hydro golden 대조 시험(비트 일치)이
 보고, 여기서는 결과 묶음이 물길 불변식을 지키는지 봅니다.
 """
 

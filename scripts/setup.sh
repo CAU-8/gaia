@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B-PCG 개발 환경 설치 스크립트 (macOS, Linux). Windows 는 scripts/setup.ps1 을 씁니다.
+# Gaia 개발 환경 설치 스크립트 (macOS, Linux). Windows 는 scripts/setup.ps1 을 씁니다.
 #
 # 저장소 폴더에서 ./scripts/setup.sh --help 로 옵션을 볼 수 있습니다.
 # 여러 번 실행해도 됩니다. 이미 있는 것은 건너뛰고, 이미 설치한 선택 묶음은 지우지 않습니다.
@@ -32,7 +32,7 @@ cd "$ROOT"
 
 usage() {
   cat <<'EOF'
-B-PCG 개발 환경 설치 (macOS, Linux)
+Gaia 개발 환경 설치 (macOS, Linux)
 
 쓰는 법: ./scripts/setup.sh [옵션...]
 
@@ -253,7 +253,7 @@ if ! command -v unzip >/dev/null 2>&1; then
 fi
 say "$(git --version), curl 확인"
 
-# .NET 10 SDK: 생성기(src/Bpcg)·콘솔·엔진(engine/)이 C# 입니다. 시스템에 설치하도록 안내만 합니다
+# .NET 10 SDK: 생성기(src/Gaia)·콘솔·엔진(engine/)이 C# 입니다. 시스템에 설치하도록 안내만 합니다
 # (Godot 편집기가 Finder·탐색기에서 열려도 SDK 를 찾게 하려는 것, docs/csharp_port.md 1장).
 dotnet_hint() {
   if [ "$PLATFORM" = mac ]; then echo "brew install --cask dotnet-sdk   (또는 https://dotnet.microsoft.com/download)"
@@ -283,7 +283,7 @@ install_uv() {
     *) die "이 운영체제($PLATFORM-$ARCH)용 uv 내려받기는 준비돼 있지 않습니다." ;;
   esac
   url="$UV_URL_BASE/uv-$target.tar.gz"
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/bpcg-uv.XXXXXX")"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/gaia-uv.XXXXXX")"
   say "uv $UV_VERSION 받기: $url"
   if ! curl -fL --retry 3 --retry-delay 2 --progress-bar -o "$tmp/uv.tar.gz" "$url"; then
     rm -rf "$tmp"
@@ -309,9 +309,9 @@ install_uv() {
       die "uv 압축 파일 안에 uv-$target/$exe 가 없습니다: $url"
     fi
     # 임시 이름으로 복사한 뒤 바꿔, 중간에 멈춰도 반쯤 쓴 실행 파일이 남지 않게 합니다.
-    cp "$dir/$exe" "$UV_BIN_DIR/.$exe.bpcg-part"
-    chmod 755 "$UV_BIN_DIR/.$exe.bpcg-part"
-    mv -f "$UV_BIN_DIR/.$exe.bpcg-part" "$UV_BIN_DIR/$exe"
+    cp "$dir/$exe" "$UV_BIN_DIR/.$exe.gaia-part"
+    chmod 755 "$UV_BIN_DIR/.$exe.gaia-part"
+    mv -f "$UV_BIN_DIR/.$exe.gaia-part" "$UV_BIN_DIR/$exe"
   done
   rm -rf "$tmp"
 }
@@ -376,7 +376,7 @@ step_time "$t"
 godot_version_of() {
   local exe="$1" tmp out
   [ -n "$exe" ] && [ -f "$exe" ] && [ -x "$exe" ] || return 1
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/bpcg-godot-home.XXXXXX")"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/gaia-godot-home.XXXXXX")"
   out="$(HOME="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" XDG_CACHE_HOME="$tmp/cache" \
     "$exe" --headless --version 2>/dev/null </dev/null)" || true
   rm -rf "$tmp"
@@ -490,8 +490,8 @@ cat <<EOF
 다음 단계
   - 가상환경을 켤(activate) 필요가 없습니다. 명령 앞에 uv run 을 붙이면 저장소의 .venv 로 돌아갑니다.
   - 빠른 테스트:      uv run pytest -m "not slow"   (C# 콘솔을 빌드해 결과를 봄, .NET 10 SDK 필요)
-  - C# 빌드·시험:     dotnet build Bpcg.slnx   그리고   dotnet test --solution Bpcg.slnx
-  - 행성 만들기:      uv run bpcg all --profile tiny   (C# 콘솔로 넘김)   ·   스튜디오: uv run bpcg studio
+  - C# 빌드·시험:     dotnet build Gaia.slnx   그리고   dotnet test --solution Gaia.slnx
+  - 행성 만들기:      uv run gaia all --profile tiny   (C# 콘솔로 넘김)   ·   스튜디오: uv run gaia studio
   - 린트와 서식:      uv run ruff check .   그리고   uv run ruff format .
   - 점검만 다시:      ./scripts/setup.sh --check
 EOF

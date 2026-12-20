@@ -10,14 +10,14 @@ config_version=5
 
 [application]
 
-config/name="B-PCG"
-config/description="판·비·강이 만든 지구 크기 행성을 걸어 다니며 보는 B-PCG 엔진 프로젝트"
+config/name="Gaia"
+config/description="판·비·강이 만든 지구 크기 행성을 걸어 다니며 보는 Gaia 엔진 프로젝트"
 run/main_scene="res://scenes/start.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [dotnet]
 
-project/assembly_name="Bpcg.Engine"
+project/assembly_name="Gaia.Engine"
 
 [filesystem]
 

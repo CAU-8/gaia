@@ -5,8 +5,8 @@
 ## 처음 한 번
 
 ```bash
-git clone https://github.com/CAU-8/B-PCG.git b-pcg
-cd b-pcg
+git clone https://github.com/CAU-8/gaia.git
+cd gaia
 ./scripts/setup.sh            # 맥·리눅스. 엔진을 맡았으면 ./scripts/setup.sh --godot
 ```
 
@@ -35,8 +35,8 @@ git switch -c feat/priority-flood
 ### 2. 고치고 검사하기
 
 ```bash
-dotnet build Bpcg.slnx && dotnet test --solution Bpcg.slnx
-dotnet format Bpcg.slnx --verify-no-changes
+dotnet build Gaia.slnx && dotnet test --solution Gaia.slnx
+dotnet format Gaia.slnx --verify-no-changes
 uv run pytest -m "not slow"
 uv run ruff format . && uv run ruff check .
 ```
@@ -77,7 +77,7 @@ PR 양식의 확인 목록을 채웁니다. 리뷰어가 무엇을 왜 바꿨는
 
 | 보이는 현상 | 까닭 | 고치는 법 |
 |---|---|---|
-| `dotnet format … --verify-no-changes` 실패 | C# 코드 모양이 규칙과 다름 | `dotnet format Bpcg.slnx` 를 돌리면 고쳐 줍니다 |
+| `dotnet format … --verify-no-changes` 실패 | C# 코드 모양이 규칙과 다름 | `dotnet format Gaia.slnx` 를 돌리면 고쳐 줍니다 |
 | `ruff format --check` 또는 `ruff check` 실패 | 파이썬 코드 모양이나 import 순서 | `uv run ruff format .` 와 `uv run ruff check --fix .` |
 | 빌드 오류 `CS…` 와 함께 경고가 오류로 나옴 | 이 저장소는 경고도 오류로 셉니다 | 경고 내용을 고칩니다. 끄지 않습니다 |
 | C# 시험에서 `큰 golden 사례 … 가 없어 건너뜁니다` | 큰 대조 자료는 저장소에 없음 | 정상입니다. 작은 자료로 하는 시험은 그대로 돕니다 |
@@ -123,7 +123,7 @@ dotnet add <프로젝트> package <패키지>                            # C#
 
 ## GitHub 저장소 설정 (처음 한 번, 관리자)
 
-- 저장소: [CAU-8/B-PCG](https://github.com/CAU-8/B-PCG) (공개).
+- 저장소: [CAU-8/gaia](https://github.com/CAU-8/gaia) (공개).
 - Settings → Branches → `main` 보호 규칙:
     - PR 필수, 승인 1명
     - 상태 검사 필수: `린트 (ruff)`, `C# 빌드·대조 시험`, `테스트 (ubuntu-latest)`, `테스트 (windows-latest)`, `테스트 (macos-15)`

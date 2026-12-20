@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 회랑을 불러오는 동안 화면 가운데에 띄우는 진행 막대와, 다 불러온 뒤 화면 가운데에 띄우는 '불러오기 문제' 상자.

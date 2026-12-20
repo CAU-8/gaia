@@ -1,14 +1,14 @@
 """지질 검사 (docs/pipeline.md 5장): 암석 표, 템플릿, 층 기둥, 지표 암석 = 그 높이의 층 암석.
 
 C# 이 쓴 행성·히어로 묶음과 회랑 재질 부피의 범례(strata.json)를 봅니다. 변성 문턱·습곡 식처럼
-함수 하나를 보는 값은 tests/Bpcg.Tests 와 docs/pipeline.md 5장 표가 기준입니다.
+함수 하나를 보는 값은 tests/Gaia.Tests 와 docs/pipeline.md 5장 표가 기준입니다.
 """
 
 import numpy as np
 import pytest
 from bundles import read_json, rock_at
 
-from bpcg_studio.labels import ROCK_COLOR_RGB, ROCK_NAMES
+from gaia_studio.labels import ROCK_COLOR_RGB, ROCK_NAMES
 
 N_TEMPLATES = 3  # Geology/Model.cs: carbonate_platform, fold_thrust, basement_arc
 

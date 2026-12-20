@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 구운 회랑 묶음(manifest.json)의 레이어를 불러오고, 보이기·숨기기를 맡습니다.

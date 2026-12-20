@@ -22,8 +22,8 @@
 | 1~4단계 | stage | 행성을 만드는 순서. 1 재료(판·지각·융기·기후·지질), 2 솔버(산과 강의 모양), 3 후처리(선상지·호수가 생길 자리·기복 보정), 4 땅속 값(물·흙·지하수면·동굴) | 스튜디오 진행 막대, [pipeline.md](pipeline.md) 1장 |
 | 유역 | basin | 빗물이 모여 한 출구로 흘러 나가는 땅 전체 | — |
 | 히어로 유역 | `hero` | 행성에서 고른 강 유역 하나를 25 m 칸으로 다시 푼 땅. 한 변 32 km로 서울만 한 네모. 걸어 다닐 땅의 바탕 | 스튜디오 '히어로 지도' 탭 |
-| 히어로 자리 | `hero.site_lat_lon_deg` | 히어로 유역을 둘 곳의 `[위도, 경도]`(단위 °). 비워 두면 생성기가 점수가 가장 높은 칸을 고름. 바다·호수 위, 물이 빠져나가지 못하는 분지의 바닥, 위도 55° 밖, 해안 가까이를 고르면 가장 가까운 후보를 알려 주고 멈춤 | 스튜디오 '히어로 자리' 절, `bpcg hero --from <행성> --set` |
-| 평면 히어로 | `--flat`, `Flat.FlatHero` | 행성 없이, 정해 둔 융기와 출구로 바로 만드는 히어로 유역. 빨리 시험할 때 씀. `bpcg all`은 행성에 히어로 유역을 둘 자리가 없을 때만 평면 히어로로 바꿈(`NoHeroSiteException`) | `bpcg hero --flat` |
+| 히어로 자리 | `hero.site_lat_lon_deg` | 히어로 유역을 둘 곳의 `[위도, 경도]`(단위 °). 비워 두면 생성기가 점수가 가장 높은 칸을 고름. 바다·호수 위, 물이 빠져나가지 못하는 분지의 바닥, 위도 55° 밖, 해안 가까이를 고르면 가장 가까운 후보를 알려 주고 멈춤 | 스튜디오 '히어로 자리' 절, `gaia hero --from <행성> --set` |
+| 평면 히어로 | `--flat`, `Flat.FlatHero` | 행성 없이, 정해 둔 융기와 출구로 바로 만드는 히어로 유역. 빨리 시험할 때 씀. `gaia all`은 행성에 히어로 유역을 둘 자리가 없을 때만 평면 히어로로 바꿈(`NoHeroSiteException`) | `gaia hero --flat` |
 | 회랑 | `corridor` | 히어로 유역 안의 폭 1 km, 길이 6 km 띠(여의도의 약 2배 넓이). Godot에서 걸어 다니는 곳 | Godot 회랑 장면 |
 | 본류 | `Corridor.MainStem` | 유역에서 가장 큰 강 줄기. 선상지 꼭짓점(없으면 출구 쪽 큰 강)에서 아래로는 물이 흘러가는 칸을, 위로는 물이 가장 많이 들어오는 칸을 따라간 물길 | 회랑 기록 줄의 '본류 기준점' |
 | 지류 | — | 본류로 흘러드는 강. 회랑 시작점 후보는 본류와 지류 위에 놓음 | 스튜디오 강 지도 |
@@ -167,7 +167,7 @@
 |---|---|---|---|
 | 3D 샘플 함수 | `HeroVolume` | 아무 3D 점이나 물으면 그 점에 무엇이 있는지(암석 종류, 물, 지표까지 거리, 동굴까지 거리)를 답하는 함수 | [pipeline.md](pipeline.md) 10장 |
 | 칸 중심 높이 | `NodeResample.ToCellCenters`, `NodeResample.SurfaceToCellCenters` | 솔버가 흔들어 둔 격자점(대표점)에서 정한 높이를 칸 정중앙의 높이로 옮긴 값. 지표, 지하수면, 지층 바닥을 옮기고, 3D 샘플 함수와 엔진 지형이 이 값을 씀. 동굴 층 높이는 통로가 대표점 자리를 지나므로 옮기지 않음 | [pipeline.md](pipeline.md) 10장 |
-| 굽기 | bake | 3D 샘플 함수에 물어 엔진이 읽을 파일(높이맵, 동굴 메시, 재질 부피)로 쓰는 일 | `bpcg bake` |
+| 굽기 | bake | 3D 샘플 함수에 물어 엔진이 읽을 파일(높이맵, 동굴 메시, 재질 부피)로 쓰는 일 | `gaia bake` |
 | 높이맵 | `heightmap.bin` | 회랑 지표 높이를 2 m 간격으로 담은 격자 파일 | Godot 회랑 지형 |
 | 재질 부피 | `strata.u8` | 회랑 땅속의 암석 종류를 4 m × 4 m × 2 m 상자마다 담은 파일 | Godot 지층 단면 |
 | 층리 | 재질 번호 17~26 (`<암석>_dark_bed`) | 두꺼운 지층 하나 안에 그린 보기용 얇은 층. 15 m 띠마다 열에 넷을 같은 암석의 어두운 색으로 칠함. 솔버는 이 띠를 모름 | Godot 지층 단면 |
@@ -194,7 +194,7 @@
 | check | `kind: check` | 결과를 다시 재어 확인하는 규칙(솔버가 다 풀었는지, 경사가 경사 법칙과 맞는지, 강이 바둑판 방향을 따르지 않는지). 어기면 불합격 | 점수표 |
 | self (자기 검사) | `kind: self` | 만드는 코드가 늘 맞게 짠 규칙(물이 모두 바다에 닿음, 거꾸로 흐르는 강 0, 물·흙 수지). 어기면 코드 결함이라 불합격. 맞아도 지구와 닮았다는 근거가 아님 | 점수표 |
 | 기준선 | baseline | 진짜 지구 자료(ETOPO 등)를 같은 코드로 잰 점수. 우리 행성과 비교할 잣대 | 스튜디오 '진짜 지구와 비교', [roadmap.md](roadmap.md) |
-| 지구 기준 파일 | `configs/reference/earth.json`, `bpcg earth-ref` | 진짜 지구 자료 일곱 가지(약 4.5 GB)를 한 번 읽어 분포·곡선·표만 남긴 43 kB 파일. 자료를 받지 않아도 비교 탭을 쓰게 저장소에 둠 | [configs/reference/README.md](../configs/reference/README.md) |
+| 지구 기준 파일 | `configs/reference/earth.json`, `gaia earth-ref` | 진짜 지구 자료 일곱 가지(약 4.5 GB)를 한 번 읽어 분포·곡선·표만 남긴 43 kB 파일. 자료를 받지 않아도 비교 탭을 쓰게 저장소에 둠 | [configs/reference/README.md](../configs/reference/README.md) |
 | 닮은 정도 | `score` | 생성 값과 지구 값이 얼마나 같은지 0~100. 분포는 겹치는 넓이(겹침), 숫자 하나는 2^(−\|log2(생성 ÷ 지구)\|)(배수, 두 배 어긋나면 50), 표본이 적은 값은 지구 값들 가운데 몇 번째인지(가운데)로 셈 | 스튜디오 '진짜 지구와 비교', [studio.md](studio.md) |
 | 대조군 | control | 노이즈 지형이나 요소 하나를 끈 행성. 무엇이 효과를 냈는지 가르는 데 씀 | [compare.md](compare.md) |
 | golden 파일 | `tests/golden/data` | 옛 Python 생성기의 결과를 정답으로 저장해 둔 시험 자료. 만드는 프로그램을 지워서 새로 만들 수 없음. 설정 사례와 필드 표만 예외로, 다시 쓰거나 손으로 고침 | [history.md](history.md), [tests/golden/data/README.md](../tests/golden/data/README.md) |
@@ -205,9 +205,9 @@
 
 | 이름 | 코드·설정 이름 | 뜻 | 보는 곳 |
 |---|---|---|---|
-| 스튜디오 | `bpcg studio` | 매개변수를 바꿔 돌리고 지도·그림을 보는 내 컴퓨터 안 웹 도구(http://127.0.0.1:8765) | [studio.md](studio.md) |
-| 방법 비교 | `bpcg compare` | 기존 지형 생성 방법과 B-PCG를 같은 칸·같은 시드로 돌려 견주는 도구 | [compare.md](compare.md) |
-| 노이즈 비교본 | `bpcg noise`, `Bpcg.NoiseWorld`, `configs/noise/default.toml` | B-PCG와 비교하려고, 같은 크기·같은 시드의 행성 전체(행성 지도·히어로 유역·회랑·지구본)를 판·침식·물의 흐름 계산 없이 노이즈만으로 만든 결과. B-PCG와 같은 파일 꼴이라 Godot에서 같은 장면으로 봄 | Godot 처음 화면 '만드는 방법', 회랑 상태 글 맨 윗줄, [noise_world.md](noise_world.md) |
+| 스튜디오 | `gaia studio` | 매개변수를 바꿔 돌리고 지도·그림을 보는 내 컴퓨터 안 웹 도구(http://127.0.0.1:8765) | [studio.md](studio.md) |
+| 방법 비교 | `gaia compare` | 기존 지형 생성 방법과 Gaia를 같은 칸·같은 시드로 돌려 견주는 도구 | [compare.md](compare.md) |
+| 노이즈 비교본 | `gaia noise`, `Gaia.NoiseWorld`, `configs/noise/default.toml` | Gaia와 비교하려고, 같은 크기·같은 시드의 행성 전체(행성 지도·히어로 유역·회랑·지구본)를 판·침식·물의 흐름 계산 없이 노이즈만으로 만든 결과. Gaia와 같은 파일 꼴이라 Godot에서 같은 장면으로 봄 | Godot 처음 화면 '만드는 방법', 회랑 상태 글 맨 윗줄, [noise_world.md](noise_world.md) |
 | 연산 과정 | stages | 방법이 지형을 만드는 동안의 중간 지도들 | 스튜디오 '방법 비교' |
 | 학습 | fit, `configs/learned/` | 딥러닝이 아님. 진짜 지형 자료로 규칙의 숫자(θ, k_s, S_crit)를 맞추는 일. 아직 하지 않음 | [roadmap.md](roadmap.md) |
 | 손 보정 | `hand` | 첫 실행에서 생긴 문제를 고치려 손으로 바꾼 임시 값. 학습 전까지만 씀 | 스튜디오 매개변수 분류 |

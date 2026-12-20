@@ -4,10 +4,10 @@ using System.Globalization;
 using System.Linq;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
-/// 지구본 자료(&lt;굽기 폴더&gt;/globe/globe.json 과 .bin 파일)를 읽습니다. 굽기의 Bpcg.Bake.Globe 가 씁니다.
+/// 지구본 자료(&lt;굽기 폴더&gt;/globe/globe.json 과 .bin 파일)를 읽습니다. 굽기의 Gaia.Bake.Globe 가 씁니다.
 /// </summary>
 /// <remarks>
 /// 좌표 약속 (globe.json 의 frame): Godot 좌표 = (행성 x, 행성 z, -행성 y). 행성 자전축 z(북쪽)가 Godot +Y 입니다.
@@ -24,7 +24,7 @@ namespace Bpcg.Engine;
 /// </remarks>
 public sealed class GlobeData
 {
-    public const string FormatName = "bpcg-globe";
+    public const string FormatName = "gaia-globe";
     public const int FormatVersion = 1;
 
     /// <summary>굽기 폴더 안의 지구본 폴더 이름과 설명 파일 이름.</summary>

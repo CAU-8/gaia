@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
-using Bpcg.Core;
+using Gaia.Core;
 using Godot;
 
-namespace Bpcg.Engine.Tests;
+namespace Gaia.Engine.Tests;
 
 /// <summary>
 /// 회랑 장면의 그리기 비용 재기. 시점 셋마다 그림자와 주변 지형을 켜고 끈 조합을 바꿔 가며, 화면 속도(FPS), 화면 한 장을
@@ -18,7 +18,7 @@ namespace Bpcg.Engine.Tests;
 /// 줄마다 두 값을 씁니다. 'fps' 는 사람이 보는 화면 속도입니다. 맥은 창 화면을 60 Hz 로만 받아 가므로 수직 동기화를 꺼도 60 에서 멈춥니다.
 /// '그리기만 한 장' 은 화면에 내보내지 않고 같은 장면을 거듭 그려 잰 한 장의 시간이라 60 fps 보다 빠른 설정끼리도 견줄 수 있습니다.
 /// 맥의 Metal 판 Godot 는 GPU 시간을 재 주지 않아 'GPU 시간 없음' 으로 나옵니다.
-/// 끝나면 'BPCG_PERF_OK &lt;잰 줄 수&gt;' 를 찍고 끝납니다. 화면이 그려지지 않으면(창이 가려짐, 화면 꺼짐) 'BPCG_PERF_FAIL' 입니다.
+/// 끝나면 'GAIA_PERF_OK &lt;잰 줄 수&gt;' 를 찍고 끝납니다. 화면이 그려지지 않으면(창이 가려짐, 화면 꺼짐) 'GAIA_PERF_FAIL' 입니다.
 /// </remarks>
 public partial class Perf : Node
 {
@@ -303,7 +303,7 @@ public partial class Perf : Node
 
     private void Finish(bool ok, string detail)
     {
-        GD.Print(ok ? $"BPCG_PERF_OK {detail}" : $"BPCG_PERF_FAIL: {detail}");
+        GD.Print(ok ? $"GAIA_PERF_OK {detail}" : $"GAIA_PERF_FAIL: {detail}");
         GetTree().Quit(ok ? 0 : 1);
     }
 }

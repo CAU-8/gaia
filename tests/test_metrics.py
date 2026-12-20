@@ -2,7 +2,7 @@
 
 항목 모양, 종류(kind), 요약 수, 그리고 결과 필드로 다시 셀 수 있는 지표(바다·대륙붕 넓이, 지하수면이
 지표에 닿는 넓이, 평평한 넓이)가 점수표 값과 같은지 봅니다. Hack 지수·격자 정렬 지수 같은 계산은
-C# 지표 코드(Metrics/*.cs)와 그 시험(tests/Bpcg.Tests/Metrics)이 기준입니다.
+C# 지표 코드(Metrics/*.cs)와 그 시험(tests/Gaia.Tests/Metrics)이 기준입니다.
 """
 
 import numpy as np
