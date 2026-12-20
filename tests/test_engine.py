@@ -2,7 +2,7 @@
 
 엔진 안에서 노드를 들여다보는 검사 장면(engine/Tests/smoke.tscn, globe_smoke.tscn)은 Godot
 프로세스 안에서 돌아야 해서 C# 입니다. 이 파일이 빌드, 가져오기(import), 엔진 안 생성, 검사 장면
-실행을 맡고, 출력의 BPCG_* 표시와 굽기 결과 파일을 맞대어 판정합니다.
+실행을 맡고, 출력의 GAIA_* 표시와 굽기 결과 파일을 맞대어 판정합니다.
 
 Godot .NET 판을 아래 순서로 찾고, 없거나 dotnet 이 없으면 건너뜁니다.
 환경 변수 GODOT_NET → .tools/godot-net/ 아래 (macOS 앱, 리눅스, Windows 콘솔판)
@@ -22,14 +22,14 @@ Godot 는 사용자 폴더에 설정과 user:// 를 쓰므로 HOME (리눅스 XD
   돌아오는지(낙하 한계)도 봄.
 - test_engine_shows_load_problems: 망가진 동굴 메시와 빠진 지하수면 파일을 화면의 '불러오기 문제'
   상자에 띄우고, 나머지 레이어로 회랑을 여는지 봄.
-- test_engine_matches_cli: 엔진 안 생성 결과가 C# 콘솔(Bpcg.Cli all)과 파일까지 같은지 봄
+- test_engine_matches_cli: 엔진 안 생성 결과가 C# 콘솔(Gaia.Cli all)과 파일까지 같은지 봄
   (manifest 의 걸린 시간 'seconds'·'*_seconds' 만 뺌).
 - test_engine_loads_console_bake: 콘솔로 구운 동굴 회랑과 지구본 약속 대체 자료도 읽는지 봄.
   2 m 로 구운 동굴 회랑에서 걷는 플레이어가 입구로 걸어 들어가 통로 바닥에 서고,
   입구 구멍마다 떨어져 동굴 바닥에 서는지도 봄.
 - test_engine_globe_malformed: .bin 크기가 틀린 지구본에 '읽지 못했습니다' 알림이 뜨는지 봄.
 - test_engine_noise_world: 처음 화면의 '노이즈 비교본'(--generate --noise)으로 만든 결과가 C# 콘솔
-  (Bpcg.Cli noise)과 파일까지 같은지, 그 회랑·지구본을 B-PCG 와 같은 검사 장면이 열고
+  (Gaia.Cli noise)과 파일까지 같은지, 그 회랑·지구본을 Gaia 와 같은 검사 장면이 열고
   상태 글 맨 위에 '노이즈 비교본' 줄을 띄우는지 봄.
 - test_fixture_globe_follows_contract: 대체 자료 자체가 약속을 지키는지 (Godot 없이).
 """
@@ -46,7 +46,7 @@ import numpy as np
 import pytest
 from globe_fixture import write_fixture_globe
 
-from bpcg_studio.paths import ROOT
+from gaia_studio.paths import ROOT
 
 pytestmark = pytest.mark.godot
 
@@ -58,7 +58,7 @@ GENERATE_TIMEOUT_S = 600
 SCENE_TIMEOUT_S = 300
 SMOKE_SCENE = "res://Tests/smoke.tscn"
 GLOBE_SCENE = "res://Tests/globe_smoke.tscn"
-GENERATE_OK = re.compile(r"^BPCG_GENERATE_OK (.+)$", re.MULTILINE)
+GENERATE_OK = re.compile(r"^GAIA_GENERATE_OK (.+)$", re.MULTILINE)
 # 출력에 있으면 실패로 보는 글 (C# 예외는 Godot 가 'ERROR:' 줄로 찍음)
 ERROR_MARKS = ("SCRIPT ERROR", "SHADER ERROR", "ERROR:")
 
@@ -184,7 +184,7 @@ def engine(tmp_path_factory):
 
     # 빌드는 평소 환경으로 합니다 (NuGet 캐시가 HOME 아래에 있음). 경고도 오류로 다룹니다.
     built = _proc(
-        [dotnet, "build", str(PROJECT / "Bpcg.Engine.csproj"), "-c", "Debug", "-nologo"],
+        [dotnet, "build", str(PROJECT / "Gaia.Engine.csproj"), "-c", "Debug", "-nologo"],
         None,
         BUILD_TIMEOUT_S,
     )
@@ -209,7 +209,7 @@ def generated_run(engine) -> Path:
     out = _check_clean(proc, "엔진 안 생성")
     assert proc.returncode == 0, f"종료 코드 {proc.returncode}:\n{_tail(proc)}"
     m = GENERATE_OK.search(out)
-    assert m, f"BPCG_GENERATE_OK 가 없습니다:\n{_tail(proc)}"
+    assert m, f"GAIA_GENERATE_OK 가 없습니다:\n{_tail(proc)}"
     assert "[전체] 끝" in out
     return Path(m.group(1).strip())
 
@@ -254,14 +254,14 @@ def test_engine_imports_cleanly(engine):
 def test_engine_without_bake(engine, tmp_path):
     empty = tmp_path / "no_bake"
     empty.mkdir()
-    out = _scene(engine, SMOKE_SCENE, _baked(empty), ok="BPCG_SMOKE_OK")
+    out = _scene(engine, SMOKE_SCENE, _baked(empty), ok="GAIA_SMOKE_OK")
     assert "표본 지형만 검사했습니다" in out
     # 구운 회랑이 없다는 사실을 콘솔만이 아니라 화면의 '불러오기 문제' 상자에도 띄웁니다.
     shown = "불러오기 문제 화면: 불러오기 문제 1개 | • 구운 회랑의 목차 파일이 없어"
     assert f"{shown} 작은 표본 지형만 보여 줍니다" in out
     # 표본(129 × 129)은 64 × 64 칸 조각 4개로 나뉘고, 거친 삼각형 목록이 조각을 꼭 한 번 덮습니다.
     assert "지형 조각: 표본 4 조각" in out
-    out = _scene(engine, GLOBE_SCENE, _baked(empty), ok="BPCG_GLOBE_OK (no data)")
+    out = _scene(engine, GLOBE_SCENE, _baked(empty), ok="GAIA_GLOBE_OK (no data)")
     assert "자료 없음 알림: 지구본 자료가 없습니다" in out
 
 
@@ -272,7 +272,7 @@ def test_engine_generates_and_loads(engine, generated_run):
     man = json.loads((corridor / "manifest.json").read_text(encoding="utf-8"))
     globe = json.loads((generated_run / "globe" / "globe.json").read_text(encoding="utf-8"))
 
-    out = _scene(engine, SMOKE_SCENE, _baked(corridor), "--expect-baked", ok="BPCG_SMOKE_OK")
+    out = _scene(engine, SMOKE_SCENE, _baked(corridor), "--expect-baked", ok="GAIA_SMOKE_OK")
     # tiny 시드 0 히어로 유역은 화강암만 드러나 동굴 메시가 없을 수 있습니다.
     # 동굴 메시를 읽는 길은 test_engine_loads_console_bake 가 동굴이 꼭 생기는 실행으로 봅니다.
     if "caves" in man["file_meta"]:
@@ -299,8 +299,8 @@ def test_engine_generates_and_loads(engine, generated_run):
     assert "그 아래로 떨어지면 처음 자리로 돌아옴" in out
 
     # 굽기 폴더가 실행의 corridor/ 이면 지구본은 옆의 globe/ 에서 찾습니다.
-    out = _scene(engine, GLOBE_SCENE, _baked(corridor), "--expect-globe", ok="BPCG_GLOBE_OK")
-    assert "BPCG_GLOBE_OK (no data)" not in out
+    out = _scene(engine, GLOBE_SCENE, _baked(corridor), "--expect-globe", ok="GAIA_GLOBE_OK")
+    assert "GAIA_GLOBE_OK (no data)" not in out
     n = globe["face_res"]
     assert f"면 메시: 6 × ({n}+1)² 꼭짓점, 앞면 바깥" in out
     assert f"필드 {len(globe['fields'])} 개 모두 고름" in out
@@ -328,7 +328,7 @@ def test_engine_shows_load_problems(engine, cave_run, tmp_path):
     proc = _godot(godot, env, args, SCENE_TIMEOUT_S)
     # 망가진 glb 는 Godot 의 glTF 해석기가 'ERROR:' 줄을 찍으므로 _check_clean 을 쓰지 않습니다.
     out = proc.stdout + proc.stderr
-    assert "BPCG_SMOKE_OK" in out, f"검사 실패:\n{_tail(proc)}"
+    assert "GAIA_SMOKE_OK" in out, f"검사 실패:\n{_tail(proc)}"
     assert proc.returncode == 0, f"종료 코드 {proc.returncode}:\n{_tail(proc)}"
     assert "SCRIPT ERROR" not in out
     assert "불러오기 문제 화면: 불러오기 문제 2개" in out
@@ -363,7 +363,7 @@ def test_engine_loads_console_bake(engine, cave_run, tmp_path):
     assert "caves.glb" in man["files"] and man["caves"]["n_entrances"] > 0
     meta = write_fixture_globe(baked / "globe")
 
-    out = _scene(engine, SMOKE_SCENE, _baked(baked), "--expect-baked", ok="BPCG_SMOKE_OK")
+    out = _scene(engine, SMOKE_SCENE, _baked(baked), "--expect-baked", ok="GAIA_SMOKE_OK")
     assert f"동굴 삼각형 {man['file_meta']['caves']['faces']} (gltf_runtime)" in out
     assert f"입구 {man['caves']['n_entrances']}," in out
     # 2 m 로 구운 동굴 회랑: 동굴 충돌체가 메시 삼각형을 모두 담고, 걸어서 입구로 들어가고,
@@ -376,7 +376,7 @@ def test_engine_loads_console_bake(engine, cave_run, tmp_path):
     drops = re.search(r"넓은 곳 (\d+)곳\) 가운데 (\d+)곳에 떨어져 동굴 바닥에 섬", out)
     assert drops and int(drops.group(2)) == min(int(drops.group(1)), 6) > 0, out
     assert "그 아래로 떨어지면 처음 자리로 돌아옴" in out
-    out = _scene(engine, GLOBE_SCENE, _baked(baked), "--expect-globe", ok="BPCG_GLOBE_OK")
+    out = _scene(engine, GLOBE_SCENE, _baked(baked), "--expect-globe", ok="GAIA_GLOBE_OK")
     assert f"필드 {len(meta['fields'])} 개 모두 고름" in out
     assert "이름표 '히어로 유역 (" in out
 
@@ -392,7 +392,7 @@ def test_engine_noise_world(engine, csharp_cli, tmp_path):
     out = _check_clean(proc, "엔진 안 노이즈 비교본 생성")
     assert proc.returncode == 0, f"종료 코드 {proc.returncode}:\n{_tail(proc)}"
     m = GENERATE_OK.search(out)
-    assert m, f"BPCG_GENERATE_OK 가 없습니다:\n{_tail(proc)}"
+    assert m, f"GAIA_GENERATE_OK 가 없습니다:\n{_tail(proc)}"
     assert "[노이즈] 끝" in out and "노이즈 비교본" in out
     run = Path(m.group(1).strip())
     assert run.name.endswith("-noise")
@@ -416,14 +416,14 @@ def test_engine_noise_world(engine, csharp_cli, tmp_path):
 
     corridor = run / "corridor"
     man = json.loads((corridor / "manifest.json").read_text(encoding="utf-8"))
-    out = _scene(engine, SMOKE_SCENE, _baked(corridor), "--expect-baked", ok="BPCG_SMOKE_OK")
+    out = _scene(engine, SMOKE_SCENE, _baked(corridor), "--expect-baked", ok="GAIA_SMOKE_OK")
     assert "만든 방법: 노이즈 비교본, 상태 글 첫 줄 '노이즈 비교본: " in out
     assert "레이어: terrain, surround, water, water_table" in out
     assert f"입구 {man['caves']['n_entrances']}," in out
     if "caves" in man["file_meta"]:
         assert f"동굴 삼각형 {man['file_meta']['caves']['faces']} (gltf_runtime)" in out
-    out = _scene(engine, GLOBE_SCENE, _baked(corridor), "--expect-globe", ok="BPCG_GLOBE_OK")
-    assert "BPCG_GLOBE_OK (no data)" not in out
+    out = _scene(engine, GLOBE_SCENE, _baked(corridor), "--expect-globe", ok="GAIA_GLOBE_OK")
+    assert "GAIA_GLOBE_OK (no data)" not in out
     assert "이름표 '히어로 유역 (" in out
 
 
@@ -432,7 +432,7 @@ def test_engine_globe_malformed(engine, tmp_path):
     meta = write_fixture_globe(baked / "globe", n=8)
     bad = baked / "globe" / meta["fields"][0]["file"]
     bad.write_bytes(bad.read_bytes()[:-4])  # 칸 하나 모자람
-    out = _scene(engine, GLOBE_SCENE, _baked(baked), ok="BPCG_GLOBE_OK (no data)")
+    out = _scene(engine, GLOBE_SCENE, _baked(baked), ok="GAIA_GLOBE_OK (no data)")
     assert "자료 없음 알림: 지구본 자료를 읽지 못했습니다" in out
     assert "지구본 자료가 없습니다" not in out
 

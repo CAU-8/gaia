@@ -1,8 +1,8 @@
 # engine/ — Godot 4.7.2 .NET 프로젝트
 
-This folder is the Godot 4.7.2 .NET (C#) project for B-PCG. It can generate a planet inside the engine with the `Bpcg` C# library (`src/Bpcg`), bake the corridor and globe files into `user://runs/`, and show them: the corridor heightmap, the surrounding 25 m terrain, water surfaces, the water table, cave meshes, a strata cross-section, and the whole planet as a globe. The player can fly through everything (noclip) or walk. Axes: X = east, Y = up, Z = south, in metres, in a local frame around a corridor reference point. Smoke tests run with `uv run pytest -m godot tests/test_engine.py`.
+This folder is the Godot 4.7.2 .NET (C#) project for Gaia. It can generate a planet inside the engine with the `Gaia` C# library (`src/Gaia`), bake the corridor and globe files into `user://runs/`, and show them: the corridor heightmap, the surrounding 25 m terrain, water surfaces, the water table, cave meshes, a strata cross-section, and the whole planet as a globe. The player can fly through everything (noclip) or walk. Axes: X = east, Y = up, Z = south, in metres, in a local frame around a corridor reference point. Smoke tests run with `uv run pytest -m godot tests/test_engine.py`.
 
-> 생성기가 만든 숫자 지도만으로는 "이 골짜기를 걸으면 어떤 느낌인가"를 알 수 없습니다. 이 폴더는 그 땅을 걸어 보는 Godot(3D 세계를 보여 주는 오픈소스 게임 엔진) 게임 프로젝트입니다. 처음 화면에서 행성을 만들면, 생성기(C# 라이브러리 `src/Bpcg`)가 행성 → 강 유역 → 회랑(히어로 유역 안에서 골라 사람이 걸어 다니는 6 km × 1 km 땅) → 지구본을 차례로 만들고 회랑 장면을 엽니다. 명령줄이나 스튜디오(매개변수를 바꿔 행성을 다시 만들고 결과를 지도로 보는 브라우저 도구)가 미리 구운 폴더도 그대로 엽니다. Godot는 **.NET 판**이어야 합니다. 표준판으로는 C# 코드를 읽지 못해 열리지 않습니다.
+> 생성기가 만든 숫자 지도만으로는 "이 골짜기를 걸으면 어떤 느낌인가"를 알 수 없습니다. 이 폴더는 그 땅을 걸어 보는 Godot(3D 세계를 보여 주는 오픈소스 게임 엔진) 게임 프로젝트입니다. 처음 화면에서 행성을 만들면, 생성기(C# 라이브러리 `src/Gaia`)가 행성 → 강 유역 → 회랑(히어로 유역 안에서 골라 사람이 걸어 다니는 6 km × 1 km 땅) → 지구본을 차례로 만들고 회랑 장면을 엽니다. 명령줄이나 스튜디오(매개변수를 바꿔 행성을 다시 만들고 결과를 지도로 보는 브라우저 도구)가 미리 구운 폴더도 그대로 엽니다. Godot는 **.NET 판**이어야 합니다. 표준판으로는 C# 코드를 읽지 못해 열리지 않습니다.
 
 ## 직접 돌려 보기
 
@@ -37,8 +37,8 @@ $GODOT --path engine -e     # 편집기로 열기
 ### 3. 명령줄로 구운 결과 보기
 
 ```bash
-uv run bpcg all --profile tiny
-dotnet build engine/Bpcg.Engine.csproj
+uv run gaia all --profile tiny
+dotnet build engine/Gaia.Engine.csproj
 $GODOT --path engine -- --baked-dir="$(pwd)/out/earth/corridor"
 ```
 
@@ -47,7 +47,7 @@ $GODOT --path engine -- --baked-dir="$(pwd)/out/earth/corridor"
 걸어 볼 강 유역(히어로 유역)은 생성기가 점수로 자동으로 고릅니다. 원하는 곳에 두려면 첫 줄에 위도와 경도를 넘깁니다. 좌표는 스튜디오의 행성 지도나 `[히어로] 후보:` 기록 줄에서 읽습니다.
 
 ```bash
-uv run bpcg all --profile tiny --set 'hero.site_lat_lon_deg=[8.39, -0.92]'
+uv run gaia all --profile tiny --set 'hero.site_lat_lon_deg=[8.39, -0.92]'
 ```
 
 그 자리가 바다나 호수 위이거나, 물이 빠져나가지 못하는 분지의 바닥이거나, 위도 55° 밖이거나, 해안에 너무 가까우면, 실행이 멈추고 가장 가까운 후보 자리를 `hero.site_lat_lon_deg 를 [위도, 경도] 로 바꾸세요` 꼴로 알려 줍니다.
@@ -55,18 +55,18 @@ uv run bpcg all --profile tiny --set 'hero.site_lat_lon_deg=[8.39, -0.92]'
 이미 만든 행성에서 자리만 옮길 때는 행성을 다시 만들지 않습니다. 히어로 유역과 회랑만 다시 만듭니다.
 
 ```bash
-uv run bpcg hero --from out/earth --set 'hero.site_lat_lon_deg=[8.39, -0.92]'
+uv run gaia hero --from out/earth --set 'hero.site_lat_lon_deg=[8.39, -0.92]'
 ```
 
 ```bash
-uv run bpcg bake --hero out/earth/hero
+uv run gaia bake --hero out/earth/hero
 ```
 
 | 다른 실행 방법 | 명령 |
 |---|---|
-| 같은 시드의 노이즈 비교본 열기 | `uv run bpcg noise --profile tiny --seed 0` 뒤 `$GODOT --path engine -- --baked-dir="$(pwd)/out/earth-noise/corridor"`. 처음 화면에서는 '만드는 방법'을 '노이즈 비교본'으로 고릅니다([docs/noise_world.md](../docs/noise_world.md)) |
-| 편집기 없이 처음 화면부터 | `dotnet build engine/Bpcg.Engine.csproj` 뒤 `$GODOT --path engine` |
-| 화면 없이 생성만 (자동 실행·시험용) | `HOME=$(mktemp -d) $GODOT --headless --path engine -- --generate --profile=tiny --seed=0 --quit-when-done`. 끝나면 `BPCG_GENERATE_OK <실행 폴더>` 를 찍습니다. `--noise` 를 더하면 노이즈 비교본을 만듭니다 |
+| 같은 시드의 노이즈 비교본 열기 | `uv run gaia noise --profile tiny --seed 0` 뒤 `$GODOT --path engine -- --baked-dir="$(pwd)/out/earth-noise/corridor"`. 처음 화면에서는 '만드는 방법'을 '노이즈 비교본'으로 고릅니다([docs/noise_world.md](../docs/noise_world.md)) |
+| 편집기 없이 처음 화면부터 | `dotnet build engine/Gaia.Engine.csproj` 뒤 `$GODOT --path engine` |
+| 화면 없이 생성만 (자동 실행·시험용) | `HOME=$(mktemp -d) $GODOT --headless --path engine -- --generate --profile=tiny --seed=0 --quit-when-done`. 끝나면 `GAIA_GENERATE_OK <실행 폴더>` 를 찍습니다. `--noise` 를 더하면 노이즈 비교본을 만듭니다 |
 | 새 파일 가져오기 (처음 한 번, 장면·셰이더를 바꾼 뒤) | `HOME=$(mktemp -d) $GODOT --headless --path engine --import`. 동굴 메시가 100 MB를 넘으면 1분 안팎 걸립니다 |
 
 화면 없이 돌리는 두 명령은 `HOME` 을 임시 폴더로 바꿔서 돌립니다. `--import` 는 편집기를 화면 없이 띄우는 명령이라, `HOME` 을 그대로 두면 내 Godot 편집기 설정 파일을 덮어씁니다([docs/history.md](../docs/history.md)의 2026-10-02 줄). 리눅스에서 `XDG_CONFIG_HOME`·`XDG_DATA_HOME` 을 쓰고 있다면 그 둘도, 윈도우에서는 `APPDATA`·`LOCALAPPDATA` 를 임시 폴더로 바꿉니다(시험이 쓰는 방법: [tests/test_engine.py](../tests/test_engine.py)의 `_isolated_env`).
@@ -119,7 +119,7 @@ uv run bpcg bake --hero out/earth/hero
 
 - 물가, 동굴 입구 둘레, 원래 웅덩이(사방이 더 높은 땅에 막혀 물이 고이는 자리), 회랑 가장자리에는 더하지 않습니다.
 - 보기용이고 솔버(지형 높이를 구하는 계산기) 결과가 아닙니다. 점수표(만든 지형이 물리 법칙과 지구 통계에 맞는지 채점한 표)도 바꾸지 않습니다.
-- 다른 세기로 보려면 다시 굽습니다: `uv run bpcg bake --hero <실행>/hero --set detail.fractal_gain=1.0`.
+- 다른 세기로 보려면 다시 굽습니다: `uv run gaia bake --hero <실행>/hero --set detail.fractal_gain=1.0`.
 - 회랑에 들어갈 때는 디테일 지형 하나만 만듭니다. 기본 지형은 다 불러온 뒤 다른 스레드에서 미리 계산해 두었다가 처음 끌 때 만들고, 그다음부터는 만들어 둔 두 지형을 바꿔 끼우므로 바로 바뀝니다.
 
 ## 동굴 걸어 들어가기
@@ -150,7 +150,7 @@ uv run bpcg bake --hero out/earth/hero
 - 45°보다 기운 면은 걸어 오르지 못합니다(`CharacterBody3D` 의 바닥 각도 기본값). 동굴 메시는 2 m 칸으로 뽑아 바닥이 울퉁불퉁해, 통로가 평평해도 이런 면이 끼어 막힐 수 있습니다. laptop 프로필 시드 0 회랑에서는 입구 굴 11곳 가운데 9곳에서 25 m 걸어 들어갔고, 1곳은 회랑 가장자리 바로 안쪽의 50° 면에 막혔고, 1곳은 지표로 열린 구멍이 없었습니다(2026-11-26).
 - 지름 1 m 안팎의 작은 입구 구멍(`cave_mouth` 가 가장 작은 표본이 −0.6 m 보다 큰 곳)은 몸 반지름 0.4 m 인 플레이어가 지나가지 못하고 가장자리에 걸립니다.
 - 동굴 안의 물은 막지 않습니다. 물에 잠긴 아래층 통로에서도 바닥을 걷습니다.
-- tiny 프로필 회랑(8 m 간격)은 가장 가는 통로(반지름 2 m)를 메시로 그리지 못해 걸어 들어갈 수 없습니다. 걸어 보려면 2 m 로 다시 굽습니다: `uv run bpcg bake --hero <실행>/hero --set profile.corridor.voxel_m=2.0`.
+- tiny 프로필 회랑(8 m 간격)은 가장 가는 통로(반지름 2 m)를 메시로 그리지 못해 걸어 들어갈 수 없습니다. 걸어 보려면 2 m 로 다시 굽습니다: `uv run gaia bake --hero <실행>/hero --set profile.corridor.voxel_m=2.0`.
 - 입구와 이어지지 않는 막힌 동굴 조각은 메시에 없어 충돌면도 없습니다([docs/pipeline.md](../docs/pipeline.md) 11장).
 
 **불러오기 시간과 메모리.** 동굴 걷기에 필요한 일은 회랑 진행 막대의 '동굴 충돌면 만드는 중' 단계에서 합니다. 동굴 충돌체를 만들고, 회랑 가장자리 벽을 세우고, 주변 지형 충돌면에서 동굴 자리를 비웁니다. 아래는 laptop 프로필 시드 0 회랑(6 km × 1 km, 동굴 삼각형 205,495개, 동굴 충돌 조각 72개)을 맥북 에어 M3(8코어, 16 GB)에서 화면 없이 세 번 연 값입니다(2026-11-26, `Tests/load_timing.tscn`, 부하 평균 4~5).
@@ -221,13 +221,13 @@ laptop 시드 0 회랑(2026-11-26에 지금 코드로 만든, 남북으로 긴 6
 ### 그리기 비용 재기
 
 ```bash
-dotnet build engine/Bpcg.Engine.csproj
+dotnet build engine/Gaia.Engine.csproj
 H=$(mktemp -d)
 HOME=$H $GODOT --headless --path engine --import
 HOME=$H $GODOT --path engine --disable-vsync --resolution 1920x1080 res://Tests/perf.tscn -- --baked-dir="$(pwd)/out/earth/corridor"
 ```
 
-창이 떠서 세 시점(시작 시점, 회랑 끝에서 회랑 전체를 따라 본 눈높이, 하늘)마다 그림자·주변 지형을 켜고 끈 네 조합을 잽니다. 줄마다 `[그리기] <시점> · <설정>: … fps, 화면에 내보내지 않고 그리기만 한 장 … ms, 삼각형 … + 그림자 …` 가 나오고, 마지막 줄은 `BPCG_PERF_OK 12` 입니다. laptop 회랑에서 1분 안팎(50~80 s) 걸립니다(맥북 에어 M3). 재는 동안 창을 가리거나 화면을 끄면 Godot가 그리지 않아 `BPCG_PERF_FAIL` 로 끝납니다.
+창이 떠서 세 시점(시작 시점, 회랑 끝에서 회랑 전체를 따라 본 눈높이, 하늘)마다 그림자·주변 지형을 켜고 끈 네 조합을 잽니다. 줄마다 `[그리기] <시점> · <설정>: … fps, 화면에 내보내지 않고 그리기만 한 장 … ms, 삼각형 … + 그림자 …` 가 나오고, 마지막 줄은 `GAIA_PERF_OK 12` 입니다. laptop 회랑에서 1분 안팎(50~80 s) 걸립니다(맥북 에어 M3). 재는 동안 창을 가리거나 화면을 끄면 Godot가 그리지 않아 `GAIA_PERF_FAIL` 로 끝납니다.
 
 ## 회랑을 불러오는 동안
 
@@ -260,7 +260,7 @@ laptop 회랑 폴더는 파일이 약 108 MB입니다. 엔진은 이 파일을 �
 ## 지구본과 구운 폴더를 찾는 순서
 
 - **회랑 폴더.** 처음 화면이 고른 실행 → 명령줄 `--baked-dir` → `res://baked`(`engine/baked/`) 순서로 찾습니다(`Scripts/BakedPaths.cs`). `--baked-dir` 로 띄우면 처음 한 번만 처음 화면을 건너뜁니다. N으로 처음 화면에 돌아와 다른 실행을 고르거나 새로 만들면 그 실행이 열립니다.
-- **지구본.** `<회랑 폴더>/globe` 에서 읽고, 없으면 `<회랑 폴더>/../globe` 에서 읽습니다. 그래서 `bpcg bake --engine` 결과(`engine/baked/globe`)와 실행 폴더(`<실행>/globe`)를 둘 다 엽니다.
+- **지구본.** `<회랑 폴더>/globe` 에서 읽고, 없으면 `<회랑 폴더>/../globe` 에서 읽습니다. 그래서 `gaia bake --engine` 결과(`engine/baked/globe`)와 실행 폴더(`<실행>/globe`)를 둘 다 엽니다.
 
 ---
 
@@ -271,7 +271,7 @@ laptop 회랑 폴더는 파일이 약 108 MB입니다. 엔진은 이 파일을 �
 | 편집기가 C# 스크립트를 읽지 못함 | Godot 표준판으로 열었음 | `.tools/godot-net/` 의 .NET 판(이름에 `mono`)으로 엽니다 |
 | 편집기를 처음 열 때 1분 넘게 멈춘 듯함 | 편집기가 100 MB가 넘는 동굴 메시를 가져오는 중 (통로를 물길로 바꾸기 전에 구운 폴더가 `engine/baked/` 에 남아 있을 때). 게임은 이 가져온 사본을 쓰지 않고 파일을 직접 읽습니다 | 기다립니다. 다음부터는 캐시를 씁니다. 새로 구우면 동굴 메시가 1~6 MB라 금방 끝납니다 |
 | 회랑 가운데에 '불러오기 문제' 상자가 뜸 | 회랑 폴더의 파일이 없거나 망가짐 | 상자의 줄마다 빠진 파일과 다시 굽는 명령이 있습니다. 그 명령으로 다시 굽거나, N으로 처음 화면에 가서 새로 만듭니다 |
-| 지구본에 '자료가 없습니다' | 굽기 폴더 옆에 `globe/` 가 없음 | `bpcg all` 로 다시 만들거나, 처음 화면에서 행성을 만듭니다(`bake --no-globe` 는 지구본을 쓰지 않음) |
+| 지구본에 '자료가 없습니다' | 굽기 폴더 옆에 `globe/` 가 없음 | `gaia all` 로 다시 만들거나, 처음 화면에서 행성을 만듭니다(`bake --no-globe` 는 지구본을 쓰지 않음) |
 | 회랑에 작은 표본 지형만 보임 | 구운 폴더를 찾지 못함 ('불러오기 문제' 상자에 찾은 경로가 나옴) | `--baked-dir` 에 `corridor/` 를 절대 경로로 줍니다 |
 | 새 스크립트를 더했더니 장면 참조가 깨짐 | `.uid` 파일이 없음 | `HOME=$(mktemp -d) $GODOT --headless --path engine --import` 를 돌리고 생긴 `.uid` 를 같이 커밋합니다 |
 | 걷기로 동굴 입구에 들어가지 못하고 보이지 않는 땅에 섬 | '동굴 입구 구멍'(7번) 레이어가 꺼져 있음 | 7번을 켭니다. 끄면 그림과 충돌면이 함께 막힙니다 |
@@ -279,7 +279,7 @@ laptop 회랑 폴더는 파일이 약 108 MB입니다. 엔진은 이 파일을 �
 
 ## 검사
 
-pytest가 C# 빌드, 가져오기, 엔진 안 tiny 생성, 검사 장면 실행을 차례로 하고, 출력의 `BPCG_*` 표시와 굽기 결과 파일을 맞대어 판정합니다([tests/test_engine.py](../tests/test_engine.py)).
+pytest가 C# 빌드, 가져오기, 엔진 안 tiny 생성, 검사 장면 실행을 차례로 하고, 출력의 `GAIA_*` 표시와 굽기 결과 파일을 맞대어 판정합니다([tests/test_engine.py](../tests/test_engine.py)).
 
 ```bash
 uv run pytest -m godot tests/test_engine.py
@@ -301,14 +301,14 @@ Godot .NET 판이나 dotnet이 없으면 건너뜁니다.
 엔진 안의 노드를 들여다보는 검사(`Tests/SmokeTest.cs`, `Tests/GlobeSmokeTest.cs`)는 Godot 안에서 돌아야 해서 C#입니다. 손으로 돌릴 때는 HOME을 임시 폴더로 바꿉니다. 그러지 않으면 내 편집기 설정과 `user://` 를 덮어씁니다([docs/history.md](../docs/history.md)의 2026-10-02 줄, Godot 설정 사고).
 
 ```bash
-cd engine && dotnet build Bpcg.Engine.csproj
+cd engine && dotnet build Gaia.Engine.csproj
 H=$(mktemp -d)
 HOME=$H $GODOT --headless --path . --import
-HOME=$H $GODOT --headless --path . -- --generate --profile=tiny --quit-when-done      # BPCG_GENERATE_OK <실행>
+HOME=$H $GODOT --headless --path . -- --generate --profile=tiny --quit-when-done      # GAIA_GENERATE_OK <실행>
 HOME=$H $GODOT --headless --path . res://Tests/smoke.tscn -- --baked-dir=<실행>/corridor --expect-baked
 HOME=$H $GODOT --headless --path . res://Tests/globe_smoke.tscn -- --baked-dir=<실행>/corridor --expect-globe
 HOME=$H $GODOT --path . --resolution 1600x900 res://Tests/screenshots.tscn -- --shots-dir=/절대/경로 --baked-dir=<실행>/corridor
-HOME=$H $GODOT --headless --path . res://Tests/load_timing.tscn -- --baked-dir=<실행>/corridor       # BPCG_LOAD_TIMING 1번째 진입 … ms
+HOME=$H $GODOT --headless --path . res://Tests/load_timing.tscn -- --baked-dir=<실행>/corridor       # GAIA_LOAD_TIMING 1번째 진입 … ms
 HOME=$H $GODOT --path . --disable-vsync --resolution 1920x1080 res://Tests/perf.tscn -- --baked-dir=<실행>/corridor
 ```
 
@@ -320,7 +320,7 @@ HOME=$H $GODOT --path . --disable-vsync --resolution 1920x1080 res://Tests/perf.
 
 ## 데모 실행 파일 만들기 (macOS)
 
-발표장에서는 편집기 없이 앱 하나로 여는 편이 안전합니다. `export_presets.cfg` 에 macOS 내보내기 설정 "macOS" 가 있어, 애플 실리콘(arm64)용 앱 `engine/export/B-PCG.app` 을 만듭니다(git 제외). 검사 장면(`Tests/`)과 `baked/` 는 앱에 넣지 않습니다.
+발표장에서는 편집기 없이 앱 하나로 여는 편이 안전합니다. `export_presets.cfg` 에 macOS 내보내기 설정 "macOS" 가 있어, 애플 실리콘(arm64)용 앱 `engine/export/Gaia.app` 을 만듭니다(git 제외). 검사 장면(`Tests/`)과 `baked/` 는 앱에 넣지 않습니다.
 
 - 앱을 만들려면 Godot 내보내기 템플릿(앱의 바탕이 되는, 미리 빌드한 Godot 실행 파일 묶음)이 있어야 합니다. .NET 판 템플릿 `Godot_v4.7.2-stable_mono_export_templates.tpz` 는 1.2 GB입니다. 받을 주소와 SHA-512는 [docs/csharp_port.md](../docs/csharp_port.md)의 '받을 파일과 SHA-512'에 있습니다.
 - Godot는 템플릿을 `<HOME>/Library/Application Support/Godot/export_templates/4.7.2.stable.mono/` 에서 찾습니다. 내보내기도 화면 없는 편집기로 돌므로 임시 HOME을 쓰고, 그 임시 HOME 아래에 템플릿 폴더를 링크해 둡니다.
@@ -328,10 +328,10 @@ HOME=$H $GODOT --path . --disable-vsync --resolution 1920x1080 res://Tests/perf.
 - 인텔 맥에서도 열려면 `binary_format/architecture` 를 `universal` 로 바꿉니다.
 
 ```bash
-dotnet build engine/Bpcg.Engine.csproj
+dotnet build engine/Gaia.Engine.csproj
 H=$(mktemp -d)
 HOME=$H $GODOT --headless --path engine --import
-HOME=$H $GODOT --headless --path engine --export-release "macOS" export/B-PCG.app
+HOME=$H $GODOT --headless --path engine --export-release "macOS" export/Gaia.app
 ```
 
 템플릿이 없으면 마지막 명령이 `ERROR: Cannot export project with preset "macOS" due to configuration errors:` 와, 템플릿을 찾지 못했다는 줄(한국어 맥에서는 `예상된 경로에서 찾은 내보내기 템플릿이 없습니다:`)을 찍고 끝납니다. 여기까지만 돌려 확인했습니다(2026-11-26). 템플릿을 받은 뒤 앱이 만들어지고 열리는지는 아직 확인하지 못했습니다 [확인 필요]. 내보낼 때 .NET이 맥용 런타임 패키지(NuGet)를 한 번 받는지도 확인해야 합니다 [확인 필요].
@@ -344,21 +344,21 @@ HOME=$H $GODOT --headless --path engine --export-release "macOS" export/B-PCG.ap
 | 항목 | 정한 내용 |
 |---|---|
 | Godot | 4.7.2 **.NET 판** (`4.7.2.stable.mono.official.ed1daf0bf`), 공식 빌드(단정밀도) |
-| .NET | SDK 10(저장소 맨 위 `global.json`). 게임 어셈블리 `Bpcg.Engine` 은 net10.0이고 `../src/Bpcg` 를 참조합니다(편집기 실행에서도 Bpcg는 Release로 빌드) |
+| .NET | SDK 10(저장소 맨 위 `global.json`). 게임 어셈블리 `Gaia.Engine` 은 net10.0이고 `../src/Gaia` 를 참조합니다(편집기 실행에서도 Gaia는 Release로 빌드) |
 | 그리기·물리 | Forward+(맥은 Metal), Jolt Physics |
 | 좌표 | X = 동, Y = 위, Z = 남, 단위 m. 회랑 기준점을 원점으로 한 지역 좌표 |
 | 장면 | `scenes/start.tscn`(처음 화면, 시작 장면) · `scenes/main.tscn`(회랑) · `scenes/globe.tscn`(지구본) |
 | 카메라 | 40,000 m(40 km)까지 그림. 주변 25 m 지형(한 변 32~40 km) 끝까지 보이게 |
 | 지형 그리기 | 64 × 64 칸 조각, 먼 조각은 거친 메시(어긋남 1 px 미만), 해 그림자는 눈에서 1,000 m 안만 |
-| 내보내기 | `export_presets.cfg` 의 "macOS" (애플 실리콘 arm64, `export/B-PCG.app`) |
-| 생성 결과 | `user://runs/<날짜-시각>-<프로필>-s<시드(난수 계산기가 출발점으로 삼는 번호)>/{planet,hero,corridor,globe}` (맥: `~/Library/Application Support/Godot/app_userdata/B-PCG/runs/`) |
-| 설정 | 저장소의 `configs/` 를 그대로 읽음(프로젝트 폴더에서 위로 찾음, 환경 변수 `BPCG_CONFIGS` 로 바꿈) |
+| 내보내기 | `export_presets.cfg` 의 "macOS" (애플 실리콘 arm64, `export/Gaia.app`) |
+| 생성 결과 | `user://runs/<날짜-시각>-<프로필>-s<시드(난수 계산기가 출발점으로 삼는 번호)>/{planet,hero,corridor,globe}` (맥: `~/Library/Application Support/Godot/app_userdata/Gaia/runs/`) |
+| 설정 | 저장소의 `configs/` 를 그대로 읽음(프로젝트 폴더에서 위로 찾음, 환경 변수 `GAIA_CONFIGS` 로 바꿈) |
 
 ## 폴더
 
 | 경로 | 들어 있는 파일 |
 |---|---|
-| `project.godot`, `Bpcg.Engine.csproj`, `Bpcg.Engine.sln`, `packages.lock.json` | Godot 프로젝트와 C# 프로젝트 (sln은 편집기 빌드용) |
+| `project.godot`, `Gaia.Engine.csproj`, `Gaia.Engine.sln`, `packages.lock.json` | Godot 프로젝트와 C# 프로젝트 (sln은 편집기 빌드용) |
 | `scenes/` | `start.tscn`, `main.tscn`, `globe.tscn` |
 | `Scripts/` | 처음 화면 `StartMenu`·`StageProgress`·`EnginePaths`, 회랑 `Main`·`CorridorFiles`(다른 스레드에서 회랑 파일 읽기)·`HeightmapTerrain`·`HeightmapLoader`·`BakedLayers`·`CaveCollision`(동굴 걷기용 충돌면)·`StrataVolume`·`Player`·`Hud`·`LoadScreen`(불러오기 진행 막대와 문제 상자), 지구본 `GlobeMain`·`GlobeView`·`GlobeData`·`GlobeCamera`·`GlobeHud`, 공용 `BakedPaths`·`Files`(파일·JSON)·`Ui`·`UiScale`(창·글자 배율)·`FrameStats`(화면 속도·그린 삼각형 수) |
 | `Tests/` | 검사 장면 `smoke.tscn`·`globe_smoke.tscn`·`screenshots.tscn`·`load_timing.tscn`·`perf.tscn`(그리기 비용 재기) 과 그 C# |
@@ -366,7 +366,7 @@ HOME=$H $GODOT --headless --path engine --export-release "macOS" export/B-PCG.ap
 | `shaders/` | 단면·지층·동굴·물·지구본·대기 셰이더 (`.gdshader`, `.gdshaderinc`) |
 | `samples/` | 굽기 폴더가 없을 때 쓰는 작은 표본 높이맵 (`make_sample.py` 로 만듦) |
 | `GLOBE.md` | 지구본 장면과 `globe/` 파일 형식 |
-| `baked/` | (git 제외) `bpcg bake --engine`·스튜디오 'Godot로 보기'가 회랑을 복사해 두는 곳 = `res://baked` |
+| `baked/` | (git 제외) `gaia bake --engine`·스튜디오 'Godot로 보기'가 회랑을 복사해 두는 곳 = `res://baked` |
 
 ## 굽기 → Godot 파일 형식
 
@@ -376,7 +376,7 @@ Godot 지역 좌표는 X = 동, Y = 위, Z = 남인 오른손 좌표계이고 �
 
 ### 높이맵 (`<이름>.bin` + `<이름>.json`)
 
-C# 굽기(`src/Bpcg/Bake/Heightmap.cs`)가 쓰고, 엔진은 `HeightmapLoader.LoadStem()` 으로 읽습니다.
+C# 굽기(`src/Gaia/Bake/Heightmap.cs`)가 쓰고, 엔진은 `HeightmapLoader.LoadStem()` 으로 읽습니다.
 
 - `.bin`: float32 리틀 엔디언, 머리글 없음, 행 우선. 크기는 정확히 width × height × 4바이트입니다.
 - 배열 `z[행, 열]`: 열이 늘면 동쪽(+X), 행이 늘면 남쪽(+Z)입니다. 0번 행이 북쪽 끝입니다.
@@ -394,7 +394,7 @@ C# 굽기(`src/Bpcg/Bake/Heightmap.cs`)가 쓰고, 엔진은 `HeightmapLoader.Lo
   "origin": [-640.0, 0.0, -640.0],
   "min": 5.009469032287598,
   "max": 140.1663055419922,
-  "bpcg_version": "0.1.0"
+  "gaia_version": "0.1.0"
 }
 ```
 
@@ -402,7 +402,7 @@ C# 굽기(`src/Bpcg/Bake/Heightmap.cs`)가 쓰고, 엔진은 `HeightmapLoader.Lo
 
 ### 회랑 묶음
 
-`bpcg bake`(`--engine` 이면 `engine/baked/` 에도)와 처음 화면의 생성이 쓰는 파일 묶음(한 단계가 만든 지도 파일과 목차를 한 폴더에 모은 결과물), 그리고 엔진의 쓰임입니다. 파일마다 내용은 [docs/pipeline.md](../docs/pipeline.md) 11장에 있습니다.
+`gaia bake`(`--engine` 이면 `engine/baked/` 에도)와 처음 화면의 생성이 쓰는 파일 묶음(한 단계가 만든 지도 파일과 목차를 한 폴더에 모은 결과물), 그리고 엔진의 쓰임입니다. 파일마다 내용은 [docs/pipeline.md](../docs/pipeline.md) 11장에 있습니다.
 
 | 파일 | 엔진의 쓰임 |
 |---|---|
@@ -424,17 +424,17 @@ C# 굽기(`src/Bpcg/Bake/Heightmap.cs`)가 쓰고, 엔진은 `HeightmapLoader.Lo
 
 ## 커밋하는 파일과 제외하는 파일
 
-- **올림:** `project.godot`, `*.tscn`, `*.cs`, `*.gdshader`, `Bpcg.Engine.csproj`·`.sln`·`packages.lock.json`, 그리고 Godot가 만든 `*.uid` 와 `*.import`. `.uid` 가 없으면 사람마다 다른 번호가 생겨 장면 참조가 깨집니다.
+- **올림:** `project.godot`, `*.tscn`, `*.cs`, `*.gdshader`, `Gaia.Engine.csproj`·`.sln`·`packages.lock.json`, 그리고 Godot가 만든 `*.uid` 와 `*.import`. `.uid` 가 없으면 사람마다 다른 번호가 생겨 장면 참조가 깨집니다.
 - **올리지 않음:** `.godot/`(캐시와 C# 빌드 출력), `baked/`, `export/`, `*.pck`. 모두 저장소 맨 위 `.gitignore` 에 있습니다.
 - 새 스크립트나 셰이더를 더하면 `--import` 를 한 번 돌리거나 편집기로 열어 `.uid` 를 만든 뒤 같이 커밋합니다.
 
 ## C# 규칙
 
-- 저장소의 `.editorconfig` 와 `Directory.Build.props`(경고는 오류, 빌드 중 코드 모양 검사)를 따르고, `dotnet format Bpcg.slnx --verify-no-changes` 가 통과해야 합니다.
+- 저장소의 `.editorconfig` 와 `Directory.Build.props`(경고는 오류, 빌드 중 코드 모양 검사)를 따르고, `dotnet format Gaia.slnx --verify-no-changes` 가 통과해야 합니다.
 - Godot 노드 클래스는 `partial` 이고, 파일 이름과 클래스 이름이 같아야 합니다.
 - 이름에 단위를 붙입니다(`SpacingM`, `WalkSpeedMS`).
-- 주석과 화면 글은 한국어 합니다체로, [CLAUDE.md](../CLAUDE.md)와 [Humanize.md](../Humanize.md)의 규칙을 따릅니다. 검사 표시(`BPCG_SMOKE_OK` 등)만 영어입니다.
-- 계산 코드는 엔진에 두지 않고 `src/Bpcg` 에 둡니다. 엔진은 Godot 자료형을 쓰고, `Bpcg` 는 Godot를 모릅니다.
+- 주석과 화면 글은 한국어 합니다체로, [CLAUDE.md](../CLAUDE.md)와 [Humanize.md](../Humanize.md)의 규칙을 따릅니다. 검사 표시(`GAIA_SMOKE_OK` 등)만 영어입니다.
+- 계산 코드는 엔진에 두지 않고 `src/Gaia` 에 둡니다. 엔진은 Godot 자료형을 쓰고, `Gaia` 는 Godot를 모릅니다.
 
 <details><summary>예전 GDScript 판과의 대응</summary>
 

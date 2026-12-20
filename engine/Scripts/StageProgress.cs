@@ -2,10 +2,10 @@ using System;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
-/// 생성 기록 줄 → 단계별 진행률 (src/bpcg_studio/progress.py 의 STAGES 표를 줄여 옮김).
+/// 생성 기록 줄 → 단계별 진행률 (src/gaia_studio/progress.py 의 STAGES 표를 줄여 옮김).
 /// </summary>
 /// <remarks>
 /// 줄이 들어오면 아직 끝나지 않은 단계부터 앞으로만 찾아, 끝 줄 무늬가 맞는 첫 단계까지를 끝낸 것으로 봅니다.
@@ -47,7 +47,7 @@ public sealed class StageProgress
         S("지구본 자료 쓰기", "엔진 파일 굽기", 1.5, @"^\[(지구본\] 끝|전체\] 끝)", true),
     ];
 
-    /// <summary>노이즈 비교본(Bpcg.NoiseWorld.NoiseRuns.All)의 단계. 무게는 laptop 프로필 시드 0 에서 잰 시간 [s] (2026-11-27).</summary>
+    /// <summary>노이즈 비교본(Gaia.NoiseWorld.NoiseRuns.All)의 단계. 무게는 laptop 프로필 시드 0 에서 잰 시간 [s] (2026-11-27).</summary>
     public static readonly Stage[] NoiseStages =
     [
         S("행성 지도 칸마다 노이즈 읽기·해안 맞추기", "노이즈 비교본", 1.2, @"^\[노이즈\] 행성 지도"),

@@ -10,8 +10,8 @@ import math
 import numpy as np
 import pytest
 
-from bpcg_studio import earth, earthref
-from bpcg_studio import earthstats as es
+from gaia_studio import earth, earthref
+from gaia_studio import earthstats as es
 
 # ---------------------------------------------------------------- 같은 잣대 함수
 
@@ -100,7 +100,7 @@ def test_committed_reference_matches_code_bins():
     """기준 파일의 구간이 코드와 다르면 지구 분포와 생성 분포를 다른 구간으로 비교하게 됩니다."""
     ref = earthref.load_existing()
     if ref is None:
-        pytest.skip("configs/reference/earth.json 이 없습니다 (uv run bpcg earth-ref)")
+        pytest.skip("configs/reference/earth.json 이 없습니다 (uv run gaia earth-ref)")
     e = ref["edges"]
     for key, arr in (
         ("elev_m", es.ELEV_EDGES),
@@ -116,7 +116,7 @@ def test_committed_reference_matches_code_bins():
         ("basin_slope_m_per_m", es.BASIN_SLOPE_EDGES),
     ):
         assert np.allclose(e[key], arr), (
-            f"{key} 구간이 코드와 다릅니다. uv run bpcg earth-ref 로 다시 만드세요"
+            f"{key} 구간이 코드와 다릅니다. uv run gaia earth-ref 로 다시 만드세요"
         )
     assert set(ref["scales"]) == set(earthref.profile_scales())
     assert (earthref.REFERENCE.stat().st_size) < 1_000_000  # 저장소 규칙: 커밋 파일 1 MB 이하
@@ -169,7 +169,7 @@ def test_build_skips_missing_data_and_writes_what_it_has(tmp_path, monkeypatch):
 def test_compare_tiny_run_has_every_row_with_a_kind_and_bounded_score(tiny_run):
     ref = earthref.load_existing()
     if ref is None:
-        pytest.skip("configs/reference/earth.json 이 없습니다 (uv run bpcg earth-ref)")
+        pytest.skip("configs/reference/earth.json 이 없습니다 (uv run gaia earth-ref)")
     res = earth.compare_run(tiny_run, ref)
     ids = [r["id"] for r in res["rows"]]
     assert len(ids) == len(set(ids))

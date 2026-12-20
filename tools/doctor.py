@@ -30,7 +30,7 @@ import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = Path(os.environ.get("BPCG_DATA") or ROOT / "data")
+DATA = Path(os.environ.get("GAIA_DATA") or ROOT / "data")
 GODOT_VERSION = "4.7.2"
 MIN_UV = (0, 12, 17)
 # 기본 묶음(dev)을 설치할 수 있는 가장 낮은 macOS: 잠근 scipy 1.18.1 의 wheel 이 Apple Silicon 은
@@ -230,7 +230,7 @@ def check_long_paths():
         report(
             WARN,
             "긴 경로",
-            "260자 넘는 경로를 못 씁니다. 저장소를 C:\\src\\b-pcg 처럼 짧은 곳에 두거나 "
+            "260자 넘는 경로를 못 씁니다. 저장소를 C:\\src\\gaia 처럼 짧은 곳에 두거나 "
             "관리자 권한으로 LongPathsEnabled 를 켜세요 (scripts/setup.ps1 안내 참고).",
         )
 
@@ -326,10 +326,10 @@ def import_quietly(name):
 
 
 def check_project_package():
-    """Python 패키지 bpcg_studio (스튜디오, `bpcg` 명령, 시험 도우미). 생성기는 C# 입니다."""
-    name = "패키지 bpcg_studio"
+    """Python 패키지 gaia_studio (스튜디오, `gaia` 명령, 시험 도우미). 생성기는 C# 입니다."""
+    name = "패키지 gaia_studio"
     try:
-        pkg = import_quietly("bpcg_studio")
+        pkg = import_quietly("gaia_studio")
     except Exception as e:
         return report(FAIL, name, f"{type(e).__name__}: {e} — {setup_cmd()} 를 다시 실행하세요.")
     where = Path(pkg.__file__).resolve().parent
@@ -339,7 +339,7 @@ def check_project_package():
             name,
             f"다른 위치에서 가져옵니다: {where}. .venv 를 지우고 {setup_cmd()} 를 다시 실행하세요.",
         )
-    return report(OK, name, f"{dist_version('b-pcg', pkg)} [이 저장소, 편집 설치]")
+    return report(OK, name, f"{dist_version('gaia', pkg)} [이 저장소, 편집 설치]")
 
 
 def check_modules():
@@ -429,7 +429,7 @@ def check_tools():
 
 # ---------------------------------------------------------------- .NET
 def check_dotnet():
-    """생성기(src/Bpcg)와 엔진(engine/)은 C# 이라 .NET 10 SDK 가 필요합니다 (global.json)."""
+    """생성기(src/Gaia)와 엔진(engine/)은 C# 이라 .NET 10 SDK 가 필요합니다 (global.json)."""
     dotnet = shutil.which("dotnet")
     if not dotnet:
         return report(
@@ -478,7 +478,7 @@ def godot_version(exe):
 
     사용자의 Godot 편집기 설정을 건드리지 않게 하려는 것입니다.
     """
-    home = tempfile.mkdtemp(prefix="bpcg-godot-home-")
+    home = tempfile.mkdtemp(prefix="gaia-godot-home-")
     env = dict(os.environ)
     env["HOME"] = home
     env["XDG_CONFIG_HOME"] = os.path.join(home, "config")
@@ -605,7 +605,7 @@ def check_data(do_hash):
         else:
             mark = OK
         report(mark, f"데이터 {name}", detail)
-    report(INFO, "데이터 폴더", f"{DATA} (바꾸려면 환경 변수 BPCG_DATA)")
+    report(INFO, "데이터 폴더", f"{DATA} (바꾸려면 환경 변수 GAIA_DATA)")
 
 
 def check_disk():
@@ -637,11 +637,11 @@ def main():
             stream.reconfigure(encoding="utf-8", errors="replace")  # Windows 콘솔, 파이프 대비
         except (AttributeError, ValueError):
             pass
-    ap = argparse.ArgumentParser(description="B-PCG 개발 환경을 점검합니다.")
+    ap = argparse.ArgumentParser(description="Gaia 개발 환경을 점검합니다.")
     ap.add_argument("--hash", action="store_true", help="데이터 파일의 SHA-256 까지 대조합니다.")
     args = ap.parse_args()
 
-    print(f"B-PCG 환경 점검 — {ROOT}")
+    print(f"Gaia 환경 점검 — {ROOT}")
     t0 = time.perf_counter()
     check_os()
     check_long_paths()

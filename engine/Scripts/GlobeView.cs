@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 지구본: 큐브스피어 면 6장을 고도만큼 부풀려 그리고, 고른 필드의 색을 칠합니다.
@@ -106,7 +106,7 @@ public partial class GlobeView : Node3D
 
     /// <summary>노이즈 비교본(globe.json 의 generator 가 "noise")으로 만든 지구본인지.</summary>
     public static bool IsNoise(GlobeData? data) =>
-        data is not null && Json.Str(data.Meta, "generator", "") == Bpcg.NoiseWorld.NoiseCorridor.Generator;
+        data is not null && Json.Str(data.Meta, "generator", "") == Gaia.NoiseWorld.NoiseCorridor.Generator;
 
     /// <summary>자료로 지구본을 만듭니다. 자료가 없거나 잘못됐으면 아무것도 그리지 않습니다.</summary>
     public void Setup(GlobeData? globeData)

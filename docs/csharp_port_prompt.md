@@ -1,7 +1,7 @@
-B-PCG 생성 코드의 C# 포팅
+Gaia 생성 코드의 C# 포팅
 작업 목표
 
-https://github.com/CAU-8/B-PCG 저장소의 src/bpcg Python 코드를 C#으로 옮긴다. 대상은 core, planet, geology, hydro, landscape, subsurface, metrics, hero, volume, bake 묶음과 pipeline.py, 그리고 cli.py의 planet·hero·bake·all 명령이다. 코드는 csharp/Bpcg/의 net10.0 class library와 csharp/Bpcg.Cli/ 콘솔 프로그램에 두며, 나중에 Godot .NET 판이 그대로 참조할 수 있도록 Godot에 의존하지 않게 쓴다. 이전 지시와 다른 부분은 새 지시를 따르고, 이미 만든 C# 코드는 버리지 않고 이어서 쓴다. 새 대화에서는 csharp/에 아직 없는 모듈부터 이어서 옮긴다.
+https://github.com/CAU-8/gaia 저장소의 src/gaia Python 코드를 C#으로 옮긴다. 대상은 core, planet, geology, hydro, landscape, subsurface, metrics, hero, volume, bake 묶음과 pipeline.py, 그리고 cli.py의 planet·hero·bake·all 명령이다. 코드는 csharp/Gaia/의 net10.0 class library와 csharp/Gaia.Cli/ 콘솔 프로그램에 두며, 나중에 Godot .NET 판이 그대로 참조할 수 있도록 Godot에 의존하지 않게 쓴다. 이전 지시와 다른 부분은 새 지시를 따르고, 이미 만든 C# 코드는 버리지 않고 이어서 쓴다. 새 대화에서는 csharp/에 아직 없는 모듈부터 이어서 옮긴다.
 
 하지 않는 일
 
@@ -12,7 +12,7 @@ https://github.com/CAU-8/B-PCG 저장소의 src/bpcg Python 코드를 C#으로 �
 동작은 그대로 옮기므로 알고리즘·상수·필드 이름·설정 키·파일 형식을 바꾸지 않고, 설정은 configs/의 TOML 파일을 그대로 읽는다. numba 커널은 같은 순서로 도는 반복문으로 옮기고, prange 반복만 Parallel.For로 옮긴다. scipy, scikit-image, trimesh가 하던 일은 C#으로 직접 구현하거나 MIT·BSD·Apache-2.0 라이선스의 NuGet 패키지로 대신한다. Python의 음수 //·%, 안정 정렬, float32와 Python 실수의 형 승격, splitmix64 해시의 ulong 넘침은 C#에서 결과가 달라지기 쉬우므로 옮기는 시점에 바로 맞춘다. 주석은 Python docstring에서 단위와 배열 모양만 짧게 옮긴다.
 
 작업 순서
-csharp/Bpcg/와 csharp/Bpcg.Cli/ 프로젝트, .npy·.npz 읽기·쓰기, TOML 읽기를 만든다.
+csharp/Gaia/와 csharp/Gaia.Cli/ 프로젝트, .npy·.npz 읽기·쓰기, TOML 읽기를 만든다.
 core → hydro → planet → geology → landscape → subsurface → metrics → pipeline·hero → volume → bake → cli 순서로 옮긴다.
 묶음 하나를 옮길 때마다 dotnet build가 통과하면 feat/csharp-port 브랜치에 커밋한다.
 마지막으로 콘솔 프로그램에서 tiny 프로필로 all 명령이 끝까지 도는지만 확인한다.

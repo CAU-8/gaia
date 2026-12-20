@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 지구본 둘레를 도는 카메라. 지구본은 원점에 있고 반지름이 1 입니다.

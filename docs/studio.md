@@ -1,11 +1,11 @@
-# B-PCG 스튜디오
+# Gaia 스튜디오
 
 > 매개변수 하나를 바꿨을 때 산과 강이 어떻게 달라지는지 보려면, 명령을 치고 결과 파일을 열고 그림을 그리는 일을 매번 되풀이해야 합니다. 스튜디오는 이 일을 브라우저 한 화면에서 합니다. 왼쪽에서 값을 바꿔 행성을 만들고, 오른쪽에서 지도와 점수표(만든 지형이 물리 법칙과 지구 통계에 맞는지 채점한 표)를 보고, 단추 하나로 Godot(3D 세계를 보여 주는 오픈소스 게임 엔진)에서 걸어 봅니다. 계산은 C# 명령줄이 하므로 .NET 10 SDK가 있어야 합니다.
 
 ## 직접 돌려 보기
 
 ```bash
-uv run bpcg studio
+uv run gaia studio
 ```
 
 1. 터미널에 `[스튜디오] http://127.0.0.1:8765/ 에서 듣습니다 (끄려면 Ctrl+C)` 가 나오고 브라우저가 열립니다.
@@ -17,8 +17,8 @@ uv run bpcg studio
 
 | 이렇게 켜기 | 언제 |
 |---|---|
-| `uv run bpcg studio --port 8800` | 8765 포트를 다른 프로그램이 쓰고 있을 때 |
-| `uv run bpcg studio --no-browser` | 브라우저를 직접 열고 싶을 때 |
+| `uv run gaia studio --port 8800` | 8765 포트를 다른 프로그램이 쓰고 있을 때 |
+| `uv run gaia studio --no-browser` | 브라우저를 직접 열고 싶을 때 |
 
 ---
 
@@ -29,7 +29,7 @@ uv run bpcg studio
 | 부분 | 하는 일 |
 |---|---|
 | 볼 결과 | 볼 실행을 고릅니다. 스튜디오에서 돌린 실행(`out/studio/`)과 명령줄로 만든 실행(`out/<이름>/`)이 함께 나옵니다. 명령줄로 만든 실행은 보기만 합니다 |
-| 방법 비교 | 기존 지형 생성 방법과 B-PCG를 같은 시드(난수 계산기가 출발점으로 삼는 번호)로 견주는 화면을 엽니다. [compare.md](compare.md) |
+| 방법 비교 | 기존 지형 생성 방법과 Gaia를 같은 시드(난수 계산기가 출발점으로 삼는 번호)로 견주는 화면을 엽니다. [compare.md](compare.md) |
 | Godot로 보기 | 고른 실행의 회랑(히어로 유역 안에서 골라 사람이 걸어 다니는 6 km × 1 km 땅)을 Godot로 복사하고, Godot 창을 띄워 걸어 봅니다 |
 | 편집기로 열기 | 같은 복사 뒤 Godot 편집기를 엽니다 |
 | 상태 글 | Godot를 찾았는지, 지금 Godot에 어느 실행이 들어 있는지 보여 줍니다 |
@@ -66,7 +66,7 @@ uv run bpcg studio
 | 개요 | 프로필·시드·바다 비율·유역 위치, 기본값에서 바꾼 설정, 솔버가 멈추기까지의 반복 그래프, 단계별 시간, 점수표, 설정 해시와 git 커밋. 커밋하지 않은 `src/`·`configs/` 변경을 더해 만든 결과면 커밋 옆에 '(이 커밋에 아직 커밋하지 않은 코드·설정 변경을 더해 만든 결과)'가 붙습니다(목차의 `git_dirty`) |
 | 행성 지도 | 행성 전체를 세계 지도처럼 편 그림(1024 × 512 픽셀) |
 | 히어로 지도 | 강 유역 하나의 지도. 빨간 사각형이 Godot로 구운 회랑입니다 |
-| 그림 | 결과 그림 9장(C# 명령 `bpcg figures results` 가 그림)과, 그림마다 '무엇인가·어떻게 읽나·볼 점' 설명 |
+| 그림 | 결과 그림 9장(C# 명령 `gaia figures results` 가 그림)과, 그림마다 '무엇인가·어떻게 읽나·볼 점' 설명 |
 | 진짜 지구와 비교 | 이 실행을 진짜 지구 자료 일곱 가지와 같은 칸 크기·같은 계산으로 잰 지표 20개와 닮은 정도. 아래 '진짜 지구와 비교' |
 | 매개변수 설명 | 모든 매개변수의 표(분류, 설명, 단위, 기본값, 바꾼 값, 고른 실행의 값, 파일) |
 
@@ -104,13 +104,13 @@ uv sync --inexact --group data
 ```
 
 ```bash
-uv run bpcg earth-ref
+uv run gaia earth-ref
 ```
 
 - 첫 명령은 지구 자료(약 4.5 GB)를 받습니다([data/README.md](../data/README.md)). 둘째 명령은 자료를 읽는 패키지(rasterio, xarray, geopandas 등)를 더합니다.
 - 맞게 돌았으면 마지막 줄이 `[지구 기준] 끝: 자료 7개 (etopo, chelsa, aridity, riveratlas, glo90, octopus, afrisar), 빠진 자료 없음, 43 kB, 94.7 s → …/configs/reference/earth.json` 처럼 나옵니다.
 - 걸리는 시간은 약 1분 35초, 가장 많이 쓴 메모리는 약 3.5 GB 입니다(맥북 에어 M3, 2026-11-27). 가장 오래 걸리는 일은 하천 구간 847만 개 읽기(약 36초)와 건조 지수 읽기(약 30초)입니다.
-- 자료 하나만 다시 읽으려면 `uv run bpcg earth-ref --only glo90,octopus` 처럼 씁니다. 나머지 자료의 값은 지난 파일에서 그대로 가져옵니다.
+- 자료 하나만 다시 읽으려면 `uv run gaia earth-ref --only glo90,octopus` 처럼 씁니다. 나머지 자료의 값은 지난 파일에서 그대로 가져옵니다.
 - 없는 자료는 건너뛰고 기준 파일의 `missing` 에 이유를 적습니다. 탭은 그 자료를 쓰는 줄에 '지구 기준 값 없음'을 띄웁니다.
 
 ### 무엇을 재나
@@ -161,7 +161,7 @@ uv run bpcg earth-ref
 
 ### laptop 시드 0 에서 나온 값
 
-2026-11-27 에 `bpcg all --profile laptop --seed 0` 으로 만든 실행을 잰 값입니다. 결과로 나온 값 7개의 평균은 44, 입력이 정한 값 12개의 평균은 63 이었습니다.
+2026-11-27 에 `gaia all --profile laptop --seed 0` 으로 만든 실행을 잰 값입니다. 결과로 나온 값 7개의 평균은 44, 입력이 정한 값 12개의 평균은 63 이었습니다.
 
 | 지표 (결과로 나온 값) | 생성 | 지구 | 닮은 정도 |
 |---|---|---|---|
@@ -194,7 +194,7 @@ uv run bpcg earth-ref
 ## 값 하나를 바꾸면 Godot까지 어떻게 가나
 
 1. 왼쪽에서 값을 바꾸고 '실행'을 누르면, 서버가 먼저 키 이름과 값의 형식을 검사합니다. 없는 키는 비슷한 키를 알려 주며 막습니다.
-2. 서버가 C# 명령줄을 빌드하고(바뀐 파일이 없으면 몇 초), `bpcg all … --set 키=값` 과 같은 실행을 돌립니다.
+2. 서버가 C# 명령줄을 빌드하고(바뀐 파일이 없으면 몇 초), `gaia all … --set 키=값` 과 같은 실행을 돌립니다.
 3. 실행이 찍는 기록 줄(`[1단계] …`, `[2단계] 솔버 끝 …`)을 한 줄씩 읽어 진행 막대로 바꿉니다. 같은 프로필의 지난 실행이 있으면 그때 잰 시간으로 남은 시간을 셉니다.
 4. 실행 폴더(`out/studio/<실행 id>/`)에 설정과 기록이 남습니다. 서버를 다시 켜도 목록과 기록이 그대로 보입니다.
 5. 'Godot로 보기'를 누르면, 회랑과 지구본의 목차가 적은 자료 파일만 `engine/baked/` 로 복사하고 엔진을 빌드한 뒤 Godot를 띄웁니다.
@@ -202,8 +202,8 @@ uv run bpcg earth-ref
 명령줄에서 같은 일을 하려면:
 
 ```bash
-uv run bpcg all --profile laptop --out out/theta05 --set landscape.theta=0.5 --set fans.enabled=false
-uv run bpcg bake --hero out/theta05/hero --engine
+uv run gaia all --profile laptop --out out/theta05 --set landscape.theta=0.5 --set fans.enabled=false
+uv run gaia bake --hero out/theta05/hero --engine
 ```
 
 `--set 키=값` 은 여러 번 쓸 수 있습니다.
@@ -216,15 +216,15 @@ uv run bpcg bake --hero out/theta05/hero --engine
 
 <details><summary>실행이 도는 자세한 순서 (서버 안쪽)</summary>
 
-1. **검사.** `bpcg_studio.config.checked_overrides` 가 키와 형식을, `jobs.domain_errors` 가 유역·회랑 크기를 봅니다. 실수 자리의 `nan`·`inf` 도 막습니다(묶음 목록 파일에 null 로 적혀 다음 단계가 깨지기 때문). 이미 도는 실행이 있으면 409로 막습니다. 검사와 등록을 한 잠금 안에서 해서, 거의 같은 때 누른 두 요청도 하나만 시작합니다.
-2. **실행.** `dotnet build src/Bpcg.Cli -c Release` 뒤 `dotnet src/Bpcg.Cli/bin/Release/net10.0/Bpcg.Cli.dll all --profile … --seed … --out out/studio/<실행 id> --set …` 를 하위 프로세스로 돌립니다.
-3. **진행률.** `bpcg_studio/progress.py` 의 `STAGES` 표가 기록 줄을 단계로 바꿉니다. 솔버는 `솔버 반복 k` 줄로 단계 안 진행을 셉니다. 유역 칸 수, L0 칸 수, 회랑 표본 수(`jobs.cost_of`)가 지난 실행과 다르면 그 비율로 단계 시간을 늘이거나 줄입니다.
-4. **그림 단계.** '끝나면 결과 그림 그리기'를 켰고 행성이 있으면 `dotnet …/Bpcg.Cli.dll figures results out/studio/<실행 id>` 로 `figures/` 에 그림 9장과 `summary.json` 을 씁니다. 평면 히어로 실행은 행성 묶음이 없어 '건너뜀'으로 적습니다.
+1. **검사.** `gaia_studio.config.checked_overrides` 가 키와 형식을, `jobs.domain_errors` 가 유역·회랑 크기를 봅니다. 실수 자리의 `nan`·`inf` 도 막습니다(묶음 목록 파일에 null 로 적혀 다음 단계가 깨지기 때문). 이미 도는 실행이 있으면 409로 막습니다. 검사와 등록을 한 잠금 안에서 해서, 거의 같은 때 누른 두 요청도 하나만 시작합니다.
+2. **실행.** `dotnet build src/Gaia.Cli -c Release` 뒤 `dotnet src/Gaia.Cli/bin/Release/net10.0/Gaia.Cli.dll all --profile … --seed … --out out/studio/<실행 id> --set …` 를 하위 프로세스로 돌립니다.
+3. **진행률.** `gaia_studio/progress.py` 의 `STAGES` 표가 기록 줄을 단계로 바꿉니다. 솔버는 `솔버 반복 k` 줄로 단계 안 진행을 셉니다. 유역 칸 수, L0 칸 수, 회랑 표본 수(`jobs.cost_of`)가 지난 실행과 다르면 그 비율로 단계 시간을 늘이거나 줄입니다.
+4. **그림 단계.** '끝나면 결과 그림 그리기'를 켰고 행성이 있으면 `dotnet …/Gaia.Cli.dll figures results out/studio/<실행 id>` 로 `figures/` 에 그림 9장과 `summary.json` 을 씁니다. 평면 히어로 실행은 행성 묶음이 없어 '건너뜀'으로 적습니다.
 5. **기록 파일.** `job.json`(프로필·시드·바꾼 값·상태·단계별 시간·서버 pid·서버 프로세스의 시작 시각 `server_start`)과 `job.log`(기록 전체)를 씁니다. 같은 `out/` 을 보는 다른 스튜디오 서버는 pid 와 시작 시각이 둘 다 같은 프로세스가 살아 있을 때만 그 실행을 '도는 중'으로 봅니다(`jobs.server_alive`). 그래서 서버가 꺼진 뒤 같은 pid 를 다른 프로그램이 받아도 실행이 '도는 중'으로 굳지 않습니다. `server_start` 가 없는 예전 `job.json` 은 pid 만 봅니다. 서버를 끄면(Ctrl+C나 끄기 신호 SIGTERM) 도는 실행의 C# 콘솔도 멈춥니다(`JobManager.stop_all`). 그 실행은 '취소됨'으로 적히고, 그 전에 서버가 먼저 꺼졌으면 다음에 켤 때 '멈춤 (서버 꺼짐)'으로, 그때 돌던 단계는 '실패(서버 꺼짐)'로 적힙니다. 윈도우에서 다른 프로그램이 `job.json` 을 열고 있어 쓰지 못해도 실행은 멈추지 않고 다음에 다시 씁니다.
 6. **Godot로 보기.**
     1. Godot 4.7.2 .NET 판을 찾습니다(`GODOT_NET` 환경 변수 → `.tools/godot-net/` → `GODOT` 환경 변수). 버전이 `4.7.2.stable.mono` 인지 화면 없이 확인합니다.
     2. `corridor/manifest.json` 이 적은 자료 파일(`.bin`, `.json`, `.glb`, `.u8`)과 `globe/globe.json` 이 적은 지구본 `.bin` 파일만 `engine/baked/` 로 복사합니다(`godot.corridor_files`, `godot.globe_files`). 목차에 다른 종류의 이름이 있으면 그 목차의 파일을 복사하지 않고 멈춥니다(아래 '보안'). 이전 회랑에만 있던 파일은 지우고, 어느 실행인지 `engine/baked/studio_run.json` 에 적습니다.
-    3. `dotnet build engine/Bpcg.Engine.csproj` 로 엔진을 빌드합니다.
+    3. `dotnet build engine/Gaia.Engine.csproj` 로 엔진을 빌드합니다.
     4. `Godot --headless --path engine --import` 를 **임시 HOME** 으로 돌려 새 파일을 가져옵니다.
     5. `Godot --path engine res://scenes/main.tscn`(처음 화면을 건너뛰고 회랑) 또는 `-e`(편집기)를 띄웁니다.
 
@@ -248,13 +248,13 @@ uv run bpcg bake --hero out/theta05/hero --engine
 | 노란 경고 "지구본에 판 레이어만 빼고 썼습니다. …" | 판 번호가 0~255 밖이라 지구본 파일(한 칸 1바이트)에 담지 못함. 기록 줄 `[지구본] 경고: 판 번호가 …` 이 이 경고를 띄움 | 판 개수 `plates.count` 를 256 이하로 줄입니다 |
 | 노란 경고 "지구본에 표시한 히어로 자리는 행성과 설정이 다른 히어로 묶음에서 왔습니다. …" 또는 "히어로 묶음의 시드가 행성과 달라, 지구본에 히어로 자리를 표시하지 않았습니다. …" | 실행 폴더의 `hero/` 가 `planet/` 과 다른 설정이나 시드로 만든 묶음임. 스튜디오의 '실행'은 둘을 함께 만들어 이 경고가 나지 않으므로, 실행 폴더를 손으로 바꿨을 수 있음 | `hero --from` 에 `--set hero.…` 를 주어 자리만 옮긴 경우가 아니면, 히어로를 행성과 같은 설정으로 다시 만듭니다 |
 | '실행'이 409로 막힘 | 다른 실행이 돌고 있음(같은 `out/` 을 보는 다른 스튜디오의 실행 포함) | 끝날 때까지 기다리거나 진행 탭에서 멈춥니다 |
-| 그림 탭이 비어 있음 | '끝나면 결과 그림 그리기'를 껐거나, 평면 히어로 실행이라 행성 묶음이 없음 | 행성까지 만드는 실행이면 `uv run bpcg figures results <실행 폴더>` 로 그립니다 |
+| 그림 탭이 비어 있음 | '끝나면 결과 그림 그리기'를 껐거나, 평면 히어로 실행이라 행성 묶음이 없음 | 행성까지 만드는 실행이면 `uv run gaia figures results <실행 폴더>` 로 그립니다 |
 | 노란 경고에 `(hero/)`, `(corridor/)`, `(globe/)` 가 들어 있음. 예: "히어로(hero/)는 다른 행성 [시드 0, …]에서 만들었고, 같은 폴더의 행성(planet/)은 [시드 1, …]입니다." | 같은 실행 폴더의 묶음이 서로 다른 실행에서 나옴. 명령줄로 같은 `--out` 에 다른 설정을 다시 썼거나, 묶음을 손으로 옮긴 폴더 | 경고 글 끝의 명령으로 맞지 않는 단계를 다시 만듭니다 |
-| 'Godot로 보기' 끝 글에 "지구본은 넣지 않았습니다: …" 가 붙음 | 고른 실행의 지구본(`globe/`)이 그 회랑과 다른 히어로로 구운 지구본이라 엔진에 옮기지 않음. 엔진의 지난 지구본도 지움 | `uv run bpcg bake --hero <실행 폴더>/hero` 로 다시 구운 뒤 다시 엽니다 |
+| 'Godot로 보기' 끝 글에 "지구본은 넣지 않았습니다: …" 가 붙음 | 고른 실행의 지구본(`globe/`)이 그 회랑과 다른 히어로로 구운 지구본이라 엔진에 옮기지 않음. 엔진의 지난 지구본도 지움 | `uv run gaia bake --hero <실행 폴더>/hero` 로 다시 구운 뒤 다시 엽니다 |
 | 스튜디오를 켠 채 코드를 받은 뒤, 비교 탭의 방법 목록·그림이 예전 그대로 | 비교 탭은 서버를 켠 뒤 처음 한 번만 C# 콘솔을 빌드함 ('실행'은 누를 때마다 바뀐 파일만 빌드함) | 스튜디오를 껐다가 다시 켭니다 |
 | 그림의 한글이 네모로 보임 | 한글 글꼴이 없음 | AppleGothic, 맑은 고딕, 나눔고딕, Noto Sans CJK KR 가운데 하나를 설치합니다 |
 | 'Godot로 보기'가 Godot를 못 찾음 | Godot .NET 판을 받지 않음 | `./scripts/setup.sh --godot` 로 받습니다 |
-| 'Godot로 보기'가 `회랑 파일 '…' 은 굽기가 쓰는 종류(.bin, .json, .glb, .u8)가 아닙니다` 로 멈춤 | 고른 실행의 회랑 목차(`corridor/manifest.json`)에 자료 파일이 아닌 이름이 있음. 남에게 받은 실행 폴더일 수 있음 | 그 폴더를 쓰지 않고, `bpcg all` 이나 `bpcg bake` 로 회랑을 다시 굽습니다 |
+| 'Godot로 보기'가 `회랑 파일 '…' 은 굽기가 쓰는 종류(.bin, .json, .glb, .u8)가 아닙니다` 로 멈춤 | 고른 실행의 회랑 목차(`corridor/manifest.json`)에 자료 파일이 아닌 이름이 있음. 남에게 받은 실행 폴더일 수 있음 | 그 폴더를 쓰지 않고, `gaia all` 이나 `gaia bake` 로 회랑을 다시 굽습니다 |
 
 ## 알아 둘 점
 
@@ -270,10 +270,10 @@ uv run bpcg bake --hero out/theta05/hero --engine
 - 서버는 내 컴퓨터(127.0.0.1)에서만 듣고, Host 머리글이 127.0.0.1·localhost가 아니면 막습니다.
 - POST는 JSON만 받습니다. 다른 사이트에서 온 요청(Origin, Sec-Fetch-Site)과 본문 길이가 이상한 요청을 막습니다.
 - `/api/` 아래의 GET도, 브라우저가 다른 사이트의 페이지에서 보낸 요청이라고 알리면(`Sec-Fetch-Site: cross-site`) 403으로 막습니다. GET으로도 빌드나 그림 그리기 같은 무거운 일을 시킬 수 있기 때문입니다.
-- `engine/` 은 Godot 프로젝트라, 남에게 받은 실행 폴더에 섞인 `.cs` 같은 파일이 `engine/baked/` 에 들어가면 엔진이 코드로 읽어 실행할 수 있습니다. 그래서 'Godot로 보기'는 자료 파일만 복사하고(위 '실행이 도는 자세한 순서' 6번, `godot.BAKED_SUFFIXES`), 엔진 C# 프로젝트(`engine/Bpcg.Engine.csproj`)도 `baked/` 아래를 컴파일하지 않습니다.
+- `engine/` 은 Godot 프로젝트라, 남에게 받은 실행 폴더에 섞인 `.cs` 같은 파일이 `engine/baked/` 에 들어가면 엔진이 코드로 읽어 실행할 수 있습니다. 그래서 'Godot로 보기'는 자료 파일만 복사하고(위 '실행이 도는 자세한 순서' 6번, `godot.BAKED_SUFFIXES`), 엔진 C# 프로젝트(`engine/Gaia.Engine.csproj`)도 `baked/` 아래를 컴파일하지 않습니다.
 - 방법 비교 화면은 결과 파일의 색 값이 `#1f77b4` 꼴(`#` 뒤 16진수 6자리)이 아니면 회색으로 바꿔 그립니다. 남이 만든 결과 파일에 섞인 글이 화면 코드로 실행되지 않게 막습니다.
 - 모든 응답에 iframe 금지 머리글(`X-Frame-Options: DENY`, `frame-ancestors 'none'`)을 붙여, 다른 페이지가 '실행'·'Godot로 보기'를 몰래 누르게 하지 못합니다.
-- 그림·회랑·필드 파일 이름은 경로가 없는 이름만 받습니다(`bpcg_studio/names.py`, 윈도우의 `D:x` 같은 드라이브 상대 경로 포함).
+- 그림·회랑·필드 파일 이름은 경로가 없는 이름만 받습니다(`gaia_studio/names.py`, 윈도우의 `D:x` 같은 드라이브 상대 경로 포함).
 - 인터넷 자원(CDN, 글꼴)을 쓰지 않아 인터넷 없이도 돕니다.
 
 </details>
@@ -282,13 +282,13 @@ uv run bpcg bake --hero out/theta05/hero --engine
 
 | 바꾸고 싶은 항목 | 파일 |
 |---|---|
-| 진행 단계의 이름·순서·끝 줄, 노란 경고 | `src/bpcg_studio/progress.py` (`STAGES`, `WARNINGS`) |
-| 매개변수 분류·단위·설명 | `src/bpcg_studio/params.py`, 설정 TOML의 줄 끝 주석 |
-| 지도 필드 이름·읽는 법·색표·범주 이름, 계산한 지도, 겹쳐 그리기 | `src/bpcg_studio/labels.py` (`FIELD_TEXT`, `DERIVED`, `OVERLAYS`) |
-| 점수표 항목 뜻, 걸린 시간 이름 | `src/bpcg_studio/summary.py` (`SCORE_TEXT`, `SECONDS_LABELS`) |
-| 실행 전 영역 검사, 지난 실행 시간 맞추기 | `src/bpcg_studio/jobs.py` (`domain_errors`, `cost_of`) |
-| 화면 | `src/bpcg_studio/static/` (`index.html`, `app.js`, `style.css`) |
-| 서버 주소(API) | `src/bpcg_studio/server.py` (맨 위 주석에 표) |
-| 진짜 지구와 비교: 지표, 같은 잣대 함수, 기준 파일 만들기, 화면 | `src/bpcg_studio/earth.py`, `earthstats.py`, `earthref.py`, `static/earth.js` |
+| 진행 단계의 이름·순서·끝 줄, 노란 경고 | `src/gaia_studio/progress.py` (`STAGES`, `WARNINGS`) |
+| 매개변수 분류·단위·설명 | `src/gaia_studio/params.py`, 설정 TOML의 줄 끝 주석 |
+| 지도 필드 이름·읽는 법·색표·범주 이름, 계산한 지도, 겹쳐 그리기 | `src/gaia_studio/labels.py` (`FIELD_TEXT`, `DERIVED`, `OVERLAYS`) |
+| 점수표 항목 뜻, 걸린 시간 이름 | `src/gaia_studio/summary.py` (`SCORE_TEXT`, `SECONDS_LABELS`) |
+| 실행 전 영역 검사, 지난 실행 시간 맞추기 | `src/gaia_studio/jobs.py` (`domain_errors`, `cost_of`) |
+| 화면 | `src/gaia_studio/static/` (`index.html`, `app.js`, `style.css`) |
+| 서버 주소(API) | `src/gaia_studio/server.py` (맨 위 주석에 표) |
+| 진짜 지구와 비교: 지표, 같은 잣대 함수, 기준 파일 만들기, 화면 | `src/gaia_studio/earth.py`, `earthstats.py`, `earthref.py`, `static/earth.js` |
 
 글을 고칠 때는 [CLAUDE.md](../CLAUDE.md)와 [Humanize.md](../Humanize.md)의 규칙을 따릅니다. 검사는 `uv run pytest tests/test_studio.py tests/test_earth.py` 입니다(Godot는 실제로 띄우지 않고 가짜 후보로 검사).

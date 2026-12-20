@@ -1,4 +1,4 @@
-"""명령줄 검사 (docs/pipeline.md 13장): C# 콘솔 bpcg planet·hero·bake·all 과 Python 입구 `bpcg`.
+"""명령줄 검사 (docs/pipeline.md 13장): C# 콘솔 gaia planet·hero·bake·all 과 Python 입구 `gaia`.
 
 tiny 프로필로 전체를 몇 초 안에 돌립니다.
 """
@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 from bundles import CONFIGS, ROOT, cli_env, load_bundle, read_json, run_cli
 
-from bpcg_studio.cli import main as bpcg_main
-from bpcg_studio.csharp import cli_command
+from gaia_studio.cli import main as gaia_main
+from gaia_studio.csharp import cli_command
 
 CORRIDOR_FILES = (
     "heightmap.bin",
@@ -113,7 +113,7 @@ def test_all_tiny_end_to_end(tiny_run, planet, hero):
     assert cm["seed"] == 0
     # 지구본: 같은 실행의 행성 묶음으로 굽고, 히어로 자리는 히어로 묶음에서 찾음
     gj = read_json(tiny_run / "globe" / "globe.json")
-    assert gj["format"] == "bpcg-globe" and gj["config_digest"] == pm["config_digest"]
+    assert gj["format"] == "gaia-globe" and gj["config_digest"] == pm["config_digest"]
     assert gj["hero"] is not None and len(gj["fields"]) > 5
     # 묶음마다 만들 때 읽은 위 단계 묶음의 표지(parent)를 적습니다.
     # 행성 → 히어로 → 회랑, 행성·히어로 → 지구본.
@@ -150,7 +150,7 @@ def test_bake_stops_when_the_planet_beside_the_hero_is_from_another_run(
     assert proc.returncode == 1, proc.stderr
     assert "지구본을 굽지 못합니다" in proc.stderr
     assert "다른 행성(시드 0," in proc.stderr and "(시드 1," in proc.stderr
-    assert "--no-globe" in proc.stderr and "bpcg hero --from" in proc.stderr
+    assert "--no-globe" in proc.stderr and "gaia hero --from" in proc.stderr
     assert not (run / "corridor").exists() and not (run / "globe").exists()
     csharp_cli("bake", "--hero", run / "hero", "--no-globe")
     assert (run / "corridor" / "manifest.json").is_file() and not (run / "globe").exists()
@@ -212,10 +212,10 @@ def test_hero_from_moves_site_without_new_planet(csharp_cli, tiny_run, hero, tmp
 
 
 def test_help_lists_commands_and_options(csharp_cli):
-    """bpcg --help 는 오류 없이 명령과 옵션을 모두 보여 줍니다."""
+    """gaia --help 는 오류 없이 명령과 옵션을 모두 보여 줍니다."""
     for args in (["--help"], ["all", "-h"], ["help"]):
         proc = csharp_cli(*args)
-        assert proc.stdout.startswith("usage: bpcg"), args
+        assert proc.stdout.startswith("usage: gaia"), args
         for word in ("all", "planet", "hero", "bake", "noise", "compare", "figures", "studio"):
             assert f"\n  {word} " in proc.stdout, word
         for flag in ("--planet", "--profile", "--seed", "--out", "--set", "--from", "--flat",
@@ -224,7 +224,7 @@ def test_help_lists_commands_and_options(csharp_cli):
 
 
 def test_noise_world_writes_the_same_engine_files(csharp_cli, tmp_path):
-    """bpcg noise: 같은 프로필·시드로 노이즈 비교본을 만들어, B-PCG 와 같은 파일 꼴로 씁니다."""
+    """gaia noise: 같은 프로필·시드로 노이즈 비교본을 만들어, Gaia 와 같은 파일 꼴로 씁니다."""
     run = tmp_path / "noise"
     proc = csharp_cli(
         "noise", "--profile", "tiny", "--seed", "0", "--out", run,
@@ -253,7 +253,7 @@ def test_noise_rejects_unknown_noise_key(csharp_cli, tmp_path):
     )  # fmt: skip
     assert proc.returncode == 1
     assert "noise.caves.tunnel_radius" in proc.stderr and "비슷한 키" in proc.stderr
-    assert "at Bpcg" not in proc.stderr
+    assert "at Gaia" not in proc.stderr
 
 
 def test_rejects_missing_inputs(csharp_cli, tmp_path):
@@ -261,7 +261,7 @@ def test_rejects_missing_inputs(csharp_cli, tmp_path):
         (["hero", "--profile", "tiny", "--out", tmp_path], "--from"),
         (["hero", "--from", tmp_path / "nothing"], "행성 묶음을 찾지 못했습니다"),
         (["bake", "--hero", tmp_path / "nothing"], "히어로 묶음을 찾지 못했습니다"),
-        ([], "usage: bpcg"),
+        ([], "usage: gaia"),
         (
             ["all", "--profile", "tiny", "--set", "landscape.thetaa=0.5"],
             "비슷한 키: landscape.theta",
@@ -304,7 +304,7 @@ def test_bake_of_a_bundle_without_newer_keys_says_how_to_fix(csharp_cli, cave_ru
 
 
 def test_subcommand_help_lists_commands_and_options(csharp_cli):
-    """bpcg compare --help 와 bpcg figures --help 도 오류 없이 명령과 옵션을 모두 보여 줍니다."""
+    """gaia compare --help 와 gaia figures --help 도 오류 없이 명령과 옵션을 모두 보여 줍니다."""
     cases = (
         (["compare", "--help"], ("methods", "run", "list", "render", "--json", "--config", "--out",
                                  "--seeds", "--only", "--param", "--force", "--set", "--seed",
@@ -316,7 +316,7 @@ def test_subcommand_help_lists_commands_and_options(csharp_cli):
     )  # fmt: skip
     for args, words in cases:
         proc = csharp_cli(*args)
-        assert proc.stdout.startswith(f"usage: bpcg {args[0]}"), args
+        assert proc.stdout.startswith(f"usage: gaia {args[0]}"), args
         for word in words:
             assert f"\n  {word} " in proc.stdout, (args, word)
 
@@ -345,7 +345,7 @@ def test_bad_setting_values_stop_with_a_message_not_a_stack_trace(csharp_cli, tm
         proc = csharp_cli("all", "--profile", "tiny", "--out", tmp_path / "bad", *args, check=False)
         assert proc.returncode == 1, (sets, proc.stderr)
         assert proc.stderr.count(message) == 1, (sets, proc.stderr)
-        assert "오류가 난 곳: Bpcg." in proc.stderr, (sets, proc.stderr)
+        assert "오류가 난 곳: Gaia." in proc.stderr, (sets, proc.stderr)
         assert "Unhandled exception" not in proc.stderr, sets
         assert "AggregateException" not in proc.stderr, sets
 
@@ -386,7 +386,7 @@ def test_planet_toml_path_runs_into_a_folder_named_after_the_file(csharp_cli, tm
         text=True,
         encoding="utf-8",
         errors="replace",
-        env=cli_env() | {"BPCG_OUT": str(out)},
+        env=cli_env() | {"GAIA_OUT": str(out)},
         timeout=600,
         cwd=ROOT,
     )
@@ -397,8 +397,8 @@ def test_planet_toml_path_runs_into_a_folder_named_after_the_file(csharp_cli, tm
 
 @pytest.mark.slow  # 따로 C# 실행을 돌려 몇 초 걸림 (CI 는 돌림)
 def test_python_entry_forwards_to_csharp(csharp_cli, tmp_path, capfd):
-    """Python 입구 `bpcg` 의 planet·hero·bake·all 은 C# 콘솔로 넘어갑니다."""
-    assert bpcg_main(["hero", "--flat", "--profile", "tiny", "--out", str(tmp_path)]) == 0
+    """Python 입구 `gaia` 의 planet·hero·bake·all 은 C# 콘솔로 넘어갑니다."""
+    assert gaia_main(["hero", "--flat", "--profile", "tiny", "--out", str(tmp_path)]) == 0
     assert (tmp_path / "hero" / "manifest.json").exists()
-    assert bpcg_main(["nope"]) == 2
-    assert "usage: bpcg" in capfd.readouterr().err
+    assert gaia_main(["nope"]) == 2
+    assert "usage: gaia" in capfd.readouterr().err

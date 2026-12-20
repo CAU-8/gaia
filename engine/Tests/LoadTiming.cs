@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
-namespace Bpcg.Engine.Tests;
+namespace Gaia.Engine.Tests;
 
 /// <summary>
 /// 회랑 진입 시간 재기. 회랑 장면을 트리에 붙인 때부터 걸어 다닐 수 있게 될 때까지 걸린 시간과, 그동안 화면이 가장 길게
@@ -11,7 +11,7 @@ namespace Bpcg.Engine.Tests;
 /// </summary>
 /// <remarks>
 /// 실행 (engine 폴더에서): <c>HOME=$(mktemp -d) godot --headless --path . res://Tests/load_timing.tscn -- --baked-dir=&lt;회랑 폴더&gt;</c>.
-/// 진입마다 'BPCG_LOAD_TIMING N번째 진입 … ms, 가장 긴 프레임 … ms, 프레임 …개' 를 찍습니다 (<see cref="Entries"/>번).
+/// 진입마다 'GAIA_LOAD_TIMING N번째 진입 … ms, 가장 긴 프레임 … ms, 프레임 …개' 를 찍습니다 (<see cref="Entries"/>번).
 /// 프랙탈 디테일 레이어가 있으면 첫 진입을 다 불러오고 <see cref="IdleBeforeToggleS"/> 초 뒤에 처음 끄고 다시 켜는 데
 /// 걸린 시간도 찍습니다.
 /// 화면 없이(--headless) 돌리면 텍스처와 메시를 그래픽 카드로 올리는 시간이 빠지므로, 창을 띄운 실행보다 짧게 나옵니다.
@@ -45,7 +45,7 @@ public partial class LoadTiming : Node
         }
         catch (Exception e)
         {
-            GD.Print($"BPCG_LOAD_TIMING_FAIL: 예외: {e}");
+            GD.Print($"GAIA_LOAD_TIMING_FAIL: 예외: {e}");
             GetTree().Quit(1);
         }
     }
@@ -95,7 +95,7 @@ public partial class LoadTiming : Node
             frames++;
             if ((now - startUs) / 1000 > TimeoutMs)
             {
-                GD.Print($"BPCG_LOAD_TIMING_FAIL: {TimeoutMs} ms 안에 회랑을 다 불러오지 못했습니다");
+                GD.Print($"GAIA_LOAD_TIMING_FAIL: {TimeoutMs} ms 안에 회랑을 다 불러오지 못했습니다");
                 GetTree().Quit(1);
                 return null;
             }
@@ -122,7 +122,7 @@ public partial class LoadTiming : Node
             double onMs = (Time.GetTicksUsec() - t) / 1000.0;
             toggle = $", 디테일 처음 끄기 {offMs:F0} ms, 다시 켜기 {onMs:F0} ms";
         }
-        GD.Print($"BPCG_LOAD_TIMING {entry}번째 진입 {totalMs:F0} ms, 장면 붙이기 {addUs / 1000.0:F0} ms, "
+        GD.Print($"GAIA_LOAD_TIMING {entry}번째 진입 {totalMs:F0} ms, 장면 붙이기 {addUs / 1000.0:F0} ms, "
             + $"가장 긴 프레임 {maxGapUs / 1000.0:F0} ms, 프레임 {frames}개{toggle}");
         return main;
     }

@@ -1,4 +1,4 @@
-"""Audit saved B-PCG Planet/Hero bundles and emit metrics plus quick-look maps.
+"""Audit saved Gaia Planet/Hero bundles and emit metrics plus quick-look maps.
 
 Example:
   uv run python tools/plausibility_audit.py --runs <seed-run-dirs...> --out out/plausibility

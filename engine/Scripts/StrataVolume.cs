@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 재질 부피(strata.u8 + strata.json)와 그 윗면(strata_top)을 읽어 셰이더용 텍스처로 바꿉니다.
@@ -145,7 +145,7 @@ public sealed class StrataVolume
         return Data[(((row * Layers) + layer) * Cols) + col];
     }
 
-    /// <summary>굽기가 층리의 어두운 띠에 붙이는 이름 꼬리 (src/Bpcg/Bake/Corridor.cs 의 범례: '&lt;암석&gt;_dark_bed').</summary>
+    /// <summary>굽기가 층리의 어두운 띠에 붙이는 이름 꼬리 (src/Gaia/Bake/Corridor.cs 의 범례: '&lt;암석&gt;_dark_bed').</summary>
     public const string DarkBedSuffix = "_dark_bed";
 
     /// <summary>재질 번호의 한국어 이름 (모르면 "번호 N").</summary>

@@ -1,8 +1,8 @@
-"""스튜디오의 '방법 비교' (bpcg_studio.compare_api, docs/compare.md 5장) 와 bpcg compare 명령 시험.
+"""스튜디오의 '방법 비교' (gaia_studio.compare_api, docs/compare.md 5장) 와 gaia compare 명령 시험.
 
 계산은 C# 콘솔이 하므로 여기서는 콘솔이 쓴 파일을 스튜디오가 읽고, 그림·실행을 콘솔로 부르는지
 봅니다.
-방법·지표 자체는 tests/Bpcg.Tests/CompareTool 이 봅니다.
+방법·지표 자체는 tests/Gaia.Tests/CompareTool 이 봅니다.
 """
 
 import json
@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 from bundles import run_cli
 
-from bpcg_studio.compare_api import CompareService
-from bpcg_studio.jobs import JobError
-from bpcg_studio.server import Studio, create_server
+from gaia_studio.compare_api import CompareService
+from gaia_studio.jobs import JobError
+from gaia_studio.server import Studio, create_server
 
 PNG = b"\x89PNG\r\n\x1a\n"
 CONFIG = """
@@ -58,11 +58,11 @@ def test_console_builds_once_per_server(monkeypatch, tmp_path):
     # 그다음 부르기는 빌드하지 않습니다.
     import subprocess
 
-    import bpcg_studio.compare_api as ca
+    import gaia_studio.compare_api as ca
 
     built: list[int] = []
     monkeypatch.setattr(ca, "ensure_built", lambda: built.append(1))
-    monkeypatch.setattr(ca, "cli_command", lambda args: ["dotnet", "Bpcg.Cli.dll", *args])
+    monkeypatch.setattr(ca, "cli_command", lambda args: ["dotnet", "Gaia.Cli.dll", *args])
     monkeypatch.setattr(
         ca.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "ok", "")
     )
@@ -88,7 +88,7 @@ def test_service_reads_sets_groups_and_process(compare_out):
     assert pr["stages"] and pr["series"]
     assert {"label", "kind", "vmin", "vmax", "legend"} <= set(pr["stages"][0])
     methods = {m["name"] for m in cs.methods()["methods"]}
-    assert {"fbm", "hydraulic", "quilting", "bpcg"} <= methods
+    assert {"fbm", "hydraulic", "quilting", "gaia"} <= methods
 
 
 def test_service_renders_one_at_a_time_and_remembers(compare_out, monkeypatch):

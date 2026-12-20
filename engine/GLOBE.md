@@ -1,15 +1,15 @@
 # 지구본 장면 (scenes/globe.tscn)
 
-The globe scene shows the whole generated planet as a rotatable globe. The C# baker (`src/Bpcg/Bake/Globe.cs`) resamples the L0 planet onto a 6 × N × N cube-sphere grid and writes `<baked dir>/globe/`; Godot raises the sphere by elevation (exaggerated ×20 by default), paints it with one chosen layer (elevation, plates, climate, water, rock, caves, …), and overlays rivers, lakes and a 15° lat/lon grid. Every layer carries its own title, unit, legend and Korean explanation from `globe.json`.
+The globe scene shows the whole generated planet as a rotatable globe. The C# baker (`src/Gaia/Bake/Globe.cs`) resamples the L0 planet onto a 6 × N × N cube-sphere grid and writes `<baked dir>/globe/`; Godot raises the sphere by elevation (exaggerated ×20 by default), paints it with one chosen layer (elevation, plates, climate, water, rock, caves, …), and overlays rivers, lakes and a 15° lat/lon grid. Every layer carries its own title, unit, legend and Korean explanation from `globe.json`.
 
-> 회랑(히어로 유역 안에서 골라 사람이 걸어 다니는 6 km × 1 km 땅)은 행성의 좁은 띠 하나만 보여 줍니다. 그 띠가 행성 어디에 있고, 판과 산맥과 강이 행성 전체에서 어떻게 놓였는지는 지구본 장면에서 봅니다. 지구본을 돌리고, 레이어(고도, 판, 기온 등)를 바꿔 칠하고, 마우스를 올리면 그 자리의 위도·경도와 값이 나옵니다. 지구본 장면은 새로 계산하지 않고, 굽기(`Bpcg` 의 `Globe.BakeGlobe`)가 미리 써 둔 값을 칠하기만 합니다.
+> 회랑(히어로 유역 안에서 골라 사람이 걸어 다니는 6 km × 1 km 땅)은 행성의 좁은 띠 하나만 보여 줍니다. 그 띠가 행성 어디에 있고, 판과 산맥과 강이 행성 전체에서 어떻게 놓였는지는 지구본 장면에서 봅니다. 지구본을 돌리고, 레이어(고도, 판, 기온 등)를 바꿔 칠하고, 마우스를 올리면 그 자리의 위도·경도와 값이 나옵니다. 지구본 장면은 새로 계산하지 않고, 굽기(`Gaia` 의 `Globe.BakeGlobe`)가 미리 써 둔 값을 칠하기만 합니다.
 
 ## 직접 돌려 보기
 
 ```bash
-uv run bpcg all --profile tiny --out out/tiny          # out/tiny/{planet,hero,corridor,globe}
+uv run gaia all --profile tiny --out out/tiny          # out/tiny/{planet,hero,corridor,globe}
 G=.tools/godot-net/Godot_mono.app/Contents/MacOS/Godot
-dotnet build engine/Bpcg.Engine.csproj
+dotnet build engine/Gaia.Engine.csproj
 $G --path engine res://scenes/globe.tscn -- --baked-dir="$PWD/out/tiny/corridor"   # 지구본만 열기
 ```
 
@@ -28,7 +28,7 @@ $G --path engine res://scenes/globe.tscn -- --baked-dir="$PWD/out/tiny/corridor"
 |---|---|
 | 보이는 범위 | 행성 전체(거시 배율). 아래 길이는 지구 설정(반지름 6,371 km) 기준입니다. 지구본 칸 한 변 약 39.1 km(면당 256칸). 값을 계산한 행성 지도(L0) 칸은 laptop 프로필(격자 크기와 해상도를 미리 묶어 둔 설정 이름)에서 약 19.5 km, tiny에서 약 313 km입니다. 칸 크기는 모두 면 가운데 칸 한 변(2πR ÷ 4N)으로 잽니다 |
 | 자료 | `<굽기 폴더>/globe/globe.json` + `.bin` (기본 `engine/baked/globe/`, 명령줄 `-- --baked-dir=<폴더>` 로 바꿈) |
-| 굽기 | 처음 화면의 '행성 만들기', `uv run bpcg all`, `uv run bpcg bake --hero <실행>/hero` 가 실행 폴더의 `globe/` 에 굽습니다. `--engine` 이면 `engine/baked/globe/` 에도 쓰고, `--no-globe` 면 굽지 않습니다. 이때 지난 지구본은 이 히어로와 함께 구운 지구본일 때만 남깁니다(`globe.json` 의 `hero_bundle`, [docs/pipeline.md](../docs/pipeline.md) 11장 '실행 폴더') |
+| 굽기 | 처음 화면의 '행성 만들기', `uv run gaia all`, `uv run gaia bake --hero <실행>/hero` 가 실행 폴더의 `globe/` 에 굽습니다. `--engine` 이면 `engine/baked/globe/` 에도 쓰고, `--no-globe` 면 굽지 않습니다. 이때 지난 지구본은 이 히어로와 함께 구운 지구본일 때만 남깁니다(`globe.json` 의 `hero_bundle`, [docs/pipeline.md](../docs/pipeline.md) 11장 '실행 폴더') |
 | 면당 칸 수 | 256. `Globe.BakeGlobe` 의 `faceRes` 는 2~1,024를 받습니다. 1,024를 넘으면 꼭짓점 표만 수 GB라 노트북 메모리가 모자라 굽지 않습니다. 명령줄 선택(`--face-res`)은 아직 없습니다 |
 | 그리기 | 큐브스피어(주사위 여섯 면을 부풀려 공 모양으로 만든 격자) 면 6장. 셰이더가 꼭짓점을 고도 × 과장 배율(기본 20배)만큼 바깥으로 밀고, 고른 레이어의 색을 칠합니다 |
 | 색 | 레이어마다 `globe.json` 의 색표나 범주 색. 값이 없는 칸은 회색. Godot(3D 세계를 보여 주는 오픈소스 게임 엔진) 조명을 쓰지 않아 평평한 곳(바다, 평지)은 어디서나 범례 색 그대로입니다. 그늘은 비탈만 밝게·어둡게 하고, G로 끄면 모든 칸이 범례 색과 같습니다 |
@@ -134,11 +134,11 @@ $G --path engine res://scenes/globe.tscn -- --baked-dir="$PWD/out/tiny/corridor"
 
 ## 파일 형식 요약 (`globe.json`)
 
-자세한 정의는 `src/Bpcg/Bake/Globe.cs` 의 설명 주석에 있습니다. 엔진이 쓰는 키만 적습니다.
+자세한 정의는 `src/Gaia/Bake/Globe.cs` 의 설명 주석에 있습니다. 엔진이 쓰는 키만 적습니다.
 
 | 키 | 뜻 |
 |---|---|
-| `format`, `format_version` | `"bpcg-globe"`, 1 (엔진은 1 이하만 읽음) |
+| `format`, `format_version` | `"gaia-globe"`, 1 (엔진은 1 이하만 읽음) |
 | `radius_m`, `face_res`, `sea_level_m` | 반지름(m), 면당 칸 수 N, 해수면(0 m) |
 | `faces[6]` | `{index, n, u, v}` Godot 좌표의 면 기저 |
 | `corners` | `corners_elevation_m.bin`, float32 (6, N+1, N+1), m |
@@ -160,13 +160,13 @@ uv run pytest -m godot tests/test_engine.py
 
 ```sh
 G=.tools/godot-net/Godot_mono.app/Contents/MacOS/Godot
-dotnet build engine/Bpcg.Engine.csproj
+dotnet build engine/Gaia.Engine.csproj
 H=$(mktemp -d)
 HOME=$H $G --headless --path engine --import
 HOME=$H $G --headless --path engine res://Tests/globe_smoke.tscn -- --baked-dir=<굽기 폴더> --expect-globe
 ```
 
-`Tests/globe_smoke.tscn`(`Tests/GlobeSmokeTest.cs`) 은 성공하면 `BPCG_GLOBE_OK`(자료가 없으면 `BPCG_GLOBE_OK (no data)`), 실패하면 `BPCG_GLOBE_FAIL: <이유>` 를 찍습니다. 확인하는 항목은 다음과 같습니다.
+`Tests/globe_smoke.tscn`(`Tests/GlobeSmokeTest.cs`) 은 성공하면 `GAIA_GLOBE_OK`(자료가 없으면 `GAIA_GLOBE_OK (no data)`), 실패하면 `GAIA_GLOBE_FAIL: <이유>` 를 찍습니다. 확인하는 항목은 다음과 같습니다.
 
 1. 면 메시 6 개, 면마다 꼭짓점 (N+1)², 삼각형 2N², 앞면이 바깥. 꼭짓점 (r, c) 의 UV 가 (c/N, r/N) 이고 방향이 문서의 사상과 같음(대각선 밖 꼭짓점도 보므로 행·열이 바뀐 메시는 실패)
 2. 면 경계 꼭짓점이 이웃 면과 비트 단위로 같고 고도 차 0 (틈 없음)

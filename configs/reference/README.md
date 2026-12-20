@@ -4,12 +4,12 @@
 
 | 파일 | 담는 것 | 만드는 명령 |
 |---|---|---|
-| `earth.json` | 지구 자료 일곱 가지의 분포·곡선·표 (43 kB) | `uv run bpcg earth-ref` |
+| `earth.json` | 지구 자료 일곱 가지의 분포·곡선·표 (43 kB) | `uv run gaia earth-ref` |
 
 ## 직접 돌려 보기
 
 ```bash
-uv run bpcg earth-ref
+uv run gaia earth-ref
 ```
 
 - 지구 자료(`data/pilot/`, `data/derived/afrisar`, `data/derived/veg`)와 `data` 패키지 묶음(`uv sync --inexact --group data`)이 있어야 합니다. 받는 법은 [data/README.md](../../data/README.md)에 있습니다.
@@ -19,8 +19,8 @@ uv run bpcg earth-ref
 
 ## 손으로 고치지 않습니다
 
-- 이 파일은 `src/bpcg_studio/earthref.py` 가 씁니다. 손으로 고치면 다음에 만들 때 사라집니다.
-- 구간(분포를 나누는 칸의 경계)은 `src/bpcg_studio/earthstats.py` 의 상수와 같아야 합니다. 상수를 바꾸면 이 파일을 다시 만듭니다. 다르면 `tests/test_earth.py` 의 `test_committed_reference_matches_code_bins` 가 실패합니다.
+- 이 파일은 `src/gaia_studio/earthref.py` 가 씁니다. 손으로 고치면 다음에 만들 때 사라집니다.
+- 구간(분포를 나누는 칸의 경계)은 `src/gaia_studio/earthstats.py` 의 상수와 같아야 합니다. 상수를 바꾸면 이 파일을 다시 만듭니다. 다르면 `tests/test_earth.py` 의 `test_committed_reference_matches_code_bins` 가 실패합니다.
 - 프로필을 더하거나 L0 면당 칸 수(`profile.grid.l0_n_per_face`)를 바꾸면, 그 칸 크기의 지구 값이 없으므로 이 파일을 다시 만듭니다.
 
 ## 출처와 라이선스

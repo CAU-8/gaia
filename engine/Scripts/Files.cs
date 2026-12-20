@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using Bpcg.IO;
+using Gaia.IO;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 파일 읽기 도우미. res:// 와 운영체제 경로를 모두 받도록 Godot FileAccess 로 읽습니다

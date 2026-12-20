@@ -23,7 +23,7 @@
           "GodotSharp": "4.7.2"
         }
       },
-      "bpcg": {
+      "gaia": {
         "type": "Project"
       }
     }

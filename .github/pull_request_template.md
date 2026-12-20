@@ -12,8 +12,8 @@
 
 ## 확인
 
-- [ ] `dotnet build Bpcg.slnx && dotnet test --solution Bpcg.slnx` 통과
-- [ ] `dotnet format Bpcg.slnx --verify-no-changes` 통과
+- [ ] `dotnet build Gaia.slnx && dotnet test --solution Gaia.slnx` 통과
+- [ ] `dotnet format Gaia.slnx --verify-no-changes` 통과
 - [ ] `uv run pytest -m "not slow"` 통과
 - [ ] `uv run ruff format . && uv run ruff check .` 통과
 - [ ] 함수 설명 주석에 단위와 배열 모양을 적음

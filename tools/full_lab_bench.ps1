@@ -20,7 +20,7 @@ for ($run = 1; $run -le $Runs; $run++) {
     $stderrPath = Join-Path $resolvedOutRoot "$name.stderr.log"
     Write-Host "[$Phase $run/$Runs] starting full lab generation: $out"
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    $argumentLine = "run bpcg all --planet earth --profile lab --seed 6226 --out `"$out`""
+    $argumentLine = "run gaia all --planet earth --profile lab --seed 6226 --out `"$out`""
     $process = Start-Process -FilePath (Get-Command uv).Source -ArgumentList $argumentLine -WorkingDirectory $root `
         -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -WindowStyle Hidden -PassThru
 

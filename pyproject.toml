@@ -1,5 +1,5 @@
 [project]
-name = "b-pcg"
+name = "gaia"
 version = "0.1.0"
 description = "판·비·강이 만든 지구 크기 행성과 그 땅속을 함께 만드는 절차적 행성 생성기"
 readme = "README.md"
@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [project.scripts]
-# studio 는 Python 스튜디오, planet·hero·bake·all 은 C# 콘솔(src/Bpcg.Cli)로 넘깁니다
-bpcg = "bpcg_studio.cli:main"
+# studio 는 Python 스튜디오, planet·hero·bake·all 은 C# 콘솔(src/Gaia.Cli)로 넘깁니다
+gaia = "gaia_studio.cli:main"
 
 # 패키지 묶음. 설치: uv sync (기본 = dev) / uv sync --inexact --group analysis / uv sync --all-groups
 # 기본 묶음에는 스튜디오와 시험이 쓰는 패키지만 둡니다. 선택 묶음은 플랫폼마다 설치 파일(wheel)이
@@ -26,7 +26,7 @@ dev = [
     "matplotlib>=3.11",
     "pillow>=12.3",  # tests/test_bake.py 가 PNG 를 읽음
 ]
-# 진짜 지구 자료(data/pilot: GeoTIFF, netCDF, gdb)를 읽는 도구. 지구 기준 파일을 만드는 bpcg earth-ref 가 씁니다.
+# 진짜 지구 자료(data/pilot: GeoTIFF, netCDF, gdb)를 읽는 도구. 지구 기준 파일을 만드는 gaia earth-ref 가 씁니다.
 data = [
     "h5py>=3.16",
     "h5netcdf>=1.8",
@@ -61,7 +61,7 @@ requires = ["uv_build>=0.12.17,<0.13"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "bpcg_studio"
+module-name = "gaia_studio"
 
 [tool.ruff]
 line-length = 100

@@ -1,6 +1,6 @@
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 화면 글·버튼을 같은 모양으로 만드는 도우미 (Hud, GlobeHud, StartMenu 가 같이 씀).

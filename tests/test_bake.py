@@ -36,7 +36,7 @@ def _heightmap(corridor, stem):
 
 
 def test_manifest_lists_existing_files(corridor, man):
-    assert man["format"] == "bpcg-corridor"
+    assert man["format"] == "gaia-corridor"
     for name in man["files"]:
         assert (corridor / name).is_file(), name
     names = {p.name for p in corridor.iterdir()}

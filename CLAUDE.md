@@ -1,4 +1,4 @@
-# CLAUDE.md — B-PCG 작업 안내
+# CLAUDE.md — Gaia 작업 안내
 
 이 저장소는 지구 크기의 행성 하나를 통째로 만드는 생성기입니다. 판이 땅을 밀어 올리고, 비가 강이 되어 산을 깎습니다. 그렇게 생긴 산의 암석과 물이 그대로 땅속(지층, 지하수, 동굴)이 됩니다. 그다음 강 유역 하나를 더 촘촘한 칸으로 다시 풀고, 그 안의 길이 6 km 띠를 걸어 다닐 수 있는 3D 세계로 구워 Godot 게임 엔진에서 봅니다.
 
@@ -16,7 +16,7 @@
 
 | 할 일 | 먼저 읽을 파일 |
 |---|---|
-| C# 코드(`src/Bpcg`, `src/Bpcg.Cli`, `engine/`, `tests/Bpcg.Tests`) 작업 | 지시 원문 [docs/csharp_port_prompt.md](docs/csharp_port_prompt.md), 진행 기록 [docs/csharp_port.md](docs/csharp_port.md) 0장 |
+| C# 코드(`src/Gaia`, `src/Gaia.Cli`, `engine/`, `tests/Gaia.Tests`) 작업 | 지시 원문 [docs/csharp_port_prompt.md](docs/csharp_port_prompt.md), 진행 기록 [docs/csharp_port.md](docs/csharp_port.md) 0장 |
 | 폴더, 코드 규칙, git | [docs/conventions.md](docs/conventions.md) |
 | 글을 쓰거나 고칠 때 | [Humanize.md](Humanize.md)(사용자가 정한 말투 규칙, 이 파일과 다르면 이쪽을 따름), 이 파일 2~5장, [docs/writing.md](docs/writing.md), [docs/glossary.md](docs/glossary.md) |
 | 지난 사정(지운 코드, 다시 올린 PR, 결정 대기)을 찾거나 적을 때 | [docs/history.md](docs/history.md) |
@@ -206,12 +206,12 @@ hysteresis_eta = 0.02   # 물길 방향을 바꾸는 문턱: 새 방향이 2% �
 ### 4.4 실행 기록 줄
 
 - 형식은 `[단계] 무엇을 했나: 숫자 단위, 시간 s` 입니다. 예: `[2단계] 솔버 끝: 반복 50번, 수렴함, 방향을 묶은 칸 5개, 4.69 s`.
-- 숫자와 목록은 `Bpcg.Core.LogText` 로 씁니다(천 단위 쉼표, 백분율, 불합격 목록 '없음').
+- 숫자와 목록은 `Gaia.Core.LogText` 로 씁니다(천 단위 쉼표, 백분율, 불합격 목록 '없음').
 - 줄 머리(`[1단계]`, `[히어로]`, `[굽기]` 등)와 끝 줄은 다른 코드가 읽습니다. 바꿀 때는 함께 고칩니다.
-  - 스튜디오 진행률·경고: `src/bpcg_studio/progress.py` 의 `STAGES`·`WARNINGS`·`ITERATION` (경고는 줄 머리 뒤의 `수렴 못 함` 같은 글자도 읽음)
+  - 스튜디오 진행률·경고: `src/gaia_studio/progress.py` 의 `STAGES`·`WARNINGS`·`ITERATION` (경고는 줄 머리 뒤의 `수렴 못 함` 같은 글자도 읽음)
   - 엔진 처음 화면 진행률: `engine/Scripts/StageProgress.cs`
   - 시험: `tests/*.py` 가 찾는 줄 (`[전체] 끝`, `[2단계] 솔버 끝` 등)
-- 바꾼 뒤에는 `uv run pytest -m "not slow"` 와 `dotnet test --solution Bpcg.slnx` 로 확인합니다.
+- 바꾼 뒤에는 `uv run pytest -m "not slow"` 와 `dotnet test --solution Gaia.slnx` 로 확인합니다.
 
 ### 4.5 예외 메시지
 
@@ -236,7 +236,7 @@ C# `ArgumentException`·`InvalidDataException`·`RunError`, 파이썬 `ValueErro
 - **공개 저장소.** `data/`, `out/`, `engine/baked/`, `.tools/`는 커밋하지 않습니다. 커밋하는 바이너리는 파일마다 1 MB 이하입니다.
 - **커밋은 사용자가 시킬 때만.** 기능 브랜치 → PR → 리뷰 1명 → squash로 합칩니다. `main`에 직접 푸시하는 것은 사용자가 그렇게 말할 때만입니다. 형식은 `종류(범위): 한국어 요약`이고, 작성자는 `HongCM <hongcheolmin004@gmail.com>`입니다.
 - **Godot는 `--headless`와 임시 HOME으로만** 돌립니다. 2026-10-02에 HOME을 바꾸지 않고 돌린 검사가 사용자의 Godot 편집기 설정을 덮어썼고, 되살리지 못했습니다.
-- **같은 시드면 같은 행성.** 무작위 값은 `Bpcg.Core.Hashing`(정수 해시)으로만 만듭니다. `System.Random`은 쓰지 않습니다. 병렬은 칸마다 서로 독립인 일에만 씁니다. 더하는 순서가 바뀌면 결과의 마지막 자리가 달라지기 때문입니다.
+- **같은 시드면 같은 행성.** 무작위 값은 `Gaia.Core.Hashing`(정수 해시)으로만 만듭니다. `System.Random`은 쓰지 않습니다. 병렬은 칸마다 서로 독립인 일에만 씁니다. 더하는 순서가 바뀌면 결과의 마지막 자리가 달라지기 때문입니다.
 - **파일을 받기 전에 묻습니다.** 큰 자료, Godot 실행 파일, 새 패키지는 사용자에게 먼저 묻습니다.
 
 ### 6.2 확인 명령
@@ -244,9 +244,9 @@ C# `ArgumentException`·`InvalidDataException`·`RunError`, 파이썬 `ValueErro
 코드를 고친 뒤 이 순서로 확인합니다. 글만 고쳤으면 형식 검사만 돌립니다.
 
 ```bash
-dotnet build Bpcg.slnx
-dotnet test --solution Bpcg.slnx
-dotnet format Bpcg.slnx --verify-no-changes
+dotnet build Gaia.slnx
+dotnet test --solution Gaia.slnx
+dotnet format Gaia.slnx --verify-no-changes
 uv run pytest -m "not slow"
 uv run ruff format . && uv run ruff check .
 ```

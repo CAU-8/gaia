@@ -1,4 +1,4 @@
-"""결과 그림 검사: C# 콘솔 `bpcg figures results`·`bpcg figures cubesphere` (src/Bpcg.Figures).
+"""결과 그림 검사: C# 콘솔 `gaia figures results`·`gaia figures cubesphere` (src/Gaia.Figures).
 
 그림은 matplotlib 판과 눈으로 같으면 되므로 픽셀은 보지 않고,
 파일·크기(인치 × dpi)·summary.json 값을 봅니다.
@@ -44,7 +44,7 @@ def test_figures_results_writes_every_figure(csharp_cli, tiny_run, tmp_path):
     hero = load_bundle(tiny_run / "hero")
     area = planet.graph.area
     ocean = np.asarray(planet.fields["is_ocean"], bool)
-    assert summary["bpcg_ocean_fraction"] == np.float64((area * ocean).sum() / area.sum())
+    assert summary["gaia_ocean_fraction"] == np.float64((area * ocean).sum() / area.sum())
     z = np.asarray(hero.fields["z_m"], float)
     assert summary["hero_z_range_m"] == [float(z.min()), float(z.max())]
     cut = summary["cross_section"]

@@ -2,11 +2,11 @@
 
 > 이 문서는 생성기가 행성 하나를 만드는 계산을 단계마다 적은 약속입니다. 단계마다 무엇을 받아 무엇을 내놓는지, 어떤 식으로 계산하는지, 그 코드가 어디 있는지를 씁니다. 지금의 숫자는 논문에서 가져온 값과 손으로 고친 값이고, 진짜 지형 자료로 맞춘 값은 아직 없습니다. 맞춘 값이 생기면 설정 파일만 바뀌고, 이 문서의 식과 코드는 그대로입니다.
 
-이 문서는 C# 생성기(`src/Bpcg`)가 행성 하나를 만드는 계산을 공식과 함수의 약속으로 고정합니다. 함수의 약속은 함수가 받는 값, 돌려주는 값, 지켜야 할 규칙입니다.
+이 문서는 C# 생성기(`src/Gaia`)가 행성 하나를 만드는 계산을 공식과 함수의 약속으로 고정합니다. 함수의 약속은 함수가 받는 값, 돌려주는 값, 지켜야 할 규칙입니다.
 
 **상수는 어디서 오나.** 진짜 지형 자료로 값을 맞추는 단계(설계도 6장)는 아직 쓰지 않습니다. 그래서 모든 상수는 `configs/planets/earth.toml`의 문헌 기본값입니다. 맞춘 값이 생기면 `configs/learned/`가 같은 키를 덮어쓰고, 코드는 바꾸지 않습니다.
 
-**코드 이름 읽는 법.** 생성기는 C#으로 작성되어 있으며, 이 문서는 C# 파일과 형·함수 이름을 씁니다. 예를 들어 산과 강의 모양을 푸는 계산(솔버, 7.1)은 `src/Bpcg/Landscape/Solver.cs`의 `Solver.SolveSteadyState`입니다. 단계 폴더는 `src/Bpcg/Core/`, `src/Bpcg/Planet/`, `src/Bpcg/Landscape/`처럼 대문자로 시작하고, 네임스페이스(`Bpcg.Core`, `Bpcg.Landscape`)와 이름이 같습니다. 표에 적은 파일 경로는 `src/Bpcg/` 아래 기준입니다(예: `Hydro/Routing.cs`는 `src/Bpcg/Hydro/Routing.cs`). 옛 Python 이름이 코드 주석이나 다른 문서를 찾는 데 도움이 되면 괄호에 남깁니다(예: `solve_steady_state`). 모듈마다의 짝은 [csharp_port.md](csharp_port.md) 3장 대응표에 있습니다. 공식·상수·필드 이름·설정 키·파일 형식은 옮기면서 바꾸지 않았습니다.
+**코드 이름 읽는 법.** 생성기는 C#으로 작성되어 있으며, 이 문서는 C# 파일과 형·함수 이름을 씁니다. 예를 들어 산과 강의 모양을 푸는 계산(솔버, 7.1)은 `src/Gaia/Landscape/Solver.cs`의 `Solver.SolveSteadyState`입니다. 단계 폴더는 `src/Gaia/Core/`, `src/Gaia/Planet/`, `src/Gaia/Landscape/`처럼 대문자로 시작하고, 네임스페이스(`Gaia.Core`, `Gaia.Landscape`)와 이름이 같습니다. 표에 적은 파일 경로는 `src/Gaia/` 아래 기준입니다(예: `Hydro/Routing.cs`는 `src/Gaia/Hydro/Routing.cs`). 옛 Python 이름이 코드 주석이나 다른 문서를 찾는 데 도움이 되면 괄호에 남깁니다(예: `solve_steady_state`). 모듈마다의 짝은 [csharp_port.md](csharp_port.md) 3장 대응표에 있습니다. 공식·상수·필드 이름·설정 키·파일 형식은 옮기면서 바꾸지 않았습니다.
 
 **다른 문서와 다를 때.** 초기 가이드(`docs/guide/planet_guide.md`)와 설계도(`docs/design/blueprint.md`)가 다르면 설계도를 따릅니다. 이 문서는 둘을 합친 구현 기준입니다. 가이드와 다르게 정한 곳은 각 절에 '가이드와 다름'으로 적습니다.
 
@@ -72,7 +72,7 @@
 - **경계조건.** 히어로 유역의 물이 어디로 나가고 어디서 들어오는지를 L0에서 받아 정한 값입니다(9장).
 - **3D 샘플 함수, 굽기.** 아무 3D 점에 무엇이 있는지 답하는 함수가 3D 샘플 함수입니다(10장). 그 답을 엔진이 읽을 파일로 쓰는 일이 굽기입니다(11장).
 
-'평면 히어로 먼저'(설계도 8장)를 위해, 히어로는 L0 없이 가짜 경계조건으로도 돕니다(`Flat.FlatHero`, `src/Bpcg/Hero/Flat.cs`). 행성 전체를 만들지 않고 히어로 단계만 빨리 시험할 때 씁니다.
+'평면 히어로 먼저'(설계도 8장)를 위해, 히어로는 L0 없이 가짜 경계조건으로도 돕니다(`Flat.FlatHero`, `src/Gaia/Hero/Flat.cs`). 행성 전체를 만들지 않고 히어로 단계만 빨리 시험할 때 씁니다.
 
 ## 2. 공통 약속
 
@@ -82,7 +82,7 @@
 
 지도는 칸으로 나뉘고, 값은 칸마다 하나입니다. 공과 평면을 같은 코드로 다루려면, 칸이 어떻게 놓였는지를 표 하나로 넘겨야 합니다.
 
-- 모든 칸 계산은 `Bpcg.Core.CellGraph`(`src/Bpcg/Core/Graph.cs`)를 받습니다. 칸마다 위치 `Pos`, 이웃 8개 `Nbr`, 이웃까지 거리 `Dist`, 넓이 `Area`를 담습니다(Python 판 `pos`, `nbr`, `dist`, `area`).
+- 모든 칸 계산은 `Gaia.Core.CellGraph`(`src/Gaia/Core/Graph.cs`)를 받습니다. 칸마다 위치 `Pos`, 이웃 8개 `Nbr`, 이웃까지 거리 `Dist`, 넓이 `Area`를 담습니다(Python 판 `pos`, `nbr`, `dist`, `area`).
 - 공은 `Graph.SphereGraph(n, R, jitter, seed)`, 평면은 `Graph.FlatGraph(ny, nx, dx, jitter, seed, origin)`로 만듭니다.
 - 평면 칸 번호는 `c = j·nx + i`이고, 0번 줄(j = 0)이 북쪽 끝입니다. i는 서쪽에서 센 칸 번호입니다.
 - 예: 1280 × 1280 히어로에서 북쪽에서 셋째 줄(j = 2), 서쪽에서 여섯째 칸(i = 5)의 번호는 2 × 1280 + 5 = 2,565입니다.
@@ -94,13 +94,13 @@
 칸마다 값이 하나씩 있는 지도 한 장을 필드라고 부릅니다. 예를 들어 고도 `z_m`이 필드 하나입니다.
 
 - 필드 여러 장은 `FieldSet`으로 넘깁니다(Python 판 `dict[str, np.ndarray]`). 배열 길이는 칸 수 N입니다.
-- 이름·단위·자료형은 `Fields.All`(`src/Bpcg/Core/Fields.cs`, Python 판 `bpcg.core.fields.FIELDS`)에 등록된 항목만 씁니다.
+- 이름·단위·자료형은 `Fields.All`(`src/Gaia/Core/Fields.cs`, Python 판 `gaia.core.fields.FIELDS`)에 등록된 항목만 씁니다.
 - 예: `z_m`은 단위 m, 자료형 float32입니다. L0에서는 골짜기 바닥, L2에서는 지표의 높이입니다.
 - 2차원 필드(`strata_*`)만 (N, L)입니다. C#에서는 한 줄로 늘어놓은 배열(행 우선)과 열 수로 둡니다. 층 바닥 고도 `strata_bottom_m`은 (N, L), 층 암석 번호 `strata_rock`은 (N, L+1)입니다.
 
 **설정.**
 
-- 설정은 `cfg = Config.LoadConfig(planet, profile)`로 읽습니다(Python 판 `bpcg.core.config.load_config`).
+- 설정은 `cfg = Config.LoadConfig(planet, profile)`로 읽습니다(Python 판 `gaia.core.config.load_config`).
 - 행성 값 `configs/planets/<planet>.toml`과 프로필(크기와 해상도 묶음) `configs/profiles/<profile>.toml`을 읽습니다. `configs/learned/`에 같은 이름의 행성 파일이 있으면 그 값으로 덮어씁니다.
 - 프로필은 셋입니다. tiny는 시험용 작은 행성, laptop은 노트북 기본, lab은 연구실 PC용입니다.
 - 함수는 필요한 값만 `cfg.F("landscape.stop_dz_m")`처럼 `절.키`로 읽습니다(Python 판 `cfg.<절>.<키>`). 숫자를 코드에 박지 않습니다.
@@ -116,7 +116,7 @@
 
 같은 설정과 시드(출발 번호)면 같은 행성이 나와야 합니다. 그래야 결과를 다시 만들고 비교할 수 있습니다. 바이트까지 같다는 보장은 운영체제와 CPU 종류가 같은 컴퓨터끼리만 맞습니다. 지수·로그 같은 수학 함수의 마지막 자리가 운영체제마다 다를 수 있기 때문입니다([architecture.md](architecture.md) 5장).
 
-- 지형 모양에 영향을 주는 무작위 값은 `Bpcg.Core.Hashing`과 `Bpcg.Core.Noise`(정수 해시)로만 만듭니다. `System.Random`은 쓰지 않습니다.
+- 지형 모양에 영향을 주는 무작위 값은 `Gaia.Core.Hashing`과 `Gaia.Core.Noise`(정수 해시)로만 만듭니다. `System.Random`은 쓰지 않습니다.
 - 시드는 `cfg.I("planet.seed")`(설정 키 `planet.seed`)로 읽습니다.
 - 높이가 같은 칸끼리의 순서는 칸 번호로 정합니다.
 
@@ -129,7 +129,7 @@
 **병렬.**
 
 - Python 판에서는 계산 커널을 `@njit(cache=True)`를 붙인 모듈 최상위 함수로 두었습니다. 커널에는 배열과 숫자만 넘겼습니다. `prange`(병렬 반복)는 경쟁이 없을 때만 썼습니다.
-- C# 판에서는 그 자리를 `Parallelism.For`(`src/Bpcg/Core/Parallelism.cs`)가 맡습니다. 칸마다 서로 독립인 일에만 씁니다. 더하는 순서가 바뀌면 결과의 마지막 자리가 달라지기 때문입니다.
+- C# 판에서는 그 자리를 `Parallelism.For`(`src/Gaia/Core/Parallelism.cs`)가 맡습니다. 칸마다 서로 독립인 일에만 씁니다. 더하는 순서가 바뀌면 결과의 마지막 자리가 달라지기 때문입니다.
 - 칸 수를 세는 일(예: 물길 방향을 묶은 칸 수)은 `Parallelism.ForChunks` 로 정해진 크기의 조각마다 센 뒤 조각 순서로 더합니다. 정수라 실행 수와 상관없이 같은 값이 나옵니다.
 - 솔버의 높이 쌓기는 칸마다 독립이 아닙니다. 한 칸의 높이를 쌓으려면 물을 받는 아래 칸의 높이가 먼저 있어야 합니다.
     - 그래서 출구에서 몇 칸 떨어졌는지로 칸을 묶습니다(층). 같은 층의 칸들은 서로를 기다리지 않습니다.
@@ -145,7 +145,7 @@
 
 ## 3. core (공통 뼈대)
 
-`src/Bpcg/Core/`는 모든 단계가 함께 쓰는 바탕입니다. 칸을 나누는 격자, 상수, 노이즈, 거리, 보간, 설정이 여기 있습니다. 아래 표의 파일 경로는 `src/Bpcg/` 아래 기준입니다.
+`src/Gaia/Core/`는 모든 단계가 함께 쓰는 바탕입니다. 칸을 나누는 격자, 상수, 노이즈, 거리, 보간, 설정이 여기 있습니다. 아래 표의 파일 경로는 `src/Gaia/` 아래 기준입니다.
 
 **큐브스피어.** 공을 칸으로 나누는 가장 쉬운 방법은 위도·경도 격자입니다. 그런데 이 격자는 극으로 갈수록 칸이 좁아지고 몰립니다. 그래서 정육면체 여섯 면을 각각 바둑판으로 나눈 뒤 공 모양으로 부풀립니다. 이 격자를 큐브스피어라고 부르고, 여섯 면 하나하나를 면이라고 부릅니다. 면 경계에서는 바둑판 방향이 꺾입니다.
 
@@ -223,7 +223,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
 | `Core/NodeStencil.cs` | `NodeStencil.Build(graph (구면), unit (M,3), rings = 5)` → `Linear(field (6n²,))`, `Nearest(field)` | 대표점 보간. 점마다 담은 들로네 삼각형의 세 칸(`Cells`, (M,3))과 무게(`Weights`, 합 1), 가장 가까운 대표점(`NearestCell`, (M,))을 담음. 대표점 위의 점은 그 대표점의 값을 그대로 받음. 둘레 겹을 넣어 모은 대표점이 가운데에서 0.75 rad(약 43°)를 넘으면 그 겹은 넣지 않음(`RingsUsed`. 히어로 유역처럼 좁은 곳을 읽을 때는 면당 16칸보다 거친 격자에서만 생김). 읽을 점끼리도 이보다 멀면 `ArgumentException` |
 | `Core/SphereDelaunay.cs` | `SphereDelaunay` (어셈블리 안에서만) | 구면 들로네 삼각분할. 구면을 덮는 정사면체(가상 꼭짓점 넷)에서 시작해 점을 하나씩 넣음(Bowyer–Watson). 판정은 3D 벡터의 행렬식으로만 해서 면 좌표에 따라 달라지지 않음 |
 
-<details><summary>검사 (`tests/Bpcg.Tests/Core/`의 `NoiseTests.cs`, `DistanceTests.cs`, `ResampleTests.cs`, `NodeStencilTests.cs`)</summary>
+<details><summary>검사 (`tests/Gaia.Tests/Core/`의 `NoiseTests.cs`, `DistanceTests.cs`, `ResampleTests.cs`, `NodeStencilTests.cs`)</summary>
 
 앞의 세 시험은 노이즈, 가장 가까운 출발점까지 거리, 고스트 줄 보간의 결과를 golden 자료와 견줍니다. golden 자료는 Python 판이 만든 결과이고, C# 결과가 비트까지 같은지 봅니다. `NoiseTests`는 실행 수(스레드 수)를 바꿔도 fbm 값이 같은지와, 잘못된 인자(옥타브 0, `gain` 0 등)에서 오류가 나는지도 봅니다.
 
@@ -245,7 +245,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
 
 모두 거친 격자(`profile.grid.coarse_n_per_face`)에서 계산하고 `Resample.ResampleSphere`(Python `resample_sphere`)로 L0에 옮깁니다. 해구 단면처럼 좁은 것만 L0에서 거리로 다시 계산하고, 판 경계까지 거리는 경계 양쪽에 반대 부호를 붙여 옮깁니다(4.1 6번). 예를 들어 laptop의 거친 격자는 6 × 128² = 98,304칸으로, L0(1,572,864칸)의 16분의 1입니다.
 
-### 4.1 판 `src/Bpcg/Planet/Plates.cs`
+### 4.1 판 `src/Gaia/Planet/Plates.cs`
 
 **왜 필요한가.** 산맥과 깊은 바다 골짜기(해구)는 판이 만듭니다. 판이 없으면 땅이 어디서 솟을지 정할 원인이 없습니다.
 
@@ -304,7 +304,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
     - 대륙-대륙이면 충돌입니다(3).
     - 각 칸은 가장 가까운 수렴 경계의 위판(파고드는 판 위에 얹힌 판)에 속하면 +1, 섭입판에 속하면 −1, 충돌이면 0입니다.
 
-### 4.2 지각 `src/Bpcg/Planet/Crust.cs`
+### 4.2 지각 `src/Gaia/Planet/Crust.cs`
 
 **왜 필요한가.** 땅의 기본 높이는 지각 두께가 정합니다. 두꺼운 대륙 지각은 높이 뜨고, 얇은 바다 지각은 깊이 가라앉습니다. 바다 바닥은 오래될수록 식어서 깊어집니다.
 
@@ -341,7 +341,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
         - 띠의 폭은 칸 크기와 상관없이 설정한 폭(지구 기본 50 km)이라, 섞는 정도가 프로필마다 다릅니다. tiny(거친 칸 약 625 km)에서는 띠에 드는 칸이 없어 섞지 않습니다. 시드 0에서 바다 쪽 띠 칸의 w 가운데값은 laptop 0.044, lab(거친 칸 약 39 km) 0.22입니다. 그래서 맞닿은 두 칸의 높이 차가 laptop에서는 약 10%, lab에서는 약 절반(가운데값 2,329 m → 1,236 m) 줄어듭니다.
 - 각 식의 C# 함수는 `Crust.AiryElevationM`, `Crust.OceanDepthM`, `Crust.TrenchOffsetM`입니다.
 
-### 4.3 해수면 `src/Bpcg/Planet/Ocean.cs`
+### 4.3 해수면 `src/Gaia/Planet/Ocean.cs`
 
 **왜 필요한가.** 바다가 행성의 몇 %를 덮을지 미리 정하면, 그 비율은 결과가 아니라 입력이 됩니다. 그래서 바닷물의 양만 정하고, 그 물을 낮은 곳부터 부어 수면 높이를 찾습니다. 바다 비율은 결과로 나옵니다(설계도 5장 3번).
 
@@ -362,7 +362,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
 - 해수면이 오르다가 낮은 분지 하나가 바다와 이어지면 바다가 한꺼번에 넓어집니다. 그럴 때는 바라는 비율보다 조금 넘칩니다.
 - 이 설정에서는 바다 비율이 입력 그대로 나옵니다. 그래서 점수표의 `ocean_fraction` 은 결과로 나온 값(emergent)이 아니라 정한 값(forced)으로 적습니다. `earth.toml` 과 `mars.toml` 에는 이 키가 없어 물의 부피로 정하고, 두 행성의 결과는 그대로입니다.
 
-### 4.4 융기 `src/Bpcg/Planet/Uplift.cs`
+### 4.4 융기 `src/Gaia/Planet/Uplift.cs`
 
 **왜 필요한가.** 강과 비탈은 땅을 깎기만 합니다. 땅이 솟지 않으면 산은 결국 평평해집니다. 그래서 칸마다 땅이 솟는 속도를 정합니다(융기, U).
 
@@ -392,7 +392,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
     - 예: 지구 설정(30 Myr, 상한 30,000 m)에서 U = 0.5 mm/yr면 15,000 m입니다. U = 1.5 mm/yr면 45,000 m라 상한 30,000 m로 자릅니다.
 - **화산호 거리.** `dist_arc_m`은 side +1 칸에서 d_arc, 그 밖에는 NaN입니다.
 
-### 4.5 가벼운 기후 `src/Bpcg/Planet/Climate.cs`
+### 4.5 가벼운 기후 `src/Gaia/Planet/Climate.cs`
 
 **왜 필요한가.** 강이 산을 깎는 힘은 흐르는 물의 양에서 나옵니다. 흐르는 물의 양은 비에서 증발한 물을 뺀 나머지(유출)입니다. 그래서 칸마다 비, 기온, 유출을 정합니다. 위도와 높이만 쓰는 가벼운 식입니다.
 
@@ -416,7 +416,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
     - 예: 지구 설정(0.1, 0.01 m/yr)에서 P = 0.29 m/yr, R = 0.01 m/yr인 칸은 R_eff = 0.029 m/yr입니다.
 - **두 번 부릅니다.** 솔버 전에 z = 기준 고도로 한 번, 솔버 뒤 최종 고도로 기온만 다시 부릅니다. 기후-지형 바깥 반복은 여유 작업이라 하지 않습니다.
 
-### 4.6 바이옴 `src/Bpcg/Planet/Biomes.cs`
+### 4.6 바이옴 `src/Gaia/Planet/Biomes.cs`
 
 **왜 필요한가.** 게임과 엔진은 칸마다 어떤 식물 군락이 자라는지 알아야 나무와 풀, 땅 색을 고를 수 있습니다. 이 식물 군락을 바이옴이라고 부릅니다. 바이옴은 주로 덥고 추운 정도와 물이 넉넉한 정도로 정해집니다. 그래서 기후 필드 두 개로 칸마다 바이옴 번호 하나(`biome`, uint8)를 고릅니다.
 
@@ -430,11 +430,11 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
     - 0.5는 유엔환경계획(UNEP)의 반건조와 건조 아습윤 경계입니다. 1.0과 1.2는 휘터커 도표에서 숲이 시작되는 강수를 그 기온의 PET로 나눈 값에 가깝게 잡은 이 프로젝트의 근사입니다.
     - 예: 지구 설정(a = 0.055, b = 0.1)에서 25 °C의 PET는 1.475 m/yr입니다. P = 0.6 m/yr면 AI 0.41로 사막, 1.0 m/yr면 0.68로 사바나, 2.0 m/yr면 1.36으로 열대우림입니다.
 - **바다.** 바다 칸은 0(바다)입니다. 호수와 강 칸은 둘레 땅과 같이 기후로 고릅니다.
-- **번호와 색.** 0 바다, 1 빙원, 2 툰드라, 3 북방림, 4 온대 활엽수림, 5 초원, 6 관목지, 7 사막, 8 사바나, 9 열대우림입니다. 색은 `Biomes.ColorRgb` 하나를 지구본(`globe/biome.bin`)과 스튜디오(`bpcg_studio.labels.BIOME_COLOR_RGB`)가 함께 씁니다.
+- **번호와 색.** 0 바다, 1 빙원, 2 툰드라, 3 북방림, 4 온대 활엽수림, 5 초원, 6 관목지, 7 사막, 8 사바나, 9 열대우림입니다. 색은 `Biomes.ColorRgb` 하나를 지구본(`globe/biome.bin`)과 스튜디오(`gaia_studio.labels.BIOME_COLOR_RGB`)가 함께 씁니다.
 - **결과 (laptop 프로필, 시드 0).** 지구 설정의 육지 칸 가운데 빙원 28.2%, 툰드라 7.3%, 북방림 19.8%, 온대 활엽수림 1.9%, 초원 14.6%, 관목지 9.8%, 사막 0.3%, 사바나 12.4%, 열대우림 5.6%입니다. 큐브스피어의 칸은 넓이가 조금씩 달라서, 칸 수 대신 넓이로 세면 빙원 30.1%, 북방림 18.0%처럼 조금 다릅니다. 사막이 적은 까닭은 비가 적은 띠(위도 25° 안팎)의 연평균 기온이 약 18 °C로 열대·아열대 띠(20 °C)에 못 미쳐 관목지로 가기 때문입니다. 이 비율은 기후 설정이 거의 그대로 정하는 값(forced)이라 지구다움의 근거로 쓰지 않습니다.
 - **모자란 점.** 기후에 계절과 바람이 없어, 지중해성 관목림·몬순·건기가 뚜렷한 사바나를 가리지 못합니다. 바이옴 경계가 위도선과 나란한 띠가 되는 것도 비그늘이 없기 때문입니다. 경계값은 아직 코드 상수(`Biomes.IceMaxC` 등)이고 설정 파일로 꺼내지 않았습니다.
 
-### 4.7 광상 가능성 값 `src/Bpcg/Geology/Prospects.cs`
+### 4.7 광상 가능성 값 `src/Gaia/Geology/Prospects.cs`
 
 **왜 필요한가.** 광물을 아무 데나 흩어 놓으면, 지형을 읽어 광물을 찾는 일이 생기지 않습니다. 실제로 쓸모 있는 광물이 모인 자리(광상)는 판과 강이 만든 곳에 있습니다. 그래서 광물을 직접 놓지 않고, 이미 있는 판·지질·물길 값으로 '여기에 있을 만하다'는 값만 칸마다 0~1 로 셈합니다. 광물을 3D 로 놓는 일은 이 값을 읽는 쪽이 합니다. 판의 값이 있어야 해서 행성 단계에만 있습니다.
 
@@ -462,7 +462,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
 
 작은 행성(`small10`, laptop, 시드 0)에서 원래 광맥 값이 0 보다 큰 칸은 육지의 6.2%(33,034칸)이고 바다에는 없습니다. 사금 값이 0 보다 큰 칸은 강 칸 8,614개 가운데 2,024개입니다. 0.1 을 넘는 칸은 20개, 가장 큰 값은 0.59 입니다.
 
-### 4.8 바다 필드 `src/Bpcg/Planet/SeaFields.cs`
+### 4.8 바다 필드 `src/Gaia/Planet/SeaFields.cs`
 
 **왜 필요한가.** 바다 생물은 아무 바다에나 살지 않습니다. 산호는 따뜻하고 맑은 얕은 바다의 바위에, 다시마는 찬 바다의 바위에, 잘피(바다 밑 모래에 뿌리를 내리는 꽃식물)는 잔잔한 모래 바닥에 삽니다. 그런데 바다 칸에는 지표 암석 번호와 기온밖에 없었습니다. 그래서 생물을 놓는 쪽(게임)이 읽을 값 여섯 개를 칸마다 셈합니다. 생물을 직접 놓지는 않습니다.
 
@@ -549,7 +549,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
 
 ## 5. geology (1단계, 사슬 2의 암석)
 
-### 5.1 암석 표 `src/Bpcg/Geology/Rocks.cs`
+### 5.1 암석 표 `src/Gaia/Geology/Rocks.cs`
 
 **왜 필요한가.** 단단한 암석은 덜 깎여 가파른 절벽으로 남고, 무른 암석은 완만한 비탈이 됩니다. 같은 암석 표가 솔버의 경사와 화면의 암석 색을 함께 정합니다. 그래서 경사를 만든 암석과 눈에 보이는 암석이 늘 같습니다.
 
@@ -594,7 +594,7 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
 
 `Rocks.Metamorphose(rock, tPeak)`은 칸 배열을 한꺼번에 받아 계산합니다(Python 판 `metamorphose`).
 
-### 5.2 3D 지질 모델 `src/Bpcg/Geology/Model.cs`
+### 5.2 3D 지질 모델 `src/Gaia/Geology/Model.cs`
 
 **왜 필요한가.** 칸마다 땅속에 어떤 암석이 몇 m씩 쌓였는지 알아야 합니다. 솔버는 높이를 쌓다가 층이 바뀌면 경사를 바꾸고(7.1), 엔진은 단면에 지층을 그립니다. 칸마다 위에서 아래로 쌓인 암석 목록을 지질 기둥이라고 부릅니다.
 
@@ -687,20 +687,20 @@ w_A = det(q, B, C) / (det(q, B, C) + det(A, q, C) + det(A, B, q))
 - c: 칸. c': c의 이웃. r(c): c의 수신 칸. d: c와 이웃 사이 거리 [m].
 - `AccumulateModule`은 C# 클래스 이름이 함수 이름 `Accumulate`와 겹쳐 `Module`을 붙인 이름입니다.
 
-<details><summary>검사 (`tests/test_hydro.py`, `tests/Bpcg.Tests/Hydro/`)</summary>
+<details><summary>검사 (`tests/test_hydro.py`, `tests/Gaia.Tests/Hydro/`)</summary>
 
 - 싱크가 없습니다. 출구가 아닌 모든 칸에서 z̃_r < z̃_c입니다.
 - 질량이 보존됩니다. Σ_출구 Q = Σ A·P(상대 1e-12).
 - ẑ ≥ z이고, 연결된 호수마다 ẑ가 일정합니다.
 - 실제 지형 조각과 비교하는 시험은 지금 없습니다. 가봉 로페 숲의 30 m 지형 조각(`tests/fixtures/lope_tile512_30m.npz`, 512 × 512칸)은 저장소에 있지만, 이 조각으로 물길 결과를 다른 물길 계산 도구(pyflwdir)와 비교하는 시험은 없습니다.
 
-`tests/test_hydro.py`는 C# 결과 묶음이 물길 규칙을 지키는지 봅니다. 채움·D8·히스테리시스 같은 함수 하나하나는 `tests/Bpcg.Tests/Hydro/`의 golden 대조 시험이 Python 판과 비트까지 견줍니다.
+`tests/test_hydro.py`는 C# 결과 묶음이 물길 규칙을 지키는지 봅니다. 채움·D8·히스테리시스 같은 함수 하나하나는 `tests/Gaia.Tests/Hydro/`의 golden 대조 시험이 Python 판과 비트까지 견줍니다.
 
 </details>
 
 ## 7. landscape (2·3단계, 사슬 2)
 
-### 7.1 정상상태 솔버 `src/Bpcg/Landscape/Solver.cs`
+### 7.1 정상상태 솔버 `src/Gaia/Landscape/Solver.cs`
 
 **왜 필요한가.** 진짜 산은 수백만 년에서 수천만 년에 걸쳐 자랍니다. 이것을 1년씩 계산하면 행성 하나에 몇 시간이 걸립니다. 그런데 오래 자란 산은 어느 때부터 모양이 거의 바뀌지 않습니다. 땅이 솟는 만큼 강과 비탈이 깎아 내기 때문입니다.
 
@@ -802,7 +802,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 - 기록 줄은 첫 풀이의 반복 수와 수렴 여부를 적습니다. 예(laptop 시드 7, 2026-11-26): `[2단계] 지각 세기 한계 5500 m: 첫 풀이 반복 294번, 수렴함, 첫 풀이의 평균 지표 최고 19437 m, 융기를 줄인 칸 77,069개, 14.5 s`. 첫 풀이가 반복 상한에 닿으면 `첫 풀이 반복 400번, 반복 상한까지 수렴 못 함`입니다(lab 시드 0). 점수표의 솔버 수렴 항목(12장)도 이 사실을 적습니다.
 - 지표: 보정 뒤 L0 육지 평균 지표의 최고는 5.48 km이고, 50 % 값은 576 m입니다.
 
-#### 거친 격자 먼저 풀기(평면 히어로, `src/Bpcg/Landscape/Warmstart.cs`)
+#### 거친 격자 먼저 풀기(평면 히어로, `src/Gaia/Landscape/Warmstart.cs`)
 
 - 현상: 25 m 히어로(1280², 164만 칸)를 노이즈 지형에서 바로 풀면, 물길망이 자리를 잡기 전에 큰 유역끼리 서로를 빼앗으며 진동합니다.
 - 결과: 800회에도 고도 변화가 1.3 km였고, 진동으로 고정된 칸이 36%였습니다.
@@ -838,7 +838,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 
 </details>
 
-### 7.2 선상지 `src/Bpcg/Landscape/Fans.cs`
+### 7.2 선상지 `src/Gaia/Landscape/Fans.cs`
 
 **왜 필요한가.** 산에서 평야로 나오면 강의 경사가 갑자기 줄어듭니다. 강은 더 실어 나르지 못한 흙을 그 자리에 부채꼴로 쌓습니다(선상지). 이 모양은 경사 법칙(7.1) 밖이라 솔버 뒤에 덧붙입니다. 그래서 선상지는 정상상태가 아닙니다.
 
@@ -853,7 +853,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - 다시 계산한 뒤, 솔버가 경사를 정할 때 쓴 값이 바뀐 칸에도 `not_steady`를 답니다(`Pipeline.RunStages2To4`). 물을 보낼 칸이 바뀐 칸, 물을 받는 칸의 높이가 바뀐 칸(낮춘 호수 바닥이나 흙으로 메운 칸으로 흘러드는 칸), 지나는 물이나 흙의 양이 1% 넘게 바뀐 칸입니다(`Pipeline.LostFlowTolerance`). 이 칸의 경사는 경사 법칙과 맞지 않으므로 점수표의 법칙 자기일관성(12장)에서 뺍니다.
     - 예: laptop 시드 0의 행성 지도에서 `not_steady` 칸은 6,798칸(0.43%)입니다. 그 가운데 2,439칸은 높이를 고친 칸이 아니라, 높이를 고친 칸으로 흘러들거나 물이나 흙의 양이 바뀐 칸입니다.
 
-### 7.3 기복 보정 `src/Bpcg/Landscape/Relief.cs`
+### 7.3 기복 보정 `src/Gaia/Landscape/Relief.cs`
 
 **왜 필요한가.** L0 칸은 한 변이 약 19.5 km입니다. 칸 하나 안에 능선과 골짜기가 여럿 있습니다. 그런데 솔버가 내는 L0 높이(`z_m`)는 그 칸을 흐르는 큰 강의 골짜기 바닥입니다. 그래서 칸 안 능선이 골짜기 바닥보다 얼마나 높은지를 공식으로 어림해 더합니다(기복 보정).
 
@@ -874,7 +874,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 - **결과.** relief = 하천 + 사면(바다 0), z_mean = z + `mean_fraction`·relief입니다.
     - 예: 위 예의 기복은 약 3,588 + 126 = 3,714 m입니다. 지구 설정 `mean_fraction` 0.5면 평균 지표는 골짜기 바닥보다 약 1,857 m 높습니다.
 
-### 7.4 산사태 둑과 둑 뒤를 메운 흙 `src/Bpcg/Landscape/Dams.cs`
+### 7.4 산사태 둑과 둑 뒤를 메운 흙 `src/Gaia/Landscape/Dams.cs`
 
 **왜 필요한가.** 솔버(7.1)는 바다나 출구에서 상류로 올라가며 높이를 쌓습니다. 그래서 모든 칸이 물을 받는 아랫칸보다 높고, 골짜기 바닥은 어디서나 한쪽으로 기웁니다. 물이 고일 자리도, 평평한 골짜기 바닥도 없습니다. 가파른 산골짜기에서는 산비탈이 무너져 내린 돌무더기가 골짜기를 막습니다(산사태 둑). 둑 위쪽에 물이 고이고, 강이 실어 온 흙이 그 물을 메워 평평한 바닥이 됩니다(메운 평지). 이 모양은 경사 법칙 밖이라 선상지처럼 솔버 뒤에 덧붙입니다.
 
@@ -953,7 +953,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - 호수가 남는지는 흙 수지에서 나온 결과(emergent)입니다. 둑 뒤 웅덩이의 부피와 강의 흙 흐름은 둘 다 솔버가 낸 값입니다. 지구의 값과 견준 적은 없습니다.
     - 메운 바닥의 경사 비 0.5는 저수지에서 잰 값을 그대로 쓴 것(forced)입니다. 산사태 둑 뒤에 쌓인 흙에서 잰 값은 찾지 못했습니다.
 
-### 7.5 호수가 생길 우묵한 자리 `src/Bpcg/Landscape/Hollows.cs`, `src/Bpcg/Planet/Glaciation.cs`
+### 7.5 호수가 생길 우묵한 자리 `src/Gaia/Landscape/Hollows.cs`, `src/Gaia/Planet/Glaciation.cs`
 
 **왜 필요한가.** 행성 지도에도 물이 고일 자리가 없습니다(7.4의 첫 문단과 같은 까닭). 지구의 큰 호수 자리는 주로 두 가지로 생깁니다.
 
@@ -1042,7 +1042,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 
 물은 한 가지가 거꾸로 갑니다. 히어로 유역의 석회암 땅에서는 작은 개울이 바닥의 구멍으로 사라지고, 그 물이 땅속 통로를 지나 큰 강가의 샘으로 다시 나옵니다(8.5). 이때도 골짜기 모양은 그대로이고, 강을 흐르는 물의 양만 바뀝니다.
 
-### 8.1 물 `src/Bpcg/Subsurface/Water.cs`
+### 8.1 물 `src/Gaia/Subsurface/Water.cs`
 
 **왜 필요한가.** 강·호수 수면은 지하수면(8.3)과 동굴 높이(8.4)의 기준입니다. 그래서 바다·호수·강의 물 높이를 먼저 정합니다.
 
@@ -1063,7 +1063,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - 골짜기 깊이 = 그 최고 z − h_w입니다.
     - 다른 칸은 가장 가까운 강의 값(`Distance.NearestSource`로 넘겨받음)을 씁니다.
 
-**호수 물수지 `src/Bpcg/Hydro/LakeBalance.cs`.** 우묵한 자리를 넘칠 높이까지 채우기만 하면 사막 한가운데에도 물이 가득 찬 호수가 생깁니다. 지구의 마른 땅에서는 들어오는 강물보다 수면에서 증발하는 물이 많아, 호수가 넘치지 못하고 강이 거기서 끝납니다(사해, 그레이트솔트호). 그래서 우묵한 자리마다 들어오는 물과 증발을 견줍니다.
+**호수 물수지 `src/Gaia/Hydro/LakeBalance.cs`.** 우묵한 자리를 넘칠 높이까지 채우기만 하면 사막 한가운데에도 물이 가득 찬 호수가 생깁니다. 지구의 마른 땅에서는 들어오는 강물보다 수면에서 증발하는 물이 많아, 호수가 넘치지 못하고 강이 거기서 끝납니다(사해, 그레이트솔트호). 그래서 우묵한 자리마다 들어오는 물과 증발을 견줍니다.
 
 - **함수 약속.** `LakeBalance.Solve(graph, z, isOutlet, runoff, precip, pet, inflow, route, minDepthM) -> LakeBalanceResult(Level, Closed, Sink, NOpen, NClosed, NDry, NShallow, NPits, NSpills, NMerges, Lakes)`. `route`는 물이 끝나는 칸(출구와 웅덩이 바닥)을 받아 물길(수신 칸과 순서)을 돌려주는 함수입니다. 생성 단계는 뒤에서 쓸 물길과 같은 규칙(`Pipeline.RerouteReceivers`)을 넘깁니다. `minDepthM`은 `lakes.min_depth_m`입니다. `Lakes`에는 호수마다 들어온 물, 증발, 넘친 물과 넘친 물을 받은 호수가 들어 있습니다(`LakeBudget`). 설정 `lakes.evaporation`이 참일 때만 돕니다. 호수 물수지는 3단계에서 돕니다. `Pipeline.RunStages2To4`가 작은 웅덩이 메우기(7.5) 뒤, 물길을 다시 계산하기 전에 부릅니다.
 - **규칙.** 호수 수면은 한 해에 잠재 증발산 PET(4.5)만큼 증발합니다. 같은 땅이 물에 잠기지 않았다면 실제 증발산 AET = P − R(강수 − 유출)만큼만 증발합니다. 그래서 땅 한 칸이 물에 잠길 때마다 (PET − AET) × a [m³/yr]의 물이 더 듭니다.
@@ -1088,7 +1088,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - 바다로 나가지 못하는 땅은 육지의 0.07~0.16%뿐입니다(laptop 시드 0·3·15, 커밋 4e86a08). 지구는 육지의 5분의 1입니다(Wang 외 2018, Nature Geoscience 11). 솔버가 모든 땅을 바다까지 이어 놓고 시작하므로, 뒤에 낮춘 자리로 흘러드는 좁은 땅만 닫힙니다. 마른 땅의 강이 흐르다 말라 버리는 과정도 없습니다.
     - 행성 지도의 한 칸(약 320 km²)을 채우려면, 마른 땅에서는 초당 약 5 m³가 들어와야 합니다. 그보다 작은 호수는 '마른 분지'로 셉니다.
 
-### 8.2 흙 `src/Bpcg/Subsurface/Soil.cs`
+### 8.2 흙 `src/Gaia/Subsurface/Soil.cs`
 
 **왜 필요한가.** 암석 위를 덮은 흙의 두께는 지표 색과 거칠기, 단면에 보이는 층을 정합니다. 흙은 암석이 부서져 생기고(생산), 땅이 깎이며 사라집니다. 흙이 두꺼울수록 아래 암석이 덜 부서지므로, 생산이 깎임과 같아지는 두께에서 멈춥니다.
 
@@ -1115,7 +1115,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - 예: 지구 설정(30 m)에서 평평한 칸(S = 0)은 Q = 1e9 m³/yr면 30 m, Q = 10^7.5 m³/yr(로그로 가운데)면 15 m, Q ≤ 1e6 m³/yr면 0 m입니다.
     - 선상지에는 올린 높이를 더합니다.
 
-### 8.3 지하수면 `src/Bpcg/Subsurface/Groundwater.cs`
+### 8.3 지하수면 `src/Gaia/Subsurface/Groundwater.cs`
 
 **왜 필요한가.** 땅속에서 물이 차 있는 높이(지하수면)는 동굴 아래층의 높이와 물에 잠긴 곳을 정합니다. 단면 칼로 자른 땅에 그리는 물 높이도 이 값입니다.
 
@@ -1168,7 +1168,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 | 지표 0.5 m 안 마른 땅 | 1.1% | 3.2% |
 | 얹힌 물 칸 | 0% | 9.5% (셰일 칸의 36%, 셰일 깊이 중앙 19 m) |
 
-### 8.4 동굴 층 `src/Bpcg/Subsurface/Caves.cs`
+### 8.4 동굴 층 `src/Gaia/Subsurface/Caves.cs`
 
 **왜 필요한가.** 동굴은 녹는 암석(석회암·대리암) 안에서, 지하수면 높이에 수평으로 생깁니다. 강이 골짜기를 파 내려가다 오래 멈춘 높이마다 그때의 지하수면에 통로가 자라고, 강이 더 파 내려가면 그 통로는 말라서 골짜기 벽 위쪽에 남습니다(Audra & Palmer 2011, Anthony & Granger 2004). 그래서 아래층은 지금 지하수면에, 위층은 옛 강 높이에 둡니다.
 
@@ -1194,7 +1194,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - 잰 값(laptop 시드 0, 2026-11-26): 히어로 유역의 입구 후보(층마다 센 `cave_entrance` 칸)는 1,315곳이라, 유역 넓이로 나누면 1 km²에 약 1.3곳입니다(1,315 ÷ 1,024 km²). 위 슬로베니아 값처럼 석회암 지표 넓이(약 314 km²)로 나누면 약 4.2곳입니다.
     - 아래층 입구의 높이(같은 실행): 아래층 입구 335곳 가운데 182곳은 석회암 지하수면(가장 가까운 큰 물의 수면 + 0.002 × 거리, 8.3)에 놓여, 큰 물의 수면보다 가운데값 0.03 m 높습니다. 이 182곳은 열 곳 가운데 아홉 곳이 8 m 안입니다. 나머지 153곳은 그 칸에서 석회암 지하수면 규칙이 걸리지 않아, 아래 지하수면이 맨 위 지하수면(비탈의 지하수 언덕이나 막는 층 위에 얹힌 물)과 같은 칸입니다. 이 입구들은 큰 물의 수면보다 가운데값 86 m 높습니다. 335곳을 함께 보면 큰 물의 수면보다 가운데값 3.6 m 높고, 평면 거리로 가장 가까운 강·호수 칸의 수면보다는 가운데값 6.5 m 높습니다(넷 가운데 하나는 0 m 이하, 넷 가운데 셋은 83.5 m 이하). 시드 3과 15에서는 석회암 지하수면에 놓인 아래층 입구가 559곳 가운데 111곳, 485곳 가운데 3곳뿐입니다. 나머지는 큰 물의 수면보다 가운데값 771 m, 1,309 m 높은 비탈에 놓입니다.
 
-### 8.5 땅속으로 사라지는 개울 `src/Bpcg/Subsurface/KarstStreams.cs`
+### 8.5 땅속으로 사라지는 개울 `src/Gaia/Subsurface/KarstStreams.cs`
 
 **왜 필요한가.** 석회암 땅의 작은 개울은 어느 자리에서 바닥의 구멍으로 사라집니다. 그 아래 골짜기는 물 없이 남고(마른 골짜기), 사라진 물은 땅속 통로를 지나 큰 강가의 샘으로 다시 나옵니다. 이 계산이 없으면 싱크홀로 들어간 물이 지표의 강에서 빠지지 않아, 땅 위의 강과 땅속의 통로가 따로 놉니다.
 
@@ -1288,7 +1288,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 - 그럼 솔버가 쓰는 줄인 융기 U'(7.1)는 왜 쓰지 않을까요? 행성의 기둥을 줄이기 전 U로 만들었기 때문입니다. U'를 쓰면 융기를 줄인 산맥에서 습곡 물결이 납작해져, 같은 자리의 행성 지층과 층 높이가 어긋납니다.
 - 예: U_max = 2.8 mm/yr이고 A = 1,500 m일 때, U = 2.0 mm/yr이고 sin φ = 1인 습곡대 칸의 변위는 1,500 × 2.0 ÷ 2.8 ≈ 1,071 m입니다. 지각 세기 한계가 이 칸의 융기를 1.0 mm/yr로 줄여도 변위는 1,071 m 그대로이고, 솔버만 1.0 mm/yr로 산을 풉니다.
 - 시험 `HeroStrataTests`가 두 가지를 봅니다. 행성 칸의 값을 보간 없이 이 함수에 넣으면 행성 기둥과 비트까지 같은 기둥이 나와야 합니다. 끝까지 만든 히어로 유역의 기둥은 그 칸에서 보간한 U와 행성의 U_max로 만든 변위를 써야 합니다.
-- `uplift_tectonic_m_per_yr`가 없는 옛 행성 묶음으로 `bpcg hero --from`을 돌리면, 행성을 다시 만들라는 오류를 내고 멈춥니다.
+- `uplift_tectonic_m_per_yr`가 없는 옛 행성 묶음으로 `gaia hero --from`을 돌리면, 행성을 다시 만들라는 오류를 내고 멈춥니다.
 
 **경계조건(설계도 3장 가벼운 버전).** 히어로 유역은 L0의 한 조각입니다. 그래서 물이 어디로 나가고 어디서 들어오는지를 L0에서 받아 정합니다.
 
@@ -1298,7 +1298,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - 예: laptop 히어로 넓이 A_hero는 32 km × 32 km = 1,024 km²(서울의 약 1.7배)입니다. R_eff = 0.3 m/yr면 영역 안 빗물은 약 3.07e8 m³/yr입니다. L0 중심 칸의 유량이 이보다 크면 그 차이가 상류에서 들어옵니다.
 - **이음매.** L0과 만나는 띠는 엔진에서 안개로 가립니다.
 
-**HeroState(`src/Bpcg/Pipeline.cs`).** 괄호는 Python 판 이름입니다.
+**HeroState(`src/Gaia/Pipeline.cs`).** 괄호는 Python 판 이름입니다.
 
 | 이름 | 내용 |
 |---|---|
@@ -1316,7 +1316,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 
 **부호 있는 거리.** 답의 첫째 값 d는 가장 가까운 겉면까지의 거리에 부호를 붙인 값입니다(부호 있는 거리 함수, SDF). 아래 식에서 d가 양수면 빈 곳(공기·물·동굴)이고, 음수면 땅속(암석·흙)입니다. 예를 들어 지표 3 m 위의 점은 d ≈ 3, 지표 2 m 아래의 점은 d ≈ −2입니다.
 
-**함수 약속.** `HeroVolume(heroState, cfg)` (`src/Bpcg/Volume/Sample.cs`, Python 판 `HeroVolume(hero_state, cfg)`).
+**함수 약속.** `HeroVolume(heroState, cfg)` (`src/Gaia/Volume/Sample.cs`, Python 판 `HeroVolume(hero_state, cfg)`).
 
 - **입력.** 히어로 지도들을 쌍선형 보간기로 감쌉니다.
     - **지표 높이는 칸 중심의 높이로 옮겨 씁니다**(`NodeResample.ToCellCenters`).
@@ -1476,7 +1476,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
     - d = max(d₁, −min_e d_e)입니다.
 5. 물: w = (d > 0) ∧ (위 < (u이면 아래 지하수면, 아니면 h_w))입니다(가이드 7장 물 규칙). 빈 곳 가운데, 땅 아래(동굴)는 녹는 암석 안의 물 높이(아래 지하수면) 아래, 땅 위는 수면 아래가 물입니다. 셰일 위에 얹힌 물 아래의 마른 석회암 동굴은 잠기지 않습니다.
 
-`src/Bpcg/Volume/Slices.cs`의 `Slices.VerticalSlice(volume, p0, p1, zMin, zMax, resM) -> (Rgb, H, W)`는 확인용 단면(재질 색 + 물 + 지하수면 선)을 만듭니다(Python 판 `slices.py`의 `vertical_slice`).
+`src/Gaia/Volume/Slices.cs`의 `Slices.VerticalSlice(volume, p0, p1, zMin, zMax, resM) -> (Rgb, H, W)`는 확인용 단면(재질 색 + 물 + 지하수면 선)을 만듭니다(Python 판 `slices.py`의 `vertical_slice`).
 
 ## 11. bake (출력)
 
@@ -1484,7 +1484,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 
 | 파일 | 함수 | 약속 |
 |---|---|---|
-| `Bake/Bundle.cs` | `Bundle.WriteBundle(path, graph, fields, meta, cfg, rivers, kind, parent)` / `Bundle.ReadBundle(path)` | `manifest.json`(bpcg 버전, git 커밋, 커밋하지 않은 변경 여부 `git_dirty`, 설정 해시 `config_digest`, 시드, 만들 때 읽은 위 단계 묶음의 표지 `parent`, 그래프 종류·모양·R·간격, `face_basis`, 필드 목록: 이름·파일·dtype·단위·그룹·모양) + 그룹 폴더의 `<이름>.npy`. 그래프는 `graph.npz`(pos, nbr, dist, area) |
+| `Bake/Bundle.cs` | `Bundle.WriteBundle(path, graph, fields, meta, cfg, rivers, kind, parent)` / `Bundle.ReadBundle(path)` | `manifest.json`(gaia 버전, git 커밋, 커밋하지 않은 변경 여부 `git_dirty`, 설정 해시 `config_digest`, 시드, 만들 때 읽은 위 단계 묶음의 표지 `parent`, 그래프 종류·모양·R·간격, `face_basis`, 필드 목록: 이름·파일·dtype·단위·그룹·모양) + 그룹 폴더의 `<이름>.npy`. 그래프는 `graph.npz`(pos, nbr, dist, area) |
 | `Bake/Corridor.cs` | `Corridor.BakeCorridor(heroState, cfg, outDir, engineDir = null, log = null, parent = null)` | 아래 표 |
 | `Bake/Textures.cs` | `Textures.FaceTextures(planetState, outDir)` | 면 6개 × 층 4개(평균 고도 색, 판, 해양저 나이, 강수) = PNG 24장과 목차 `textures.json`을 행성 묶음의 `textures/`(`out/<run>/planet/textures/`)에 씁니다. 엔진은 이 그림을 읽지 않습니다. 엔진의 지구본 장면은 아래 `globe/`의 `.bin`을 읽습니다 |
 | `Bake/Globe.cs` | `Globe.BakeGlobe(planetState, cfg, outDir, faceRes = 256, hero, log, faceBasis, engineDir, parent, heroBundle)` | 엔진 지구본 장면의 자료 `globe/`: `globe.json`(면 기저, 등각 대응 규칙, 필드마다 이름·단위·색표·설명·읽는 법) + 면당 N²(기본 256) 필드 `.bin`과 (N+1)² 모서리 고도. Godot 좌표 = (x, z, −y). 형식은 engine/GLOBE.md |
@@ -1496,13 +1496,13 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 - 모든 목차에 설정 해시 `config_digest`가 있습니다. 두 결과를 같은 설정으로 만들었는지 목차만 보고 알 수 있게 하는 12글자 값입니다(`Config.Digest`). 설정 내용을 키 이름 순서로 정렬한 JSON 글자의 SHA-256 앞 12자입니다.
     - 결과 파일을 바꾸지 않는 키는 빼고 셉니다(`Config.DigestIgnoredKeys`). 지금 빼는 키는 스레드 수 `profile.compute.numba_threads` 하나입니다. 스레드 수는 계산을 몇 갈래로 나눠 돌릴지만 정하고, 스레드 수가 달라도 결과 파일은 바이트까지 같기 때문입니다(`tests/test_cli.py`의 `test_single_and_auto_thread_results_match`).
     - 그래서 스레드 수만 1과 0(모든 코어)으로 바꿔 돌린 두 실행은 설정 해시가 같습니다. 뺀 키도 목차의 `config`에는 그대로 남습니다.
-    - 키를 더 빼려면, 그 키만 바꿔 돌린 결과 파일이 바이트까지 같은지 시험으로 먼저 보입니다. 그리고 스튜디오의 같은 목록(`src/bpcg_studio/config.py`의 `DIGEST_IGNORED_KEYS`)도 함께 고칩니다.
+    - 키를 더 빼려면, 그 키만 바꿔 돌린 결과 파일이 바이트까지 같은지 시험으로 먼저 보입니다. 그리고 스튜디오의 같은 목록(`src/gaia_studio/config.py`의 `DIGEST_IGNORED_KEYS`)도 함께 고칩니다.
 - 히어로·회랑·지구본의 목차에는 만들 때 읽은 위 단계 묶음의 표지가 있습니다. 표지는 그 묶음이 무엇인지 알아보는 세 값 `{kind, config_digest, seed}`(종류, 설정 해시, 시드)입니다(`RunFolder.BundleId`). 묶음끼리 같은 실행에서 나왔는지 확인할 때 씁니다(아래 '실행 폴더').
 
     | 목차 | 키 | 담은 표지 |
     |---|---|---|
     | 행성 `manifest.json` | `parent` | null (위 단계가 없음) |
-    | 히어로 `manifest.json` | `parent` | 행성의 표지. `--flat`으로 만든 평면 히어로는 null. `bpcg all`이 행성에서 자리를 찾지 못해 바꾼 평면 히어로는 같은 실행의 행성 표지 |
+    | 히어로 `manifest.json` | `parent` | 행성의 표지. `--flat`으로 만든 평면 히어로는 null. `gaia all`이 행성에서 자리를 찾지 못해 바꾼 평면 히어로는 같은 실행의 행성 표지 |
     | 회랑 `manifest.json` | `parent` | 구운 히어로의 표지 |
     | 지구본 `globe.json` | `parent`, `hero_bundle` | 구운 행성의 표지, 함께 구운 히어로의 표지 |
 
@@ -1511,12 +1511,12 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 
 **실행 폴더.** 한 번의 실행이 `planet/`, `hero/`, `corridor/`, `globe/`를 쓰는 폴더입니다(`--out`, 기본 `out/<행성 이름>`).
 
-- 왜 정리하나요? `--out`을 빼면 모든 명령이 같은 폴더에 씁니다. 지난 실행의 단계 폴더가 남으면, 스튜디오와 엔진이 서로 다른 실행의 행성·히어로·회랑·지구본을 한 실행처럼 보여 줍니다. 예를 들어 시드 0으로 `bpcg all`을 돌린 폴더에 시드 1로 `bpcg planet`만 다시 돌리면, 시드 0의 히어로와 지구본이 시드 1 행성 옆에 남습니다.
-- 규칙은 넷입니다(`src/Bpcg/Runs.cs`, `src/Bpcg/RunFolder.cs`).
-    1. 단계 하나를 새로 쓰면, 같은 폴더에서 그 단계로 만든 아래 단계 폴더를 지웁니다. `bpcg planet`은 `hero/`·`corridor/`·`globe/`를, `bpcg hero`는 `corridor/`·`globe/`를 지웁니다. `bpcg all`은 첫 묶음을 쓴 뒤 나머지를 지우고 차례로 다시 씁니다. 그래서 평면 히어로 실행(`--flat`)이 끝나면 `planet/`과 `globe/`가 남지 않습니다. 지운 폴더는 기록 줄 `[실행 폴더] 묵은 단계 폴더 3개를 지웠습니다: hero, corridor, globe (…) → <폴더>`로 알립니다.
-    2. 위 단계 묶음은 지우지 않습니다. 다시 만드는 데 오래 걸리기 때문입니다. 그래서 `bpcg hero`는 실행 폴더에 이 히어로를 만들 행성이 아닌 행성 묶음이 있으면, 아무것도 쓰기 전에 멈춥니다(`RunFolder.RequireHeroFitsRun`). 평면 히어로는 행성 묶음이 있기만 해도 멈춥니다. 오류 글은 그 행성의 시드·설정 해시와 고치는 법(다른 `--out`)을 알려 줍니다.
-    3. `bpcg bake`는 히어로 옆 `planet/`이 그 히어로를 만든 행성이 아니면, 굽기 전에 멈춥니다(`Runs.RequireSameRun`). 오류 글은 두 묶음의 시드·설정 해시와 고치는 법(그 행성에서 히어로를 다시 만들기, 지구본 없이 굽는 `--no-globe`)을 알려 줍니다.
-    4. 지구본을 굽지 않는 `bpcg bake`(`--no-globe`, 옆에 행성 없음)는 지난 지구본 가운데 이 히어로와 함께 구운 지구본만 남깁니다(`RunFolder.DropGlobeUnlessFor`). 실행 폴더의 `globe/`와, `--engine`이면 `engine/baked/globe/`를 봅니다. 함께 구운 히어로의 기록(`hero_bundle`)이 없는 지구본은 맞는지 알 수 없어 지웁니다.
+- 왜 정리하나요? `--out`을 빼면 모든 명령이 같은 폴더에 씁니다. 지난 실행의 단계 폴더가 남으면, 스튜디오와 엔진이 서로 다른 실행의 행성·히어로·회랑·지구본을 한 실행처럼 보여 줍니다. 예를 들어 시드 0으로 `gaia all`을 돌린 폴더에 시드 1로 `gaia planet`만 다시 돌리면, 시드 0의 히어로와 지구본이 시드 1 행성 옆에 남습니다.
+- 규칙은 넷입니다(`src/Gaia/Runs.cs`, `src/Gaia/RunFolder.cs`).
+    1. 단계 하나를 새로 쓰면, 같은 폴더에서 그 단계로 만든 아래 단계 폴더를 지웁니다. `gaia planet`은 `hero/`·`corridor/`·`globe/`를, `gaia hero`는 `corridor/`·`globe/`를 지웁니다. `gaia all`은 첫 묶음을 쓴 뒤 나머지를 지우고 차례로 다시 씁니다. 그래서 평면 히어로 실행(`--flat`)이 끝나면 `planet/`과 `globe/`가 남지 않습니다. 지운 폴더는 기록 줄 `[실행 폴더] 묵은 단계 폴더 3개를 지웠습니다: hero, corridor, globe (…) → <폴더>`로 알립니다.
+    2. 위 단계 묶음은 지우지 않습니다. 다시 만드는 데 오래 걸리기 때문입니다. 그래서 `gaia hero`는 실행 폴더에 이 히어로를 만들 행성이 아닌 행성 묶음이 있으면, 아무것도 쓰기 전에 멈춥니다(`RunFolder.RequireHeroFitsRun`). 평면 히어로는 행성 묶음이 있기만 해도 멈춥니다. 오류 글은 그 행성의 시드·설정 해시와 고치는 법(다른 `--out`)을 알려 줍니다.
+    3. `gaia bake`는 히어로 옆 `planet/`이 그 히어로를 만든 행성이 아니면, 굽기 전에 멈춥니다(`Runs.RequireSameRun`). 오류 글은 두 묶음의 시드·설정 해시와 고치는 법(그 행성에서 히어로를 다시 만들기, 지구본 없이 굽는 `--no-globe`)을 알려 줍니다.
+    4. 지구본을 굽지 않는 `gaia bake`(`--no-globe`, 옆에 행성 없음)는 지난 지구본 가운데 이 히어로와 함께 구운 지구본만 남깁니다(`RunFolder.DropGlobeUnlessFor`). 실행 폴더의 `globe/`와, `--engine`이면 `engine/baked/globe/`를 봅니다. 함께 구운 히어로의 기록(`hero_bundle`)이 없는 지구본은 맞는지 알 수 없어 지웁니다.
 - 목차가 이 생성기의 형식인 폴더만 지웁니다. 목차가 없는 폴더(쓰다 멈춘 폴더, 사용자가 둔 같은 이름의 폴더)는 그대로 둡니다.
 - 지구본의 히어로 자리는 구운 히어로 묶음의 목차에서 읽습니다(`Globe.HeroFromBundle`). 실행 폴더에 남은 지난 회랑 목차는 읽지 않습니다.
 - 스튜디오도 같은 표지를 봅니다. 개요 탭은 같은 폴더의 묶음 표지가 서로 맞지 않으면, 받은 값과 고치는 법을 노란 경고로 보여 줍니다(`bundle.run_mismatches`). 'Godot로 보기'는 회랑과 다른 히어로로 구운 지구본을 엔진에 옮기지 않고, 끝 글에 그 까닭을 붙입니다(`godot.globe_mismatch`).
@@ -1602,7 +1602,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
         - 예: 지구 설정(`slope_ref` 0.5, `soil_factor` 0.35)에서 흙 덮인 경사 0.25 비탈은, 다른 항이 모두 1이면 m = 0.5 × 0.35 = 0.175입니다.
     - 웅덩이 채우기: 더한 잡음이 만든 닫힌 웅덩이를 priority-flood로 채웁니다. 출구는 가장자리·물 칸, 원래 웅덩이 칸, 동굴 입구 구멍(물이 빠지는 싱크홀)입니다. 채운 곳은 평평한 작은 면이 됩니다.
     - `water`, `strata`, `caves`는 바꾸지 않습니다. `fractal_gain` = 0이면 `*_detail` 파일을 쓰지 않고, 지난 굽기의 파일도 지웁니다.
-    - 설정: `[detail]`은 굽기에서만 쓰는 절입니다. 그 절이 생기기 전에 만든 히어로 묶음은 지금 `configs/planets/<행성>.toml`의 값으로 굽고(`Runs.BakeConfig`, Python 판 `cli.bake_config`), `bpcg bake --set detail.fractal_gain=2.0`처럼 굽기 키(`detail.*`, `profile.corridor.*`)만 바꿔 다시 구울 수 있습니다.
+    - 설정: `[detail]`은 굽기에서만 쓰는 절입니다. 그 절이 생기기 전에 만든 히어로 묶음은 지금 `configs/planets/<행성>.toml`의 값으로 굽고(`Runs.BakeConfig`, Python 판 `cli.bake_config`), `gaia bake --set detail.fractal_gain=2.0`처럼 굽기 키(`detail.*`, `profile.corridor.*`)만 바꿔 다시 구울 수 있습니다.
     - 엔진: 디테일을 켜면 지형 색칠과 단면이 재질 부피의 층 깊이를 그린 지표에서 잽니다(윗면 + 디테일 − 기본 지표). 그러지 않으면 디테일이 낮춘 골에서 흙 아래 암석 색이 얼룩으로 보입니다.
 - **지표.** `manifest.file_meta.heightmap_detail.detail`에 a(`anchor_rms_m`), 더한 RMS·최댓값, 회랑 가운데 정사각 창의 4–50 m β 전후(`beta_before`, `beta_after`), 채운 칸 수(`n_filled`)를 적습니다.
 
@@ -1623,7 +1623,7 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 - **check.** 결과를 다시 재어 확인하는 규칙입니다. 솔버가 덜 풀렸거나 강이 바둑판 방향을 따르면 실제로 어깁니다. 어기면 불합격입니다.
 - **self.** 만드는 코드가 늘 맞게 짠 규칙입니다(코드 자기 검사). 예를 들어 강의 수면은 `Water.WaterBodies`가 하류로 갈수록 높아지지 않게 맞춰 두므로, '거꾸로 흐르는 강 칸 0'은 코드 결함이 없으면 늘 맞습니다. 어기면 코드 결함이라 불합격입니다. 맞아도 지구와 닮았다는 근거가 아닙니다.
 
-**함수 약속.** `Scorecard.Build(planetFields, planetGraph, heroFields, heroGraph, diag, cfg)` (`src/Bpcg/Metrics/Scorecard.cs`, Python 판 `scorecard(planet=None, hero=None) -> dict`). 항목마다 `{"value", "unit", "kind": "forced"|"emergent"|"check"|"self", "pass": bool|None, "note"}`를 둡니다.
+**함수 약속.** `Scorecard.Build(planetFields, planetGraph, heroFields, heroGraph, diag, cfg)` (`src/Gaia/Metrics/Scorecard.cs`, Python 판 `scorecard(planet=None, hero=None) -> dict`). 항목마다 `{"value", "unit", "kind": "forced"|"emergent"|"check"|"self", "pass": bool|None, "note"}`를 둡니다.
 
 - **계산 실패.** 항목 계산이 `ArgumentException`으로 끝나면 `value`는 null이고 `note`는 `계산 실패: <메시지>`로 시작합니다(`Scorecard.ErrorPrefix`). check·self 항목은 불합격, forced·emergent 항목은 판정 없음입니다.
 - **요약.** 묶음 `manifest.json`의 `meta.diag.scorecard_summary`에 항목 수(`n_items`), 판정한 수(`n_judged`), 불합격(`n_failed`, `failed`), 계산 실패(`n_errors`, `errors`)가 있습니다. 기록 줄 `[점수표]`, `[히어로] 끝`, `[평면 히어로] 끝`은 `불합격 없음, 계산 실패 1개 (hero.hack_exponent)`처럼 끝납니다(`Pipeline.ScorecardLogText`). 스튜디오는 계산 실패 항목을 숨기지 않고 '계산 실패' 표시와 경고를 띄웁니다. 입력이 없어 건너뛴 항목(`건너뜀: 없는 입력 …`)만 숨깁니다.
@@ -1680,25 +1680,25 @@ z_init이 없으면 z_outlet + (출구까지 대원 거리 × 1e-3) + 10 m·fbm�
 
 | 명령 | 하는 일 |
 |---|---|
-| `uv run bpcg planet --profile laptop --out out/earth` | 1~4단계, L0 묶음, 면 텍스처, 점수표 |
-| `uv run bpcg hero --from out/earth` | 히어로 L2 (L0 경계조건). 행성 묶음의 설정을 그대로 쓰고, `--set` 은 `hero.` 로 시작하는 키만 받습니다. 예: `--set 'hero.site_lat_lon_deg=[8.39, -0.92]'` 는 행성을 다시 만들지 않고 히어로 자리만 옮깁니다 (`Runs.HeroConfig`) |
-| `uv run bpcg hero --flat --out out/flat` | 평면 히어로 (가짜 경계조건) |
-| `uv run bpcg bake --hero out/earth/hero --engine` | 회랑 굽기, 옆에 행성 묶음이 있으면 지구본(`globe/`)도. 그 행성이 히어로를 만든 행성이 아니면 굽기 전에 멈춤(11장 '실행 폴더'). `engine/baked/`에도 씀. `--set detail.*`, `--no-globe` |
-| `uv run bpcg all --profile tiny --out out/tiny` | 전부 한 번 |
-| `uv run bpcg planet --planet small10 --profile laptop --out out/small10` | 반지름 10 km 작은 행성의 1~4단계 (아래 '작은 행성 설정') |
-| `uv run bpcg noise --profile tiny --seed 0` | 노이즈 비교본: 같은 행성 설정·프로필·시드의 행성 전체를 1~4단계 없이 노이즈만으로 만들어 B-PCG와 같은 꼴의 `corridor/`·`globe/` 를 씀 (기본 `out/<행성 이름>-noise`). `--set noise.*`, `--engine` ([noise_world.md](noise_world.md)) |
+| `uv run gaia planet --profile laptop --out out/earth` | 1~4단계, L0 묶음, 면 텍스처, 점수표 |
+| `uv run gaia hero --from out/earth` | 히어로 L2 (L0 경계조건). 행성 묶음의 설정을 그대로 쓰고, `--set` 은 `hero.` 로 시작하는 키만 받습니다. 예: `--set 'hero.site_lat_lon_deg=[8.39, -0.92]'` 는 행성을 다시 만들지 않고 히어로 자리만 옮깁니다 (`Runs.HeroConfig`) |
+| `uv run gaia hero --flat --out out/flat` | 평면 히어로 (가짜 경계조건) |
+| `uv run gaia bake --hero out/earth/hero --engine` | 회랑 굽기, 옆에 행성 묶음이 있으면 지구본(`globe/`)도. 그 행성이 히어로를 만든 행성이 아니면 굽기 전에 멈춤(11장 '실행 폴더'). `engine/baked/`에도 씀. `--set detail.*`, `--no-globe` |
+| `uv run gaia all --profile tiny --out out/tiny` | 전부 한 번 |
+| `uv run gaia planet --planet small10 --profile laptop --out out/small10` | 반지름 10 km 작은 행성의 1~4단계 (아래 '작은 행성 설정') |
+| `uv run gaia noise --profile tiny --seed 0` | 노이즈 비교본: 같은 행성 설정·프로필·시드의 행성 전체를 1~4단계 없이 노이즈만으로 만들어 Gaia와 같은 꼴의 `corridor/`·`globe/` 를 씀 (기본 `out/<행성 이름>-noise`). `--set noise.*`, `--engine` ([noise_world.md](noise_world.md)) |
 
 **명령줄이 멈추거나 바꾸는 경우.**
 
-- 설정 값이나 입력 파일이 틀려 생기는 예외(`ArgumentException`, `InvalidDataException`, `InvalidOperationException`, `KeyNotFoundException`, `FormatException`, `TomlDecodeException`, `JsonException`, `IOException`, `UnauthorizedAccessException`)는 메시지 한 줄과 오류가 난 함수를 적은 줄을 찍고, 종료 코드 1로 끝납니다. 예: `  (오류가 난 곳: Bpcg.Landscape.Solver.ReadLawParams)`. 그 밖의 예외(널 참조처럼 코드 결함으로 나는 예외)는 .NET의 스택 추적(오류가 나기까지 거친 함수 호출 목록)을 그대로 찍습니다.
+- 설정 값이나 입력 파일이 틀려 생기는 예외(`ArgumentException`, `InvalidDataException`, `InvalidOperationException`, `KeyNotFoundException`, `FormatException`, `TomlDecodeException`, `JsonException`, `IOException`, `UnauthorizedAccessException`)는 메시지 한 줄과 오류가 난 함수를 적은 줄을 찍고, 종료 코드 1로 끝납니다. 예: `  (오류가 난 곳: Gaia.Landscape.Solver.ReadLawParams)`. 그 밖의 예외(널 참조처럼 코드 결함으로 나는 예외)는 .NET의 스택 추적(오류가 나기까지 거친 함수 호출 목록)을 그대로 찍습니다.
 - 명령줄 사용법이 틀리면(모르는 명령이나 옵션, 값이 빠진 옵션, 정수가 아닌 시드 등) 사용법과 오류를 찍고 종료 코드 2로 끝납니다. 값을 받지 않는 옵션 `--flat`, `--engine`, `--no-globe`에 `--flat=false`처럼 값을 붙여도 그렇습니다. 옵션을 끄려면 빼야 합니다. 설정 파일이나 묶음을 찾지 못하는 경우처럼 명령줄이 미리 알아챈 오류는 메시지만 찍고 종료 코드 1로 끝납니다.
 - `--planet`에 TOML 파일 경로를 주고 `--out`을 빼면, 결과를 `out/<확장자를 뺀 파일 이름>/`에 씁니다. 예: `--planet configs/planets/mars.toml`이면 `out/mars/`입니다.
-- `bpcg compare --help`와 `bpcg figures --help`는 사용법을 찍고 끝납니다. `-h`나 첫 낱말 `help`도 같습니다.
-- `bpcg hero --from`은 행성 묶음의 행성·프로필·시드로 히어로를 만듭니다. 명령줄에 준 `--planet`, `--profile`, `--seed`가 묶음과 다르면, 다른 값을 적은 메시지를 찍고 멈춥니다(`Program.CheckFromBundle`). 다른 행성·프로필·시드로 만들려면 `bpcg all`을 씁니다.
+- `gaia compare --help`와 `gaia figures --help`는 사용법을 찍고 끝납니다. `-h`나 첫 낱말 `help`도 같습니다.
+- `gaia hero --from`은 행성 묶음의 행성·프로필·시드로 히어로를 만듭니다. 명령줄에 준 `--planet`, `--profile`, `--seed`가 묶음과 다르면, 다른 값을 적은 메시지를 찍고 멈춥니다(`Program.CheckFromBundle`). 다른 행성·프로필·시드로 만들려면 `gaia all`을 씁니다.
 - 같은 실행 폴더를 다시 쓰면, 이번 실행과 이어지지 않는 지난 단계 폴더를 지우거나, 다른 실행의 행성 묶음 옆에 쓰지 않고 멈춥니다. 규칙과 기록 줄은 11장 '실행 폴더'에 있습니다.
-- `bpcg all`은 행성에 히어로 자리가 없을 때만 평면 히어로로 바꿉니다(`NoHeroSiteException`). 자리가 없는 경우는 셋입니다: 후보 칸이 하나도 없을 때(9장), 고른 중심 L0 칸에서 물이 흘러 나갈 이웃이 없을 때(그 칸이 출구), 출구 자리의 L0 고도가 NaN일 때. 그 밖의 오류는 메시지를 찍고 실행을 멈춥니다.
+- `gaia all`은 행성에 히어로 자리가 없을 때만 평면 히어로로 바꿉니다(`NoHeroSiteException`). 자리가 없는 경우는 셋입니다: 후보 칸이 하나도 없을 때(9장), 고른 중심 L0 칸에서 물이 흘러 나갈 이웃이 없을 때(그 칸이 출구), 출구 자리의 L0 고도가 NaN일 때. 그 밖의 오류는 메시지를 찍고 실행을 멈춥니다.
 
-C#의 입구 함수는 `src/Bpcg/Pipeline.cs`의 `Pipeline.GeneratePlanet(cfg)`, `Pipeline.GenerateHero(cfg, planet = null)`입니다(Python 판 `bpcg/pipeline.py`의 `generate_planet(cfg)`, `generate_hero(cfg, planet=None)`). 명령줄과 엔진이 함께 쓰는 실행 순서는 `src/Bpcg/Runs.cs`(`Runs.All` 등)에 있습니다.
+C#의 입구 함수는 `src/Gaia/Pipeline.cs`의 `Pipeline.GeneratePlanet(cfg)`, `Pipeline.GenerateHero(cfg, planet = null)`입니다(Python 판 `gaia/pipeline.py`의 `generate_planet(cfg)`, `generate_hero(cfg, planet=None)`). 명령줄과 엔진이 함께 쓰는 실행 순서는 `src/Gaia/Runs.cs`(`Runs.All` 등)에 있습니다.
 
 굽기는 `Pipeline`에 함수가 없습니다. `Runs.RunBake(heroDir, outDir, engineDir, log)`가 히어로 묶음을 읽어 `Corridor.BakeCorridor`를 부릅니다. 옛 문서의 `bake(hero, cfg, out_dir, engine_dir)`는 Python 판 코드에도 없었습니다([csharp_port.md](csharp_port.md) 6장 pipeline·cli).
 
@@ -1764,7 +1764,7 @@ C#의 입구 함수는 `src/Bpcg/Pipeline.cs`의 `Pipeline.GeneratePlanet(cfg)`,
 
 방향을 바꾸는 문턱을 키워도 거의 줄지 않고, 산비탈 항을 줄이면 44% 줄었습니다(물의 부피로 해수면을 정하던 때의 설정으로 잰 값). 묶인 칸도 묶인 방향을 따라 경사 법칙을 그대로 지키므로 지형이 법칙과 어긋나지는 않습니다. 다만 그 칸의 물길은 가장 가파른 이웃이 아닐 수 있습니다. 솔버는 고치지 않았습니다.
 
-**쓸 수 있는 범위.** 이 설정은 행성 단계(`bpcg planet`)에 맞춰 정했습니다. 히어로 유역의 크기는 프로필이 정하는데, laptop 프로필의 한 변 32 km는 이 행성의 둘레(63 km)에 비해 너무 큽니다. 히어로 단계까지 돌릴 때는 `uv run bpcg all --planet small10 --profile laptop --set profile.hero.size_m=4000 --set profile.corridor.length_m=3000`처럼 히어로 유역과 회랑을 줄입니다. 땅속으로 사라지는 개울(8.5)은 히어로 단계에서만 계산합니다. 이 행성의 지형 통계는 지구와 비교하는 근거로 쓰지 않습니다.
+**쓸 수 있는 범위.** 이 설정은 행성 단계(`gaia planet`)에 맞춰 정했습니다. 히어로 유역의 크기는 프로필이 정하는데, laptop 프로필의 한 변 32 km는 이 행성의 둘레(63 km)에 비해 너무 큽니다. 히어로 단계까지 돌릴 때는 `uv run gaia all --planet small10 --profile laptop --set profile.hero.size_m=4000 --set profile.corridor.length_m=3000`처럼 히어로 유역과 회랑을 줄입니다. 땅속으로 사라지는 개울(8.5)은 히어로 단계에서만 계산합니다. 이 행성의 지형 통계는 지구와 비교하는 근거로 쓰지 않습니다.
 
 ## 14. 아직 해결하지 못한 문제 (설계도 5장 18번 포함)
 

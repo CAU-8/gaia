@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 창 크기와 화면 글자·패널(HUD) 크기.

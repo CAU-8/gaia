@@ -4,24 +4,24 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
-using Bpcg.Core;
-using Bpcg.NoiseWorld;
+using Gaia.Core;
+using Gaia.NoiseWorld;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 처음 화면 (scenes/start.tscn). 행성 설정·프로필·시드를 골라 행성을 만들고, 지난 결과를 엽니다.
 /// </summary>
 /// <remarks>
-/// '만들기'를 누르면 Bpcg 라이브러리의 <see cref="Runs.All"/> (행성 → 히어로 → 회랑 굽기 → 지구본)을 주 스레드 밖에서
+/// '만들기'를 누르면 Gaia 라이브러리의 <see cref="Runs.All"/> (행성 → 히어로 → 회랑 굽기 → 지구본)을 주 스레드 밖에서
 /// 돌려 user://runs/&lt;날짜-시각&gt;-&lt;프로필&gt;-s&lt;시드&gt;/ 에 씁니다. 기록 줄은 화면 아래에 쌓이고, 단계 표
 /// (<see cref="StageProgress"/>)로 진행률을 셉니다. 끝나면 <see cref="BakedPaths.RuntimeDir"/> 를 그 실행의 회랑 폴더로 두고
 /// 회랑 장면으로 갑니다. 명령줄에 <c>-- --baked-dir=&lt;폴더&gt;</c> 를 주면 처음 한 번만 이 화면을 건너뛰고 바로 회랑 장면을
 /// 엽니다. 명령줄 옵션(건너뛰기, --generate 등)은 이 실행에서 처음 화면이 처음 열릴 때만 따르므로, 회랑에서 N 으로
 /// 돌아오면 이 화면이 그대로 뜹니다 (<see cref="TakeCommandLine"/>).
 /// '만드는 방법'을 '노이즈 비교본'으로 고르면 같은 행성 설정·프로필·시드로 <see cref="NoiseRuns.All"/> 을 돌려
-/// &lt;날짜-시각&gt;-&lt;프로필&gt;-s&lt;시드&gt;-noise/ 에 씁니다. B-PCG 와 같은 파일 꼴이라 회랑·지구본 장면이 그대로 엽니다.
+/// &lt;날짜-시각&gt;-&lt;프로필&gt;-s&lt;시드&gt;-noise/ 에 씁니다. Gaia 와 같은 파일 꼴이라 회랑·지구본 장면이 그대로 엽니다.
 /// </remarks>
 public partial class StartMenu : Control
 {
@@ -104,8 +104,8 @@ public partial class StartMenu : Control
 
     /// <summary>
     /// 명령줄로 화면을 몹니다 (시험·자동 실행): <c>-- --generate [--planet=earth] [--profile=tiny] [--seed=0] [--flat]
-    /// [--noise] [--quit-when-done]</c>. --noise 는 '만드는 방법'을 노이즈 비교본으로 고릅니다. --quit-when-done 이면 끝나고 'BPCG_GENERATE_OK &lt;실행 폴더&gt;' 또는
-    /// 'BPCG_GENERATE_FAIL: &lt;까닭&gt;' 을 찍고 종료 코드 0/1 로 끝냅니다.
+    /// [--noise] [--quit-when-done]</c>. --noise 는 '만드는 방법'을 노이즈 비교본으로 고릅니다. --quit-when-done 이면 끝나고 'GAIA_GENERATE_OK &lt;실행 폴더&gt;' 또는
+    /// 'GAIA_GENERATE_FAIL: &lt;까닭&gt;' 을 찍고 종료 코드 0/1 로 끝냅니다.
     /// </summary>
     private void ApplyCommandLine()
     {
@@ -147,8 +147,8 @@ public partial class StartMenu : Control
             StartGeneration();
             if (_task is null && _quitWhenDone)
             {
-                GD.Print("BPCG_GENERATE_FAIL: 생성을 시작하지 못했습니다. 설정 폴더(configs)를 찾지 못했습니다. "
-                    + "저장소의 configs 폴더 경로를 환경 변수 BPCG_CONFIGS 에 넣으세요");
+                GD.Print("GAIA_GENERATE_FAIL: 생성을 시작하지 못했습니다. 설정 폴더(configs)를 찾지 못했습니다. "
+                    + "저장소의 configs 폴더 경로를 환경 변수 GAIA_CONFIGS 에 넣으세요");
                 GetTree().Quit(1);
             }
         }
@@ -241,7 +241,7 @@ public partial class StartMenu : Control
             _stages = null;
             if (_quitWhenDone)
             {
-                GD.Print($"BPCG_GENERATE_FAIL: {e.Message}");
+                GD.Print($"GAIA_GENERATE_FAIL: {e.Message}");
                 GetTree().Quit(1);
             }
             return;
@@ -257,7 +257,7 @@ public partial class StartMenu : Control
             + "회랑 장면에서 M을 누르면 지구본으로 갑니다 (평면 히어로는 지구본 없음)");
         if (_quitWhenDone)
         {
-            GD.Print($"BPCG_GENERATE_OK {runDir}");
+            GD.Print($"GAIA_GENERATE_OK {runDir}");
             GetTree().Quit(0);
             return;
         }
@@ -351,7 +351,7 @@ public partial class StartMenu : Control
     }
 
     // '만드는 방법' 목록의 번호.
-    private const int MethodBpcg = 0;
+    private const int MethodGaia = 0;
     private const int MethodNoise = 1;
 
     // 노이즈 비교본은 행성 전체를 노이즈로 만들므로 '평면 히어로'를 고를 수 없습니다.
@@ -407,7 +407,7 @@ public partial class StartMenu : Control
         margin.AddChild(root);
 
         Label title = Ui.Label(26);
-        title.Text = "B-PCG · 행성 만들기";
+        title.Text = "Gaia · 행성 만들기";
         root.AddChild(title);
         Label sub = Ui.Label(Ui.FontSize - 1);
         sub.Text = "판이 땅을 밀어 올리고 비와 강이 깎아 만든, 지구 크기의 행성을 만듭니다.\n"
@@ -460,10 +460,10 @@ public partial class StartMenu : Control
         {
             FocusMode = FocusModeEnum.None,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TooltipText = "B-PCG 는 판·비·강을 계산해 만듭니다. 노이즈 비교본은 같은 크기·시드의 행성을 오늘날 게임처럼 노이즈만으로 "
+            TooltipText = "Gaia 는 판·비·강을 계산해 만듭니다. 노이즈 비교본은 같은 크기·시드의 행성을 오늘날 게임처럼 노이즈만으로 "
                 + "만들어, 두 결과를 같은 화면에서 비교하게 합니다",
         };
-        _method.AddItem("B-PCG (판·비·강 계산)", MethodBpcg);
+        _method.AddItem("Gaia (판·비·강 계산)", MethodGaia);
         _method.AddItem("노이즈 비교본 (오늘날 게임 방식)", MethodNoise);
         _method.ItemSelected += OnMethodSelected;
         grid.AddChild(_method);

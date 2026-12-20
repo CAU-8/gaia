@@ -1,8 +1,8 @@
-"""시험 도우미: C# 콘솔(src/Bpcg.Cli)을 돌리고 그 결과 묶음을 numpy 로 읽습니다.
+"""시험 도우미: C# 콘솔(src/Gaia.Cli)을 돌리고 그 결과 묶음을 numpy 로 읽습니다.
 
 생성기는 C# 입니다. Python 시험은 C# 콘솔이 쓴 결과 파일(묶음 manifest·필드 .npy·graph.npz·
 회랑 .bin·지구본)을 읽어 불변식을 봅니다. 함수 하나하나를 손으로 만든 입력으로 보는 대조 시험은
-tests/Bpcg.Tests (C#, golden 자료와 비교) 에 있습니다.
+tests/Gaia.Tests (C#, golden 자료와 비교) 에 있습니다.
 """
 
 import json
@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-from bpcg_studio.csharp import cli_command, ensure_built
-from bpcg_studio.paths import CONFIGS, ROOT
+from gaia_studio.csharp import cli_command, ensure_built
+from gaia_studio.paths import CONFIGS, ROOT
 
 CLI_TIMEOUT_S = 900
 R_EARTH_M = 6_371_000.0
@@ -44,7 +44,7 @@ def run_cli(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     )
     if check:
         tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-30:])
-        assert proc.returncode == 0, f"bpcg {' '.join(map(str, args))} 실패:\n{tail}"
+        assert proc.returncode == 0, f"gaia {' '.join(map(str, args))} 실패:\n{tail}"
     return proc
 
 
@@ -120,7 +120,7 @@ def read_json(path: Path) -> dict:
 def load_bundle(path: Path) -> Bundle:
     path = Path(path)
     man = read_json(path / "manifest.json")
-    assert man["format"] == "bpcg-bundle", man.get("format")
+    assert man["format"] == "gaia-bundle", man.get("format")
     g = man["graph"]
     with np.load(path / g["file"], allow_pickle=False) as npz:
         pos, nbr, dist, area = (np.array(npz[k]) for k in ("pos", "nbr", "dist", "area"))
@@ -197,7 +197,7 @@ def rock_at(bundle: Bundle, z: np.ndarray) -> np.ndarray:
 
 def load_config_dict(planet: str = "earth", profile: str = "tiny") -> dict:
     """configs 의 행성·프로필 TOML 을 합친 dict (스튜디오 설정 읽기와 같은 규칙)."""
-    from bpcg_studio.config import load_config
+    from gaia_studio.config import load_config
 
     return load_config(planet, profile).as_dict()
 

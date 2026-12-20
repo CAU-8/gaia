@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 동굴 메시(caves.glb)에 걷기용 충돌체를 붙입니다. 걷는 플레이어가 동굴 바닥에 서고 벽에 막히게 합니다.

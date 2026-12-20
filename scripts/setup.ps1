@@ -1,4 +1,4 @@
-﻿# B-PCG 개발 환경 설치 스크립트 (Windows). macOS, Linux 는 scripts/setup.sh 를 씁니다.
+﻿# Gaia 개발 환경 설치 스크립트 (Windows). macOS, Linux 는 scripts/setup.sh 를 씁니다.
 #
 # 저장소 폴더의 PowerShell 에서:
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Help
@@ -55,7 +55,7 @@ function Die([string]$Message) {
 }
 function Show-Usage {
     Write-Host @'
-B-PCG 개발 환경 설치 (Windows)
+Gaia 개발 환경 설치 (Windows)
 
 쓰는 법 (저장소 폴더에서): powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [옵션...]
 
@@ -166,7 +166,7 @@ try {
     $LongPaths = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction Stop).LongPathsEnabled
 } catch { }
 if ($LongPaths -ne 1) {
-    Warn '긴 경로(260자 넘음) 지원이 꺼져 있습니다. 저장소를 C:\src\b-pcg 처럼 짧은 곳에 두거나,'
+    Warn '긴 경로(260자 넘음) 지원이 꺼져 있습니다. 저장소를 C:\src\gaia 처럼 짧은 곳에 두거나,'
     Write-Host '       관리자 PowerShell 에서 한 번 실행하세요 (재부팅 필요할 수 있음):'
     Write-Host '       New-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force'
 }
@@ -181,7 +181,7 @@ if (-not (Test-Tool 'curl.exe')) {
 }
 Say "$(& git --version), curl.exe 확인"
 
-# .NET 10 SDK: 생성기(src\Bpcg)·콘솔·엔진(engine\)이 C# 입니다. 시스템에 설치하도록 안내만 합니다
+# .NET 10 SDK: 생성기(src\Gaia)·콘솔·엔진(engine\)이 C# 입니다. 시스템에 설치하도록 안내만 합니다
 # (탐색기에서 연 Godot 편집기도 SDK 를 찾게 하려는 것, docs\csharp_port.md 1장).
 $DotnetSdk = $null
 if (Test-Tool 'dotnet') {
@@ -203,7 +203,7 @@ function Install-Uv {
         $target = 'x86_64-pc-windows-msvc'; $sha = $UvShaWin64
     }
     $url = "$UvUrlBase/uv-$target.zip"
-    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('bpcg-uv-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('gaia-uv-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $zipPath = Join-Path $tmp 'uv.zip'
     Say "uv $UvVersion 받기: $url"
@@ -301,7 +301,7 @@ function Get-GodotVersion([string]$Exe) {
         $consoleExe = $Exe -replace '\.exe$', '_console.exe'
         if (Test-Path -LiteralPath $consoleExe -PathType Leaf) { $Exe = $consoleExe }
     }
-    $tmpHome = Join-Path ([System.IO.Path]::GetTempPath()) ('bpcg-godot-home-' + [guid]::NewGuid().ToString('N'))
+    $tmpHome = Join-Path ([System.IO.Path]::GetTempPath()) ('gaia-godot-home-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
     $saved = @{ HOME = $env:HOME; APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA }
     $oldPref = $ErrorActionPreference
@@ -432,8 +432,8 @@ Write-Host ''
 Write-Host '다음 단계'
 Write-Host '  - 가상환경을 켤(activate) 필요가 없습니다. 명령 앞에 uv run 을 붙이면 저장소의 .venv 로 돌아갑니다.'
 Write-Host '  - 빠른 테스트:      uv run pytest -m "not slow"   (C# 콘솔을 빌드해 결과를 봄, .NET 10 SDK 필요)'
-Write-Host '  - C# 빌드·시험:     dotnet build Bpcg.slnx   그리고   dotnet test --solution Bpcg.slnx'
-Write-Host '  - 행성 만들기:      uv run bpcg all --profile tiny   (C# 콘솔로 넘김)   ·   스튜디오: uv run bpcg studio'
+Write-Host '  - C# 빌드·시험:     dotnet build Gaia.slnx   그리고   dotnet test --solution Gaia.slnx'
+Write-Host '  - 행성 만들기:      uv run gaia all --profile tiny   (C# 콘솔로 넘김)   ·   스튜디오: uv run gaia studio'
 Write-Host '  - 린트와 서식:      uv run ruff check .   그리고   uv run ruff format .'
 Write-Host '  - 점검만 다시:      powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Check'
 if ($GodotFound) {

@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace Bpcg.Engine;
+namespace Gaia.Engine;
 
 /// <summary>
 /// 구운 파일 폴더(회랑 폴더)를 정합니다.

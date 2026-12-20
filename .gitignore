@@ -49,11 +49,11 @@ out/
 !tests/golden/data/**/*.npz
 !tests/golden/data/**/*.npy
 
-# --- C# (src/Bpcg*, tests/Bpcg.Tests; engine 은 .godot/mono 에 빌드) ---
-/src/Bpcg*/bin/
-/src/Bpcg*/obj/
-/tests/Bpcg.Tests/bin/
-/tests/Bpcg.Tests/obj/
+# --- C# (src/Gaia*, tests/Gaia.Tests; engine 은 .godot/mono 에 빌드) ---
+/src/Gaia*/bin/
+/src/Gaia*/obj/
+/tests/Gaia.Tests/bin/
+/tests/Gaia.Tests/obj/
 TestResults/
 *.user
 *.binlog
