@@ -23,7 +23,7 @@ public partial class GlobeHud : CanvasLayer
     [Signal]
     public delegate void HeroRequestedEventHandler();
 
-    /// <summary>패널의 'N 처음 화면' 버튼.</summary>
+    /// <summary>패널의 'N 시작 화면' 버튼.</summary>
     [Signal]
     public delegate void StartRequestedEventHandler();
 
@@ -42,20 +42,20 @@ public partial class GlobeHud : CanvasLayer
 
     /// <summary>자료 폴더에 globe.json 이 없을 때의 알림.</summary>
     public const string MissingText =
-        "지구본 자료가 없습니다. N을 눌러 처음 화면에서 행성을 만들면 지구본도 함께 만듭니다. "
+        "지구본 자료가 없습니다. N을 눌러 시작 화면에서 행성을 만들면 지구본도 함께 만듭니다. "
         + "명령줄에서는 uv run gaia all 이 지구본까지 만듭니다. 평면 히어로나 bake --no-globe 로 만든 결과에는 지구본이 없습니다.";
 
     /// <summary>globe.json 은 있는데 형식이 틀리거나 파일이 모자랄 때의 알림.</summary>
     public const string BrokenText =
         "지구본 자료를 읽지 못했습니다. globe 폴더의 파일이 잘못됐거나 서로 크기가 맞지 않습니다. "
-        + "N을 눌러 처음 화면에서 행성을 다시 만드세요.";
+        + "N을 눌러 시작 화면에서 행성을 다시 만드세요.";
 
     public const string HelpText = """
         [왼쪽 끌기] 지구본 돌리기    [휠] 확대·축소    [Space] 자동 회전    [F] 히어로 유역으로
         [1~9] 레이어 고르기 (10번째부터 패널에서)    [R] 강    [Shift+R] 그릴 강 등급 바꾸기    [K] 호수
         [L] 경위선 (15° 간격)    [G] 그늘·대기 빛 (꾸밈)    [ [ · ] ] 고도 과장 줄이기·늘리기
         [클릭] 그 자리 값 모두 고정    [Esc] 고정 풀기    [Tab] 패널 숨기기    [H] 도움말 숨기기
-        [M] 회랑으로 들어가 걷기    [N] 처음 화면 (새 행성 만들기)    [-·=] 글자·패널 작게·크게
+        [M] 회랑으로 들어가 걷기    [N] 시작 화면 (새 행성 만들기)    [-·=] 글자·패널 작게·크게
         """;
 
     /// <summary>그늘·대기 빛 설명 (패널).</summary>
@@ -265,7 +265,7 @@ public partial class GlobeHud : CanvasLayer
         Button corridor = Ui.Button("M  회랑으로 들어가기 (걷는 장면)");
         corridor.Pressed += () => EmitSignal(SignalName.CorridorRequested);
         _rows.AddChild(corridor);
-        Button start = Ui.Button("N  처음 화면으로 (새 행성 만들기)");
+        Button start = Ui.Button("N  시작 화면으로 (새 행성 만들기)");
         start.Pressed += () => EmitSignal(SignalName.StartRequested);
         _rows.AddChild(start);
 
@@ -285,7 +285,7 @@ public partial class GlobeHud : CanvasLayer
         _missing.Text = (missing ? MissingText : BrokenText) + "\n\n까닭: " + reason;
         _missing.Visible = true;
         _status.Text = (missing ? "지구본 자료 없음" : "지구본 자료를 읽지 못함")
-            + " · M을 누르면 회랑으로, N을 누르면 처음 화면으로 갑니다";
+            + " · M을 누르면 회랑으로, N을 누르면 시작 화면으로 갑니다";
     }
 
     /// <summary>버튼 상태와 고도 과장·강 등급 글을 지구본 상태에 맞춥니다 (신호를 다시 내지 않음).</summary>
@@ -381,7 +381,7 @@ public partial class GlobeHud : CanvasLayer
 
     public CheckButton? ShadingButton() => _shadingButton;
 
-    /// <summary>범례의 넓이 몫 잣대 글 (보이지 않으면 빈 글, 검사용).</summary>
+    /// <summary>범례의 넓이 몫 기준 글 (보이지 않으면 빈 글, 검사용).</summary>
     public string LegendAreaNote() => _areaNote.Visible ? _areaNote.Text : "";
 
     /// <summary>마우스 자리 읽기: 위도·경도, 고도, 고른 레이어 값, 그 칸의 강·호수.</summary>
@@ -730,7 +730,7 @@ public partial class GlobeHud : CanvasLayer
         {
             parts.Add(desc);
         }
-        // 칸 크기는 globe.json 의 설명과 같은 잣대(면 가운데 칸 한 변 = 2πR / 4N)입니다.
+        // 칸 크기는 globe.json 의 설명과 같은 기준(면 가운데 칸 한 변 = 2πR / 4N)입니다.
         double cellKm = data.RadiusM * (Math.PI / 2.0) / data.FaceRes / 1000.0;
         var facts = new List<string>();
         if (Json.Get(data.Meta, "seed") is object seed)

@@ -13,7 +13,7 @@ namespace Gaia.Bake;
 
 /// <summary>
 /// Gaia 가 아닌 방법으로 만든 행성을 구울 때 globe.json 에 적는 만든 방법(generator), 제목(title), 설명(description).
-/// Layers 는 레이어 이름(필드·덧그림의 name) → (무엇인가, 읽는 법). Gaia 계산을 전제로 쓴 기본 설명을 바꿉니다. 읽는 법이 null 이면 그대로 둡니다.
+/// Layers 는 레이어 이름(필드·오버레이의 name) → (무엇인가, 읽는 법). Gaia 계산을 전제로 쓴 기본 설명을 바꿉니다. 읽는 법이 null 이면 그대로 둡니다.
 /// </summary>
 public sealed record GlobeGenerator(
     string Name, string Title, string Description, IReadOnlyDictionary<string, (string Description, string? HowToRead)>? Layers = null);
@@ -418,11 +418,11 @@ public static class Globe
     }
 
     /// <summary>
-    /// 히어로 묶음 목차(manifest.json)에서 지구본에 표시할 히어로 자리를 찾습니다. 행성 위 자리가 없는 평면 히어로면 null.
+    /// 히어로 번들 매니페스트(manifest.json)에서 지구본에 표시할 히어로 자리를 찾습니다. 행성 위 자리가 없는 평면 히어로면 null.
     /// </summary>
     /// <remarks>
     /// 실행 폴더의 corridor/manifest.json 은 읽지 않습니다. bake --out 으로 회랑을 다른 곳에 구우면, 실행 폴더에는 다른 히어로로
-    /// 구운 지난 회랑이 남아 있을 수 있기 때문입니다. 회랑 목차의 hero_center_unit 도 이 묶음의 site.center_unit 을 옮긴 값이라
+    /// 구운 지난 회랑이 남아 있을 수 있기 때문입니다. 회랑 매니페스트의 hero_center_unit 도 이 번들의 site.center_unit 을 옮긴 값이라
     /// 표시 자리는 같습니다.
     /// </remarks>
     public static OrderedDictionary<string, object?>? HeroFromBundle(OrderedDictionary<string, object?> heroManifest)
@@ -1271,7 +1271,7 @@ public static class Globe
         (List<OrderedDictionary<string, object?>> ovEntries, List<Array> ovArrays) = BuildOverlays(fields, rs, cfg);
         float[] corners = rs.Corners(fields.GetFloat64(zName), bases);
         sec["resample"] = Seconds(t);
-        log?.Invoke($"[지구본] 필드 {entries.Count}개, 덧그림 {ovEntries.Count}개, 꼭짓점 고도를 만들었습니다: {sec["resample"]:F2} s");
+        log?.Invoke($"[지구본] 필드 {entries.Count}개, 오버레이 {ovEntries.Count}개, 꼭짓점 고도를 만들었습니다: {sec["resample"]:F2} s");
 
         var shape = new List<object?> { 6L, (long)res, (long)res };
         foreach (OrderedDictionary<string, object?> e in entries.Concat(ovEntries))
@@ -1353,7 +1353,7 @@ public static class Globe
             ["title"] = "행성 지구본",
             ["description"] = "생성한 행성 전체를 지구본처럼 돌려 보기 위한 자료입니다. 큐브스피어 면 6개를 "
                 + $"면마다 {res}×{res} 칸으로 나눠 칸마다 지형·판·기후·물·지질·동굴 값을 담았습니다. "
-                + $"원래 계산은 면당 {nL0}칸(L0)에서 했습니다. 칸 크기를 같은 잣대(면 가운데 칸 "
+                + $"원래 계산은 면당 {nL0}칸(L0)에서 했습니다. 칸 크기를 같은 기준(면 가운데 칸 "
                 + $"한 변)로 재면 L0 칸은 약 {l0Km:F1} km, 지구본 칸은 약 {globeKm:F1} km 입니다. "
                 + "구의 높낮이는 꼭짓점 고도로 만들고, 색은 고른 필드로 칠합니다.",
             ["frame"] = FrameEntry(rotation),

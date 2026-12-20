@@ -1,9 +1,9 @@
-"""스튜디오에서 Godot 로 보기: Godot .NET 판 찾기, 회랑 파일 복사, C# 빌드·가져오기(import), 실행.
+"""스튜디오에서 Godot로 보기: Godot .NET 버전 찾기, 회랑 파일 복사, C# 빌드·가져오기(import), 실행.
 
 엔진(engine/)은 Godot 4.7.2 .NET(C#) 프로젝트입니다. 표준판으로는 열리지 않습니다.
 
-순서 (사용자가 'Godot로 보기' 나 '편집기로 열기' 를 눌렀을 때만)
-1. find_godot: tests/test_engine.py 와 같은 후보에서 Godot 4.7.2 .NET 판을 찾습니다.
+순서 (사용자가 'Godot로 보기'나 '편집기로 열기'를 눌렀을 때만)
+1. find_godot: tests/test_engine.py와 같은 후보에서 Godot 4.7.2 .NET 버전을 찾습니다.
    버전은 `--headless --version` 을 임시 HOME 으로 돌려 확인합니다 (`.mono.` 가 있어야 함).
 2. install_corridor: 실행의 corridor/manifest.json 이 적은 파일 + manifest.json 을 engine/baked/ 로
    복사합니다. 이전 실행에만 있던 회랑 파일(예: 동굴이 없어 빠진 caves.glb)은 지우고,
@@ -13,7 +13,7 @@
 3. build_engine: `dotnet build engine/Gaia.Engine.csproj` 로 게임 어셈블리를 빌드합니다
    (편집기 없이 띄우는 '보기' 는 빌드해 둔 어셈블리를 읽음).
    import_project: `Godot --headless --path engine --import` 를 임시 HOME 으로 돌립니다.
-4. launch: `Godot --path engine res://scenes/main.tscn` (보기, 처음 화면을 건너뛰고 회랑 장면)
+4. launch: `Godot --path engine res://scenes/main.tscn` (보기, 시작 화면을 건너뛰고 회랑 장면)
    또는 `Godot --path engine -e` (편집기) 를 사용자 환경 그대로 따로 띄웁니다. 편집기는 사용자
    설정을 써야 하므로 이 단계만 HOME 을 바꾸지 않습니다. 환경에는 .NET 런타임 설정 두 개
    (RUNTIME_ENV) 만 더합니다.
@@ -46,7 +46,7 @@ from gaia_studio.paths import OUT, ROOT
 GODOT_VERSION = "4.7.2"
 ENGINE = ROOT / "engine"
 ENGINE_PROJECT = ENGINE / "Gaia.Engine.csproj"
-CORRIDOR_SCENE = "res://scenes/main.tscn"  # '보기' 는 처음 화면(start.tscn) 대신 이 장면을 엶
+CORRIDOR_SCENE = "res://scenes/main.tscn"  # '보기'는 시작 화면(start.tscn) 대신 이 장면을 엶
 BUILD_TIMEOUT_S = 900
 BAKED = ENGINE / "baked"
 MARKER = "studio_run.json"
@@ -76,7 +76,7 @@ class GodotError(Exception):
 
 
 def candidates() -> list[Path]:
-    """Godot .NET 판 실행 파일 후보 (tests/test_engine.py 와 같은 순서)."""
+    """Godot .NET 버전 실행 파일 후보 (tests/test_engine.py와 같은 순서)."""
     paths = []
     if env := os.environ.get("GODOT_NET"):
         paths.append(Path(env))
@@ -95,7 +95,7 @@ def candidates() -> list[Path]:
 
 
 def is_net_version(version: str) -> bool:
-    """Godot 4.7.2 .NET 판의 버전 글인지 (예: 4.7.2.stable.mono.official.ed1daf0bf)."""
+    """Godot 4.7.2 .NET 버전의 버전 문자열인지 (예: 4.7.2.stable.mono.official.ed1daf0bf)."""
     return version.startswith(GODOT_VERSION) and ".mono." in version
 
 
@@ -161,7 +161,7 @@ def find_godot(paths: list[Path] | None = None, check_version: bool = False, ver
     """Godot 를 찾습니다.
 
     paths: 후보 (기본 candidates()). check_version: 버전이 GODOT_VERSION 으로 시작하는지 확인
-    (Godot 를 headless·임시 HOME 으로 한 번 돌림). version_fn: 시험용 버전 함수.
+    (Godot를 headless·임시 HOME으로 한 번 돌림). version_fn: 테스트용 버전 함수.
     반환 dict: ok, path, version, message, seen (확인한 후보와 버전).
     """
     version_fn = version_fn or godot_version
@@ -177,13 +177,13 @@ def find_godot(paths: list[Path] | None = None, check_version: bool = False, ver
             return {"ok": True, "path": str(p), "version": v, "message": "", "seen": seen}
         seen.append({"path": str(p), "version": v or "버전 확인 실패"})
     if seen:
-        msg = f"Godot {GODOT_VERSION} .NET 판이 아닙니다: " + ", ".join(
+        msg = f"Godot {GODOT_VERSION} .NET 버전이 아닙니다: " + ", ".join(
             f"{s['path']} ({s['version']})" for s in seen
         )
     else:
         msg = (
-            f"Godot {GODOT_VERSION} .NET 판을 찾지 못했습니다. engine/README.md 의 '준비' 대로 "
-            ".tools/godot-net/ 에 받거나 환경 변수 GODOT_NET 에 경로를 넣으세요."
+            f"Godot {GODOT_VERSION} .NET 버전을 찾지 못했습니다. engine/README.md의 '준비'대로 "
+            ".tools/godot-net/에 받거나 환경 변수 GODOT_NET에 경로를 넣으세요."
         )
     return {"ok": False, "path": None, "version": None, "message": msg, "seen": seen}
 
@@ -363,7 +363,7 @@ def globe_mismatch(corridor_manifest: dict, globe_dir: Path) -> str | None:
 
     반환: 맞거나 알 수 없으면 None, 다르면 알림 글.
 
-    회랑 목차의 parent(구운 히어로의 표지)와 globe.json 의 hero_bundle(지구본과 함께 구운 히어로의
+    회랑 매니페스트의 parent(구운 히어로의 표지)와 globe.json의 hero_bundle(함께 구운 히어로의
     표지)을 비교합니다. 둘 중 하나라도 이 기록을 적기 전에 구운 파일이면 비교하지 않습니다.
     """
     gm = _read_json(Path(globe_dir) / "globe.json")
@@ -419,7 +419,7 @@ def globe_files(globe_dir: Path) -> list[str]:
     try:
         meta = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise GodotError(f"지구본 목차를 읽지 못했습니다: {path} ({e})") from None
+        raise GodotError(f"지구본 매니페스트(globe.json)를 읽지 못했습니다: {path} ({e})") from None
     entries = list(meta.get("fields") or []) + list(meta.get("overlays") or [])
     names = [str(e.get("file", "")) for e in entries if isinstance(e, dict)]
     corners = meta.get("corners")

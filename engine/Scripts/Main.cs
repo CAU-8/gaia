@@ -15,7 +15,7 @@ namespace Gaia.Engine;
 /// (<see cref="CorridorFiles.Read"/>). 그동안 화면에는 진행 막대가 움직입니다. 다 읽으면 프레임마다 한 단계씩
 /// 노드를 만듭니다 (<see cref="BakedLayers.Build"/>). 끝나면 플레이어를 세우고 <see cref="IsLoaded"/> 가 true 가 되며
 /// CorridorReady 신호를 냅니다. 읽지 못한 파일은 화면의 '불러오기 문제' 상자에 나옵니다.
-/// 불러오는 동안에는 N(처음 화면), M(지구본), 화면 크기 키만 받고 플레이어는 멈춰 둡니다.
+/// 불러오는 동안에는 N(시작 화면), M(지구본), 화면 크기 키만 받고 플레이어는 멈춰 둡니다.
 /// 키는 <see cref="Hud.HelpText"/> 에 적혀 있습니다. 레이어 숫자 키(1~9, Shift, 0)는 여기서 직접 받습니다.
 /// 숫자는 패널 순서(<see cref="BakedLayers.LayerIds"/>)를 따릅니다. 구운 레이어가 다 있으면 1~8 입니다.
 /// </remarks>
@@ -65,7 +65,7 @@ public partial class Main : Node3D
     /// <summary>M 키로 가는 지구본 장면 (행성 전체).</summary>
     public const string GlobeScene = "res://scenes/globe.tscn";
 
-    /// <summary>N 키로 가는 처음 화면 (행성 만들기·지난 결과 열기).</summary>
+    /// <summary>N 키로 가는 시작 화면 (행성 만들기·지난 결과 열기).</summary>
     public const string StartScene = "res://scenes/start.tscn";
 
     private int _colorMode = 1;
@@ -310,7 +310,7 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>불러오는 동안 받는 키: N(처음 화면), M(지구본), 화면 크기(-, =).</summary>
+    /// <summary>불러오는 동안 받는 키: N(시작 화면), M(지구본), 화면 크기(-, =).</summary>
     private void LoadingInput(InputEvent @event)
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo)
@@ -362,7 +362,7 @@ public partial class Main : Node3D
         GetTree().ChangeSceneToFile(GlobeScene);
     }
 
-    /// <summary>처음 화면(행성 만들기·지난 결과)으로 갑니다.</summary>
+    /// <summary>시작 화면(행성 만들기·지난 결과)으로 갑니다.</summary>
     public void OpenStart()
     {
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -593,7 +593,7 @@ public partial class Main : Node3D
     public const string NoiseWorldLine = "노이즈 비교본: Gaia 와 비교하려고 판·침식·물의 흐름 계산 없이 노이즈만으로 만든 땅";
 
     /// <summary>
-    /// 지금 연 회랑이 노이즈 비교본(목차의 generator 가 "noise")인지. Gaia 가 구운 회랑에는 generator 가 없습니다.
+    /// 지금 연 회랑이 노이즈 비교본(매니페스트의 generator 가 "noise")인지. Gaia 가 구운 회랑에는 generator 가 없습니다.
     /// </summary>
     public bool IsNoiseWorld => Json.Str(Baked.Manifest, "generator", "") == Gaia.NoiseWorld.NoiseCorridor.Generator;
 

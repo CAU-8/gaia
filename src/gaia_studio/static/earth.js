@@ -98,13 +98,13 @@ function pctText(v) {
 function earthIntro(d) {
   const card = h("div", { class: "card earth-intro" });
   card.append(
-    h("div", { class: "card-head" }, h("h2", null, "진짜 지구와 얼마나 닮았나"), d.reference ? h("span", { class: "hint" }, `지구 기준 파일: ${d.reference.built} 에 만듦, 자료 ${d.reference.have.length}개`) : null),
+    h("div", { class: "card-head" }, h("h2", null, "진짜 지구와 얼마나 닮았나"), d.reference ? h("span", { class: "hint" }, `지구 기준 파일: ${d.reference.built}에 생성, 데이터 ${d.reference.have.length}종`) : null),
     h(
       "p",
       { class: "explain" },
-      "이 실행이 만든 행성과 강 유역을, 미리 받아 둔 진짜 지구 자료 일곱 가지(고도 ETOPO·GLO-90, 강수 CHELSA, 건조 지수, 하천 RiverATLAS, 침식률 OCTOPUS, 가봉 레이더 AfriSAR)와 ",
-      h("b", null, "같은 칸 크기, 같은 계산"),
-      "으로 잽니다. 지표마다 닮은 정도를 0~100 으로 적습니다(100 이면 같음).",
+      "이 실행이 만든 행성과 강 유역을, 미리 받아 둔 실제 지구 데이터 일곱 가지(고도 ETOPO·GLO-90, 강수 CHELSA, 건조 지수, 하천 RiverATLAS, 침식률 OCTOPUS, 가봉 레이더 AfriSAR)와 ",
+      h("b", null, "같은 칸 크기, 같은 계산식"),
+      "으로 비교합니다. 지표마다 유사도를 0~100으로 표시합니다(100이면 동일).",
     ),
   );
   if (!d.reference) {

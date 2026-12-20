@@ -806,7 +806,7 @@ public partial class BakedLayers : Node3D
 
     /// <summary>
     /// 다른 스레드가 해석해 둔 동굴 메시(caves.glb)로 장면을 만듭니다. 장면은 해석한 문서로 만들어야
-    /// 메시가 그릴 수 있는 꼴(ArrayMesh)로 바뀝니다.
+    /// 메시가 그릴 수 있는 형태(ArrayMesh)로 바뀝니다.
     /// </summary>
     private void BuildCaves(CorridorFiles files)
     {

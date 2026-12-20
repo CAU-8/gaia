@@ -13,7 +13,7 @@ namespace Gaia.Engine;
 /// </remarks>
 public partial class GlobeCamera : Camera3D
 {
-    /// <summary>끌지 않고 왼쪽 단추를 눌렀다 뗐을 때 (화면 좌표).</summary>
+    /// <summary>끌지 않고 왼쪽 버튼을 눌렀다 뗐을 때 (화면 좌표).</summary>
     [Signal]
     public delegate void ClickedEventHandler(Vector2 screenPosition);
 
@@ -83,7 +83,7 @@ public partial class GlobeCamera : Camera3D
         {
             if ((motion.ButtonMask & MouseButtonMask.Left) == 0)
             {
-                // 패널 위에서 단추를 떼면 떼는 입력이 패널로 가므로 여기서 끌기를 끝냅니다.
+                // 패널 위에서 버튼을 떼면 떼는 입력이 패널로 가므로 여기서 끌기를 끝냅니다.
                 _pressed = false;
                 return;
             }

@@ -11,7 +11,7 @@ namespace Gaia.Engine;
 /// 왼쪽 위: 지금 상태 (모드, 속력, 위치, 발밑 암석, 단면). 그 첫 줄은 화면 속도와 그린 삼각형 수입니다
 /// (<see cref="FrameStats"/>, P 로 숨김). 왼쪽 아래: 조작 도움말 (H 로 숨김).
 /// 오른쪽: 레이어 패널. 줄마다 켜기·끄기 버튼과 '만 보기' 버튼이 있고, 아래에 '모두 보기',
-/// 색 바꾸기, 손전등, 지구본, 처음 화면 버튼이 있습니다 (Tab 으로 숨김). 버튼을 누르려면 Esc 로 마우스를 놓습니다.
+/// 색 바꾸기, 손전등, 지구본, 시작 화면 버튼이 있습니다 (Tab 으로 숨김). 버튼을 누르려면 Esc 로 마우스를 놓습니다.
 /// 크기는 <see cref="UiScale"/> 가 화면 배율과 창 크기에 맞춰 키웁니다 ([-]·[=] 로 더 바꿈).
 /// 회랑을 불러오는 동안에는 위 셋을 숨기고 <see cref="Loading"/> 의 진행 막대만 보입니다.
 /// </remarks>
@@ -23,11 +23,11 @@ public partial class Hud : CanvasLayer
 
     public const string HelpText = """
         [V] 날기 ↔ 걷기    [WASD] 이동    [Space·E] 위로 (걷기에서는 Space로 뛰기)    [Q·Ctrl] 아래로
-        [Shift] 5배 빨리 날기    [휠·트랙패드 스크롤] 나는 속력 바꾸기    [화면 클릭] 마우스로 둘러보기    [Esc] 마우스 놓기 (단추 누를 때)
+        [Shift] 5배 빨리 날기    [휠·트랙패드 스크롤] 나는 속력 바꾸기    [화면 클릭] 마우스로 둘러보기    [Esc] 마우스 놓기 (버튼 누를 때)
         {layer_keys}
         [X] 단면 칼 켜기·끄기 (눈앞의 땅을 잘라 지층 보기)    [ [ · ] ] 단면 당기기·밀기
         [T] 다음 동굴 입구로 가기    [Shift+T] 이전 입구    [G] 땅 색: 자연색 ↔ 지질도    [F] 손전등
-        [M] 지구본(행성 전체)으로    [N] 처음 화면(새 행성 만들기)    [Tab] 레이어 패널 숨기기    [H] 도움말 숨기기
+        [M] 지구본(행성 전체)으로    [N] 시작 화면(새 행성 만들기)    [Tab] 레이어 패널 숨기기    [H] 도움말 숨기기
         [-·=] 글자·패널 작게·크게    [P] 화면 속도 줄 숨기기
         """;
 
@@ -149,7 +149,7 @@ public partial class Hud : CanvasLayer
         globe.TooltipText = "행성 전체를 돌려 보는 지구본 장면으로 갑니다. 지구본에서 M을 누르면 이 회랑으로 돌아옵니다";
         globe.Pressed += () => EmitSignal(SignalName.ActionRequested, "globe");
         _rows.AddChild(globe);
-        Button start = Ui.Button("N  처음 화면으로 (새 행성 만들기)");
+        Button start = Ui.Button("N  시작 화면으로 (새 행성 만들기)");
         start.TooltipText = "프로필(크기)과 시드(출발 번호)를 골라 행성을 새로 만들거나, 지난 결과를 엽니다";
         start.Pressed += () => EmitSignal(SignalName.ActionRequested, "start");
         _rows.AddChild(start);

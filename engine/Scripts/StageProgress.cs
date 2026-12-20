@@ -95,7 +95,7 @@ public sealed class StageProgress
     /// <summary>모든 단계를 끝낸 것으로 둡니다 (실행이 끝났을 때).</summary>
     public void Finish() => _done = _stages.Length;
 
-    /// <summary>"12.3 s" 꼴의 시간 글.</summary>
+    /// <summary>"12.3 s" 형식의 시간 글.</summary>
     public static string FormatSeconds(double s) =>
         s < 60.0 ? $"{s:F1} s" : $"{Math.Floor(s / 60.0):F0} 분 {s % 60.0:F0} 초";
 }

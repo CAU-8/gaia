@@ -559,14 +559,14 @@ def step_octopus(scales: dict, ctx: dict, log: Callable[[str], None]) -> dict:
         per = 1000.0
         unit_note = "GLO-90 비교를 하지 못해 SLP_AVE 를 m/km 로 보았습니다 (확인 안 됨)"
     elif 500.0 <= ratio <= 2000.0:
-        # 1000 근처라 SLP_AVE 는 m/km 입니다. 다만 이 비교의 잣대(약 90 m 칸 기울기)로 잰 값과
-        # 맞추려고 1000 대신
-        # 파일럿 유역에서 잰 배수로 나눕니다. 생성 쪽 경사도 같은 잣대(100 m 칸 기울기)로 잽니다.
+        # 1000 근처라 SLP_AVE는 m/km입니다. 다만 이 비교의 기준(약 90 m 칸 기울기)으로 잰 값과
+        # 맞추려고 1000 대신 파일럿 유역에서 잰 배수로 나눕니다.
+        # 생성 쪽 경사도 같은 기준(100 m 칸 기울기)으로 잽니다.
         per = ratio
         unit_note = (
-            f"OCTOPUS 의 평균 경사(SLP_AVE)는 m/km 로 보입니다. 파일럿 유역 40곳에서 SLP_AVE 가 "
+            f"OCTOPUS의 평균 경사(SLP_AVE)는 m/km로 보입니다. 파일럿 유역 40곳에서 SLP_AVE가 "
             f"GLO-90 90 m 칸 기울기(m/m)의 {ratio:.0f}배라, "
-            f"같은 잣대로 맞추려고 {ratio:.0f} 으로 나눕니다."
+            f"같은 기준으로 맞추려고 {ratio:.0f}으로 나눕니다."
         )
     else:
         per = ratio

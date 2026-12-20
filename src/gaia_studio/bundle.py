@@ -77,10 +77,10 @@ def write_json(path: str | os.PathLike, obj: Any, max_array: int | None = JSON_A
 
 # ---------------------------------------------------------------- 같은 실행인지 (C# RunFolder)
 def bundle_id(man: dict | None) -> dict | None:
-    """목차에서 그 묶음의 표지 {kind, config_digest, seed} 를 만듭니다 (히어로는 parent 도).
+    """매니페스트에서 번들의 표지 {kind, config_digest, seed}를 만듭니다 (히어로는 parent 포함).
 
-    히어로 목차에 parent 가 없으면(이 키를 적기 전에 만든 묶음) 어느 행성에서 만들었는지
-    몰라 None 입니다. C# 의 RunFolder.BundleId 와 같은 규칙입니다.
+    히어로 매니페스트에 parent가 없으면(이 키를 적기 전에 만든 번들) 어느 행성에서 만들었는지
+    알 수 없어 None입니다. C#의 RunFolder.BundleId와 같은 규칙입니다.
     """
     if not man:
         return None

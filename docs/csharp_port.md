@@ -1,6 +1,6 @@
 # C# 포팅 진행 기록
 
-> 이 생성기는 처음에 Python으로 짰고, 2026-10-03에 C#으로 옮겼습니다. Godot 게임 엔진의 .NET 판이 생성기를 그대로 불러 쓰게 하려는 것이었습니다. 옮길 때는 계산 방법을 하나도 바꾸지 않고, 같은 입력이면 Python 판과 같은 값이 나오는지 시험으로 확인했습니다. 이 문서는 그 작업의 단계별 기록, 조사한 근거, 남은 일을 모읍니다.
+> **보관용 포팅 기록 (2026-10-02 ~ 10-08):** 초기 Python 생성기를 Godot .NET 버전에서 직접 호출할 수 있도록 C#(.NET 10)으로 이식한 단계별 기록과 수치 대조 근거입니다. 계산 알고리즘은 바꾸지 않고 동일한 입력에서 초기 Python 버전과 비트 단위까지 같은 결과가 나오는지 골든 대조 테스트로 검증했습니다. 포팅 이후 추가된 최신 구조와 기능은 [architecture.md](architecture.md)와 [pipeline.md](pipeline.md)를 참고하세요.
 
 ## 읽는 법
 
@@ -11,13 +11,13 @@
 | 장 | 무엇이 있나 | 언제 읽나 |
 |---|---|---|
 | 0 | 지금 상태, 단계별 기록, 결정이 필요한 쟁점 | 처음, 그리고 C# 코드를 고치기 전 |
-| 1 | .NET SDK와 Godot .NET 판을 무엇으로 어떻게 깔지 조사한 기록 | 개발 환경이 맞지 않을 때 |
+| 1 | .NET SDK와 Godot .NET 버전을 무엇으로 어떻게 깔지 조사한 기록 | 개발 환경이 맞지 않을 때 |
 | 2 | C# 폴더 계획과 옮기는 규칙 | C# 코드를 새로 쓸 때 |
 | 3 | Python 모듈과 C# 파일의 대응표 | Python 이름으로 적힌 문서를 읽을 때 |
 | 4 | scipy 같은 라이브러리를 무엇으로 바꿨나 | `Numerics`·`IO` 코드를 고칠 때 |
 | 5 | numpy·numba와 같은 값을 내는 공통 규칙 | 새 수치 코드를 짤 때 |
 | 6 | 모듈마다 값이 달라지기 쉬운 곳 | 그 모듈을 옮기거나 고칠 때 |
-| 7 | golden 자료와 대조 시험 규칙 | 대조 시험을 쓰거나 실패 까닭을 찾을 때 |
+| 7 | golden 자료와 대조 테스트 규칙 | 대조 테스트를 쓰거나 실패 까닭을 찾을 때 |
 | 8 | 출력 파일 목록과 끝에서 끝 대조 계획 | 결과 파일의 형식을 바꿀 때 |
 | 9 | 함께 고칠 규칙·설치 스크립트·CI | 설치 스크립트나 CI를 고칠 때 |
 | 10 | 결정한 사항과 이유 (D1~D13) | '왜 이렇게 했지?' 싶을 때 |
@@ -50,62 +50,62 @@
 |---|---|---|
 | 0 | 조사만 했습니다. 개발 환경, Python이 쓰던 라이브러리를 무엇으로 바꿀지, 모듈마다 값이 달라지기 쉬운 곳을 찾았습니다. 그때 컴퓨터에 .NET SDK가 없어 코드는 쓰지 않았습니다(10장 D1) | 1장, 4~6장, 13장 |
 | 1 | 뼈대와 core. C# 프로젝트 파일, 파일 읽기·쓰기, 공통 수치 코드, core 묶음 | 아래 '단계 2 도중의 상태', 12장 |
-| 2 | 묶음별 포팅. 묶음마다 golden 사례 → C# → 대조 시험 → 기록 → 커밋 | 아래 '단계 2 도중의 상태', 3장, 6장 |
+| 2 | 묶음별 포팅. 묶음마다 golden 사례 → C# → 대조 테스트 → 기록 → 커밋 | 아래 '단계 2 도중의 상태', 3장, 6장 |
 | 3 | 끝에서 끝 대조. C# 콘솔로 `all --profile tiny`를 돌려 Python 결과와 파일별로 비교 | 8장 |
 | 4 | Godot .NET 전환 (2026-10-03) | 아래 절 |
 | 5 | 폴더 구조 바꾸기 (2026-10-03) | 아래 절 |
-| 5 뒤 | Python 판으로 만든 기능 옮기기 (2026-10-08) | 아래 절 |
+| 5 뒤 | Python 버전으로 만든 기능 옮기기 (2026-10-08) | 아래 절 |
 | 5 뒤 | 결과 그림 옮기기 (2026-10-08, `feat/figures-csharp`) | 아래 절 |
 
 이 장에 자주 나오는 말입니다.
 
 - **묶음.** 이 문서에서는 두 뜻으로 씁니다. 포팅 단위로 말할 때(묶음별 포팅, 끝낸 묶음)는 Python 생성기의 폴더 하나, 곧 core, hydro, planet 같은 패키지입니다. 묶음 하나에 모듈(.py 파일)이 여러 개 있습니다. '묶음 읽기·쓰기'처럼 결과 파일을 말할 때는 [용어집](glossary.md)의 뜻, 곧 한 단계의 결과 폴더입니다.
-- **golden 자료.** Python 판에 입력을 넣어 얻은 출력을 정답으로 저장해 둔 파일입니다. C# 시험은 같은 입력을 C#에 넣고, 출력이 이 정답과 같은지 봅니다(golden 대조 시험). Python 생성기를 지웠으므로 golden은 더 만들 수 없습니다. 커밋한 `tests/golden/data`가 고정된 기준입니다.
+- **golden 자료.** Python 버전에 입력을 넣어 얻은 출력을 정답으로 저장해 둔 파일입니다. C# 테스트는 같은 입력을 C#에 넣고, 출력이 이 정답과 같은지 봅니다(golden 대조 테스트). Python 생성기를 지웠으므로 golden은 더 만들 수 없습니다. 커밋한 `tests/golden/data`가 고정된 기준입니다.
 - **비트 단위 일치.** 실수 하나는 64개(float32는 32개)의 0과 1, 곧 비트로 저장됩니다. 두 값의 비트가 모두 같으면 출력해 볼 때 마지막 자리까지 같습니다. 실수 계산은 순서만 바뀌어도 마지막 자리가 달라질 수 있습니다. 예를 들어 (0.1 + 0.2) + 0.3 은 0.6000000000000001 이고, 0.1 + (0.2 + 0.3) 은 0.6 입니다. 그래서 C#은 Python과 같은 순서로 계산합니다.
 - **pairwise 합.** numpy가 긴 배열을 더하는 방식입니다. 앞에서부터 차례로 더하지 않고, 배열을 조각으로 나눠 따로 더한 뒤 그 합들을 합칩니다. 위의 예처럼 순서가 다르면 끝자리가 달라지므로, C#도 같은 방식으로 더합니다(`Gaia.Numerics.NpReduce`, 5장).
 
 ### 결과 그림 옮기기 (2026-10-08, 브랜치 `feat/figures-csharp`)
 
-- 지운 Python 생성기를 import 해서 돌지 않던 그림 스크립트 둘을 C# 으로 옮기고 Python 판을 지웠습니다.
+- 지운 Python 생성기를 import 해서 돌지 않던 그림 스크립트 둘을 C# 으로 옮기고 Python 버전을 지웠습니다.
   - `analysis/figures/render_results.py` → `src/Gaia.Figures/`(`ResultFigures`·`PlanetFigures`·`HeroFigures`), 콘솔 `gaia figures results <실행 폴더> [--out] [--etopo]`(`src/Gaia.Cli/FiguresCommand.cs`). 그림 9장과 `summary.json` 이 같은 이름·같은 크기(인치 × dpi 110)로 나옵니다.
   - `analysis/demos/plot_cubesphere.py` → `CubesphereFigure`, 콘솔 `gaia figures cubesphere [--n 16] [--R 15] [--out]`. 창 띄우기는 없고 PNG 만 씁니다.
   - `volume/slices.py` 의 `_save_png`(결정 D2 에서 옮기지 않았던 축 그림) → `SliceFigure.Save`. `Volume/Slices.cs` 의 TODO 를 지웠습니다.
-- 새 프로젝트 `src/Gaia.Figures`(콘솔과 시험만 참조, 엔진은 참조하지 않음). NuGet: ScottPlot 5.1.59(그래프·축·색 막대·범례), 그 의존인 SkiaSharp 3.119·HarfBuzzSharp(글자), PureHDF 2.2.0(ETOPO netCDF4 읽기). 모두 MIT 입니다.
+- 새 프로젝트 `src/Gaia.Figures`(콘솔과 테스트만 참조, 엔진은 참조하지 않음). NuGet: ScottPlot 5.1.59(그래프·축·색 막대·범례), 그 의존인 SkiaSharp 3.119·HarfBuzzSharp(글자), PureHDF 2.2.0(ETOPO netCDF4 읽기). 모두 MIT 입니다.
   - matplotlib 동작을 옮긴 곳: 색표 조회표 8개(`FigureColormapData.cs`, matplotlib 3.11.2 에서 뽑음), `Normalize`·`TwoSlopeNorm`, `LightSource.shade_rgb(blend_mode="soft")`(np.gradient 포함), imshow 의 `aspect="equal"`(축 범위는 두고 자료 영역을 줄임)과 `interpolation="antialiased"`(3배 이상 키우면 가장 가까운 칸), contour 한 높이(marching squares), scatter 점 크기(pt²), 3D `plot_surface`·`scatter`(정사영, 화가 알고리즘, depthshade).
   - PureHDF 로 여러 청크에 걸친 선택이나 성긴(stride) 선택을 읽으면 몇 분이 걸려서, 청크 크기 네모로 읽은 뒤 골라 담습니다(1.7 초, h5py `z[::10, ::10]` 와 값이 같음).
-- 대조: 예전 Python 생성기가 만든 실행 둘(`out/studio/20261002-091801-tiny-s0`, `…-091832-laptop-s0`)에 그려 보니 `summary.json` 이 Python 판과 글자 하나까지 같고, 그림은 눈으로 같습니다(글꼴·눈금 위치·여백은 다름). `shade_rgb` 는 matplotlib 과 1e-12 안에서 같습니다(`tests/Gaia.Tests/Figures`). 노트북 프로필 실행 하나에 약 8 초가 걸립니다.
+- 대조: 예전 Python 생성기가 만든 실행 둘(`out/studio/20261002-091801-tiny-s0`, `…-091832-laptop-s0`)에 그려 보니 `summary.json` 이 Python 버전과 글자 하나까지 같고, 그림은 눈으로 같습니다(글꼴·눈금 위치·여백은 다름). `shade_rgb` 는 matplotlib 과 1e-12 안에서 같습니다(`tests/Gaia.Tests/Figures`). 노트북 프로필 실행 하나에 약 8 초가 걸립니다.
 - 바꾼 것: 단면 그림의 3D 샘플 설정은 'earth' + 프로필 대신 히어로 묶음에 적힌 설정을 씁니다(두 실행 모두 결과는 같음). 제목의 L0 칸 수(예전엔 늘 512)와 히어로 칸 크기(예전엔 늘 25 m)는 결과에서 읽습니다. 평면 히어로 실행은 예전처럼 행성 묶음이 없어 그리지 않습니다(오류 코드 1).
 - 스튜디오: 그림 단계가 `dotnet …/Gaia.Cli.dll figures results <실행 폴더>` 를 부릅니다(`jobs.FIGURES_READY`·`FIGURE_SCRIPT` 를 지움). 안내 글(`index.html`·`app.js`·`summary.py`·`progress.py`)과 `docs/studio.md`·`docs/conventions.md`·`README.md`·`analysis/README.md` 를 고쳤습니다.
-- 시험: `tests/test_figures.py`(그림 파일·크기·summary 값, ETOPO 없이, 평면 실행 오류, 큐브스피어), `tests/test_studio.py` 의 그림 명령, C# `tests/Gaia.Tests/Figures/FiguresTests.cs`. macOS 에서만 돌려 봤습니다. CI 의 Linux·Windows pytest 에서는 SkiaSharp 네이티브 라이브러리와 한글 글꼴이 없을 때(글자가 네모로 나옴)를 아직 보지 못했습니다.
+- 테스트: `tests/test_figures.py`(그림 파일·크기·summary 값, ETOPO 없이, 평면 실행 오류, 큐브스피어), `tests/test_studio.py` 의 그림 명령, C# `tests/Gaia.Tests/Figures/FiguresTests.cs`. macOS 에서만 돌려 봤습니다. CI 의 Linux·Windows pytest 에서는 SkiaSharp 네이티브 라이브러리와 한글 글꼴이 없을 때(글자가 네모로 나옴)를 아직 보지 못했습니다.
 
-### 단계 5 뒤: Python 판으로 만든 기능 옮기기 (2026-10-08)
+### 단계 5 뒤: Python 버전으로 만든 기능 옮기기 (2026-10-08)
 
-C#으로 옮기는 동안에도 Python 판에서 따로 만든 기능이 있었습니다. 방법 비교와 HUD 크기입니다. 이 둘을 C#으로 옮겼습니다. Python 판 원본은 로컬 브랜치 `wip/python-compare-hud-2026-10-08`에 보관했습니다.
+C#으로 옮기는 동안에도 Python 버전에서 따로 만든 기능이 있었습니다. 방법 비교와 HUD 크기입니다. 이 둘을 C#으로 옮겼습니다. Python 버전 원본은 로컬 브랜치 `wip/python-compare-hud-2026-10-08`에 보관했습니다.
 
-**방법 비교** ([compare.md](compare.md)). 기존 지형 생성 방법과 Gaia를 같은 칸, 같은 시드로 돌려 견주는 도구입니다.
+**방법 비교** ([compare.md](compare.md)). 기존 지형 생성 방법과 Gaia를 같은 칸, 같은 시드로 돌려 비교하는 도구입니다.
 
 | 무엇 | 어디 |
 |---|---|
 | 계산: 방법 11개, 지표, 그림, 실행·캐시 | `src/Gaia/Compare/` |
 | 콘솔 명령 `gaia compare {methods,run,list,render}` | `src/Gaia.Cli/CompareCommand.cs` |
 | 스튜디오 `/compare` 화면 | `src/gaia_studio/compare_api.py` (파일 읽기와 콘솔 부르기만 함) |
-| 시험 | `tests/Gaia.Tests/CompareTool/`, `tests/test_studio_compare.py` |
+| 테스트 | `tests/Gaia.Tests/CompareTool/`, `tests/test_studio_compare.py` |
 
-Python 판과 같은지 이렇게 확인했습니다.
+Python 버전과 같은지 이렇게 확인했습니다.
 
 - 격자 한 변 n = 64·96칸, 시드 0·7에서 인스턴스 12개를 돌렸습니다. 인스턴스는 방법 하나에 매개변수를 정한 것입니다(같은 방법을 매개변수만 바꿔 여러 개 둘 수 있음).
 - 고도와 연산 과정 지도(방법이 지형을 만드는 동안의 중간 지도)가 비트 단위로 같았습니다.
-- 그림은 matplotlib 판과 눈으로 보아 같았습니다. 높이 지도에 빛과 그림자를 얹는 식은 matplotlib `LightSource`의 'soft' 섞기 식을 옮겼습니다.
+- 그림은 matplotlib 버전과 눈으로 보아 같았습니다. 높이 지도에 빛과 그림자를 얹는 식은 matplotlib `LightSource`의 'soft' 섞기 식을 옮겼습니다.
 
 옮기며 Python과 값을 맞춘 곳은 둘입니다.
 
 - **수력 침식의 붓 무게.** 수력 침식은 물방울을 하나씩 굴려 땅을 깎는 방법입니다. 물방울은 깎은 양을 둘레 칸에 나눠 줍니다. 칸마다 받는 몫을 붓 무게라고 부르고, 무게를 모두 더한 값으로 나눠 합이 1이 되게 합니다. 이 합을 `NpReduce.Sum`(numpy pairwise 합)으로 더하고, 칸까지 거리를 `double.Hypot`으로 재야 무게의 마지막 자리가 같습니다. 그래야 물방울 경로가 같습니다.
 - **스펙트럼 β.** 큰 무늬와 작은 무늬의 세기가 얼마나 빨리 줄어드는지 재는 지표입니다. 고도를 푸리에 변환해 셉니다. 실수용 변환(rfft)은 주파수 평면의 절반(kx ≥ 0)만 돌려줍니다. 그래서 빠진 반쪽에 짝(−kx)이 있는 열은 두 번 셉니다. 그래야 numpy가 평면 전체로 평균한 값과 같습니다.
 
-Python 판과 일부러 다르게 한 곳도 있습니다.
+Python 버전과 일부러 다르게 한 곳도 있습니다.
 
-- 지표는 저장한 float32 고도로 잽니다. Python 판은 새로 만들 때 float64 고도로 재서, 저장본으로 잰 값과 웅덩이 점 수가 달랐습니다([compare.md](compare.md)).
-- 한 번 만든 결과는 저장해 두고, 매개변수·땅 크기·시드·기록 여부·코드 판이 같으면 다시 씁니다(캐시). C#에서는 이 캐시 키의 코드 판으로 `Gaia` 어셈블리의 모듈 ID를 씁니다.
+- 지표는 저장한 float32 고도로 잽니다. Python 버전은 새로 만들 때 float64 고도로 재서, 저장본으로 잰 값과 웅덩이 점 수가 달랐습니다([compare.md](compare.md)).
+- 한 번 만든 결과는 저장해 두고, 매개변수·땅 크기·시드·기록 여부·코드 버전이 같으면 다시 씁니다(캐시). C#에서는 이 캐시 키의 코드 버전으로 `Gaia` 어셈블리의 모듈 ID를 씁니다.
 - 저장소 밖 방법 파일(플러그인)은 옮기지 않았습니다.
 
 라이브러리에 더한 것은 둘입니다.
@@ -117,7 +117,7 @@ Python 판과 일부러 다르게 한 곳도 있습니다.
 
 - 화면 배율에 맞춰 창과 HUD를 키웁니다.
 - `[-]`·`[=]` 키로 글자 크기를 바꿉니다. 바꾼 값은 `user://settings.cfg`에 저장합니다.
-- 확인은 엔진 C# 빌드와 형식 검사까지만 했습니다. Godot .NET 판이 없는 Mac에서는 엔진을 띄워 보는 짧은 검사(연기 검사, `CheckUiScale`)를 돌리지 못했습니다.
+- 확인은 엔진 C# 빌드와 형식 검사까지만 했습니다. Godot .NET 버전이 없는 Mac에서는 엔진을 띄워 보는 짧은 검사(스모크 테스트, `CheckUiScale`)를 돌리지 못했습니다.
 
 ### 단계 5: 폴더 구조 바꾸기 (2026-10-03)
 
@@ -134,26 +134,26 @@ Python 판과 일부러 다르게 한 곳도 있습니다.
 | `Gaia.slnx`, `Directory.Build.props` | 저장소 맨 위. 솔루션 파일과, 모든 C# 프로젝트가 같이 쓰는 빌드 설정 |
 | `src/Gaia` | 생성기 |
 | `src/Gaia.Cli` | 콘솔 |
-| `engine/` | Godot .NET 프로젝트. 예전 GDScript 판을 대체 |
-| `tests/Gaia.Tests` | C# 단위 시험과 golden 시험 |
+| `engine/` | Godot .NET 프로젝트. 예전 GDScript 버전을 대체 |
+| `tests/Gaia.Tests` | C# 단위 테스트와 golden 테스트 |
 | `tests/golden/data` | 커밋한 golden |
 
 **지운 것.**
 
 - `src/gaia/`의 생성기 묶음 전부: core·planet·geology·hydro·landscape·subsurface·metrics·hero·volume·bake·pipeline·cli
 - `engine/scripts/*.gd`, `engine/tests/*.gd`
-- `csharp/golden/export_golden.py`. 그래서 golden은 다시 만들 수 없습니다. 큰 사례(`out/golden`)가 없으면 그 사례를 쓰는 시험만 건너뜁니다.
+- `csharp/golden/export_golden.py`. 그래서 golden은 다시 만들 수 없습니다. 큰 사례(`out/golden`)가 없으면 그 사례를 쓰는 테스트만 건너뜁니다.
 - Python 생성기를 직접 부르던 pytest
 
 **남긴 Python과 바꾼 점.**
 
 - 스튜디오는 `src/gaia_studio/`로 옮겼습니다.
   - `gaia` 명령의 입구(`gaia_studio.cli:main`)입니다. `studio` 밖의 명령(`planet`·`hero`·`bake`·`all`)은 C# 콘솔로 넘깁니다.
-  - '실행'은 C# 콘솔을 빌드해 부릅니다. 'Godot로 보기'는 Godot .NET 판을 찾아 엔진 C#을 빌드한 뒤 띄웁니다.
+  - '실행'은 C# 콘솔을 빌드해 부릅니다. 'Godot로 보기'는 Godot .NET 버전을 찾아 엔진 C#을 빌드한 뒤 띄웁니다.
   - 스튜디오가 쓰던 설정 읽기, 필드 표, 히어로 격자 크기, 묶음 읽기는 작은 사본으로 `gaia_studio/` 안에 두었습니다.
-- pytest는 C# 콘솔 결과를 검사하게 다시 썼습니다. `tests/bundles.py`, `conftest.py`의 실행 고정물(여러 시험이 같이 쓰는 미리 돌려 둔 tiny·평면·동굴 실행), 묶음별 `test_*.py`입니다. 엔진 검사는 `tests/test_engine.py`입니다.
+- pytest는 C# 콘솔 결과를 검사하게 다시 썼습니다. `tests/bundles.py`, `conftest.py`의 실행 고정물(여러 테스트가 같이 쓰는 미리 돌려 둔 tiny·평면·동굴 실행), 묶음별 `test_*.py`입니다. 엔진 검사는 `tests/test_engine.py`입니다.
 - `analysis/`의 6개 파일은 경로만 `gaia_studio.paths`로 고쳤습니다. `analysis/figures/render_results.py`·`analysis/demos/plot_cubesphere.py`는 Python 생성기를 import 해서 지금은 돌지 않습니다(파일 머리에 적어 둠). 그래서 스튜디오의 그림 단계는 건너뜁니다.
-- `tools/doctor.py`·`scripts/setup.sh`·`setup.ps1`·CI는 .NET 10 SDK와 Godot 4.7.2 .NET 판(`.tools/godot-net/`)을 보게 고쳤습니다. CI에 `csharp` 작업(macOS, build·test·format)을 더했습니다.
+- `tools/doctor.py`·`scripts/setup.sh`·`setup.ps1`·CI는 .NET 10 SDK와 Godot 4.7.2 .NET 버전(`.tools/godot-net/`)을 보게 고쳤습니다. CI에 `csharp` 작업(macOS, build·test·format)을 더했습니다.
 
 **고친 문서.** `README.md`, `CONTRIBUTING.md`, `docs/conventions.md`(폴더 구조, C# 규칙, 엔진 규칙. 0장 쟁점 9의 '엔진은 계산하지 않음'을 바꿈), `docs/studio.md`, `docs/pipeline.md`(이름 읽는 법), `engine/README.md`, `engine/GLOBE.md`.
 
@@ -163,32 +163,32 @@ Python 판과 일부러 다르게 한 곳도 있습니다.
 - C# 콘솔에 지구본 `--face-res` 선택 더하기
 - 내보낸 게임의 configs. 내보낸 게임에는 저장소가 없어서, 설정 파일을 게임에 넣어 쓰는 방법을 정해야 합니다(`engine/Scripts/EnginePaths.cs`의 TODO).
 - golden 대조를 macOS 밖에서 돌려 보기
-- 윈도우에서 스튜디오 시험의 글자 인코딩 실패 (옮기기 전부터 있던 것)
+- 윈도우에서 스튜디오 테스트의 글자 인코딩 실패 (옮기기 전부터 있던 것)
 
 ### 단계 4: Godot .NET 전환 (2026-10-03, 끝남, 단계 5 에서 정리)
 
-Godot는 C#을 쓰려면 .NET 판이 따로 있어야 합니다. 그때까지 엔진은 Godot 표준판과 GDScript(Godot 자체 스크립트 언어)로 짜여 있었습니다. 사용자가 정한 방향은 이렇습니다.
+Godot는 C#을 쓰려면 .NET 버전이 따로 있어야 합니다. 그때까지 엔진은 Godot 표준판과 GDScript(Godot 자체 스크립트 언어)로 짜여 있었습니다. 사용자가 정한 방향은 이렇습니다.
 
 - 최종 목표는 Python 없이 C#으로 해 나가는 것입니다. `csharp/` 안에서 돌아가면 전체를 대체합니다.
 - GDScript도 모두 C#으로 옮깁니다. 0장 쟁점 1의 답은 '(2) Godot 안에서 계산'입니다.
-- 행성 생성은 Godot 안의 처음 화면에서 시작합니다.
+- 행성 생성은 Godot 안의 시작 화면에서 시작합니다.
 
 **만든 것.**
 
 - `csharp/Gaia.Engine/`: Godot 4.7.2 .NET 프로젝트입니다. net10.0이고 `Gaia.slnx`에 들어 있습니다.
 - `engine/scripts/*.gd` 13개와 `engine/tests/*.gd` 3개를 C#으로 옮겼습니다.
-- 처음 화면(`StartMenu`), 진행률(`StageProgress`), 설정 경로(`EnginePaths`)를 새로 만들었습니다.
-- 쓰는 법과 예전 GDScript 판과의 대응표는 [engine/README.md](../engine/README.md)에 있습니다(옮기기 전 `csharp/Gaia.Engine/README.md`).
+- 시작 화면(`StartMenu`), 진행률(`StageProgress`), 설정 경로(`EnginePaths`)를 새로 만들었습니다.
+- 쓰는 법과 예전 GDScript 버전과의 대응표는 [engine/README.md](../engine/README.md)에 있습니다(옮기기 전 `csharp/Gaia.Engine/README.md`).
 
 **라이브러리.** `cli.py`의 실행 단위를 `csharp/Gaia/Runs.cs`(+ `RunError`)로 옮겨, 콘솔과 엔진이 같이 씁니다. 콘솔 출력은 그대로입니다. tiny 결과가 바이트까지 같고, 걸린 시간만 다릅니다.
 
-**Godot .NET 판.** `.tools/godot-net/Godot_mono.app`에 손으로 받았습니다(SHA-512 일치, 1장 절차의 (나)). 1장에서 걱정한 것은 Godot 4.7.2의 C# 라이브러리가 .NET 8 기준이라는 점이었습니다. 실제로 net10.0 게임 어셈블리가 편집기 빌드(`--build-solutions`)와 실행 모두에서 돕니다.
+**Godot .NET 버전.** `.tools/godot-net/Godot_mono.app`에 손으로 받았습니다(SHA-512 일치, 1장 절차의 (나)). 1장에서 걱정한 것은 Godot 4.7.2의 C# 라이브러리가 .NET 8 기준이라는 점이었습니다. 실제로 net10.0 게임 어셈블리가 편집기 빌드(`--build-solutions`)와 실행 모두에서 돕니다.
 
 **확인.**
 
 - 엔진 안에서 만든 tiny 결과가 콘솔 결과와 같습니다.
-- C# 연기 검사(회랑·지구본)가 C# 굽기와 Python 굽기 모두에서 통과합니다.
-- 화면 13장이 GDScript 판과 픽셀까지 같습니다.
+- C# 스모크 테스트(회랑·지구본)가 C# 굽기와 Python 굽기 모두에서 통과합니다.
+- 화면 13장이 GDScript 버전과 픽셀까지 같습니다.
 
 **남은 일.** 설치 스크립트, doctor, CI, pytest의 Godot 검사, 스튜디오 'Godot로 보기'의 .NET 전환과 `engine/` 대체가 남아 있었습니다. 이것은 단계 5에서 했습니다. 내보낸 게임의 configs는 남았습니다.
 
@@ -197,26 +197,26 @@ Godot는 C#을 쓰려면 .NET 판이 따로 있어야 합니다. 그때까지 �
 이 절과 다음 절은 단계 2 도중, hydro 묶음까지 끝낸 때의 기록입니다. 그 뒤의 일은 위의 단계 4·5 절에 있습니다. 지금 저장소에는 planet부터 bake까지 모든 묶음의 C# 파일이 `src/Gaia/` 아래에 있습니다(3장 대응표의 파일 이름 그대로).
 
 - **단계 2(묶음별 포팅)를 하는 중이었습니다.** 사용자가 core 검토를 따로 하지 않고 순서대로 계속하라고 했습니다(10장 D13). 끝낸 묶음은 core와 hydro입니다.
-- **대조 결과.** C# 시험 119개가 모두 통과했고, 실수 비교는 모두 비트 단위로 같았습니다. 잰 환경은 macOS 26.6 arm64, .NET SDK 10.0.401·런타임 10.0.12, numpy 2.5.3, numba 0.68.0입니다. 다른 OS에서는 아직 돌려 보지 않았습니다.
+- **대조 결과.** C# 테스트 119개가 모두 통과했고, 실수 비교는 모두 비트 단위로 같았습니다. 잰 환경은 macOS 26.6 arm64, .NET SDK 10.0.401·런타임 10.0.12, numpy 2.5.3, numba 0.68.0입니다. 다른 OS에서는 아직 돌려 보지 않았습니다.
 - **hydro (2026-10-03).** 물이 흐르는 길을 정하는 묶음입니다.
   - 옮긴 것: `Depressions`(웅덩이 메우기), `Routing`(물을 보낼 이웃 고르기, 하류부터 순서), `AccumulateModule`(물 모으기. 파일 이름은 `Accumulate.cs`, 이름은 0장 쟁점 6 규칙), `Network`(유역과 강 구간).
   - golden 사례: 공 모양 격자(n = 32·7, n은 면 한 변의 칸 수), 평면 64 × 64칸, 높이가 정수인 평면(두 이웃의 경사가 같은 칸과 넓은 평지가 생김), +0과 −0의 부호를 보는 손 사례.
   - 채움, D8(둘레 여덟 칸 가운데 가장 가파르게 내려가는 칸으로 물을 보내는 규칙. 히스테리시스 포함), 순서, 누적, 유역, 강 구간이 모두 비트 단위로 같았습니다. 히스테리시스는 새 방향이 2% 넘게 더 가파를 때만 방향을 바꾸는 규칙입니다.
 - **만든 것.**
-  - 저장소 설정: `.gitignore`(C# 빌드 출력, golden 예외), `.gitattributes`, `.editorconfig`(`[*.cs]`), `global.json`(SDK 10.0, 시험 실행기 Microsoft.Testing.Platform, 10장 D11).
+  - 저장소 설정: `.gitignore`(C# 빌드 출력, golden 예외), `.gitattributes`, `.editorconfig`(`[*.cs]`), `global.json`(SDK 10.0, 테스트 실행기 Microsoft.Testing.Platform, 10장 D11).
   - 프로젝트: `csharp/Directory.Build.props`, `Gaia`·`Gaia.Cli`(뼈대만)·`Gaia.Tests`, `Gaia.slnx`, 잠금 파일 `packages.lock.json`, `csharp/README.md`.
   - `Gaia.IO`(파일 형식): `Npy`·`Npz`(numpy와 바이트까지 같음)·`Crc32`, `PyJson`(Python `json.dumps`와 같은 글자), `Toml`(Python `tomllib` 이식, 10장 D9).
   - `Gaia.Numerics`(numpy 대신 쓰는 수치 코드): `NpReduce`(numpy pairwise 합, 10장 D10), `LinAlg`(3성분 벡터), `NpGrid.Linspace`.
   - core: `Package`, `Constants`, `Fields`(Python 표에서 생성), `Paths`, `Config`(+`DiffLib`), `Hashing`, `Noise`, `Cubesphere`, `Graph`, `Distance`, `Resample`.
-  - golden: `csharp/golden/export_golden.py`가 core·IO 사례 97개(10.3 MB)를 `out/golden/`에 썼습니다. 작은 사례(파일마다 1 MB 이하, 합계 약 4 MB)는 `csharp/golden/data/`에 썼습니다. 그때는 커밋한 사례만 있으면 큰 사례를 쓰는 시험 18개가 '사례 없음'으로 실패했습니다(건너뛰지 않는 규칙, 7장). 이 규칙은 단계 5에서 '건너뜀'으로 바뀌었습니다.
-  - 시험: `csharp/Gaia.Tests/`의 `Golden`(golden 사례 읽기)·`Compare`(정답과 견주는 도우미. 방법 비교 도구와 다름)와 모듈별 시험 클래스(`IO/IoTests`, `Core/<모듈>Tests`).
+  - golden: `csharp/golden/export_golden.py`가 core·IO 사례 97개(10.3 MB)를 `out/golden/`에 썼습니다. 작은 사례(파일마다 1 MB 이하, 합계 약 4 MB)는 `csharp/golden/data/`에 썼습니다. 그때는 커밋한 사례만 있으면 큰 사례를 쓰는 테스트 18개가 '사례 없음'으로 실패했습니다(건너뛰지 않는 규칙, 7장). 이 규칙은 단계 5에서 '건너뜀'으로 바뀌었습니다.
+  - 테스트: `csharp/Gaia.Tests/`의 `Golden`(golden 사례 읽기)·`Compare`(정답과 비교하는 도우미. 방법 비교 도구와 다름)와 모듈별 테스트 클래스(`IO/IoTests`, `Core/<모듈>Tests`).
 - **4~6장은 대부분 독립 비평을 거치지 않은 초안입니다**(10장 D4). 독립 비평은 단계 0에서 분석 결과를 다른 분석자가 한 번 더 따져 보는 단계였습니다. 5장(numpy·numba 공통 규칙)과 4장 끝(FFT·polyfit)은 비어 있거나 일부만 채웠습니다(10장 D7).
 
 ### 단계 2 도중에 적은 다음 할 일
 
 아래 명령의 경로와 golden 스크립트는 단계 5 전의 것이라, 지금은 그대로 돌지 않습니다. 지금 쓰는 확인 명령은 [CLAUDE.md](../CLAUDE.md) 6.2에 있습니다.
 
-1. 단계 2를 순서대로 잇습니다: planet → geology → landscape → subsurface → metrics → pipeline·hero → volume → bake → cli. 묶음마다 golden 사례 추가(6장의 그 묶음 절 '(f)') → `csharp/Gaia/<Pkg>/*.cs` → 대조 시험 → 3장·이 장 갱신 → 커밋 순서로 합니다.
+1. 단계 2를 순서대로 잇습니다: planet → geology → landscape → subsurface → metrics → pipeline·hero → volume → bake → cli. 묶음마다 golden 사례 추가(6장의 그 묶음 절 '(f)') → `csharp/Gaia/<Pkg>/*.cs` → 대조 테스트 → 3장·이 장 갱신 → 커밋 순서로 합니다.
 2. 다음 묶음은 planet입니다(6장 planet ①·② 절).
 3. 확인 명령은 이 순서로 돌립니다. macOS에서 SDK가 PATH에 없으면 `/usr/local/share/dotnet`을 앞에 둡니다.
 
@@ -257,12 +257,12 @@ uv run pytest -m "not slow"
 
 ## 1. 환경
 
-C# 코드를 빌드하고 시험하려면 .NET SDK가 있어야 합니다. SDK는 C# 컴파일러와 `dotnet` 명령을 묶은 개발 도구입니다. Godot에서 C#을 쓰려면 Godot의 .NET 판도 따로 있어야 합니다. 이 장은 단계 0(조사일 2026-10-02)에 둘을 어떤 판으로, 어디에, 어떻게 깔지 조사한 기록입니다.
+C# 코드를 빌드하고 테스트하려면 .NET SDK가 있어야 합니다. SDK는 C# 컴파일러와 `dotnet` 명령을 묶은 개발 도구입니다. Godot에서 C#을 쓰려면 Godot의 .NET 버전도 따로 있어야 합니다. 이 장은 단계 0(조사일 2026-10-02)에 둘을 어떤 버전으로, 어디에, 어떻게 깔지 조사한 기록입니다.
 
 그 뒤 정해진 것은 이렇습니다.
 
 - SDK는 사용자가 `brew install --cask dotnet-sdk`로 시스템에 깔기로 했습니다(10장 D6). 단계 1에서 `dotnet --info`로 SDK 10.0.401, 런타임 10.0.12, osx-arm64를 확인했습니다(12장).
-- Godot 4.7.2 .NET 판은 단계 4에서 `.tools/godot-net/Godot_mono.app`에 받았고, net10.0 게임 어셈블리가 편집기 빌드와 실행에서 돌았습니다(0장 단계 4).
+- Godot 4.7.2 .NET 버전은 단계 4에서 `.tools/godot-net/Godot_mono.app`에 받았고, net10.0 게임 어셈블리가 편집기 빌드와 실행에서 돌았습니다(0장 단계 4).
 - 새로 합류해 환경을 갖추려면 이 장 대신 [CONTRIBUTING.md](../CONTRIBUTING.md)의 '처음 한 번'을 따릅니다.
 
 ### 환경: SDK·Godot .NET·NuGet 패키지
@@ -271,8 +271,8 @@ C# 코드를 빌드하고 시험하려면 .NET SDK가 있어야 합니다. SDK�
 
 - 조사 때 이 컴퓨터에는 .NET SDK가 없었습니다. 그래서 지시 원문대로 설치 방법만 보고하고 C# 코드는 쓰지 않았습니다.
 - .NET 10의 최신판은 런타임 10.0.12, SDK 10.0.401(2026-09-08)입니다. LTS(오래 지원하는 판)로 2028-11-14까지 지원됩니다. .NET 8과 .NET 9는 2026-11-10에 지원이 끝납니다.
-- Godot 4.7.2 .NET 판은 나와 있습니다. 그 C# 패키지(GodotSharp 4.7.2)의 최소 대상은 net8.0입니다. 곧 .NET 8 이상이면 된다는 뜻입니다. 편집기 런타임은 설치된 가장 높은 정식 런타임으로 올라가므로, net10.0 프로젝트도 돌 것으로 봤습니다. 로컬 확인은 아래 '설치 뒤 확인 절차'로 합니다.
-- 'Godot 4.8은 net10.0이 최소'는 맞습니다. 다만 4.8은 아직 dev 판입니다(4.8.0-dev.7).
+- Godot 4.7.2 .NET 버전은 나와 있습니다. 그 C# 패키지(GodotSharp 4.7.2)의 최소 대상은 net8.0입니다. 곧 .NET 8 이상이면 된다는 뜻입니다. 편집기 런타임은 설치된 가장 높은 정식 런타임으로 올라가므로, net10.0 프로젝트도 돌 것으로 봤습니다. 로컬 확인은 아래 '설치 뒤 확인 절차'로 합니다.
+- 'Godot 4.8은 net10.0이 최소'는 맞습니다. 다만 4.8은 아직 dev 버전입니다(4.8.0-dev.7).
 
 #### dotnet --info 결과
 
@@ -286,9 +286,9 @@ C# 코드를 빌드하고 시험하려면 .NET SDK가 있어야 합니다. SDK�
 | Homebrew | 7.0.7, `/opt/homebrew/bin/brew` (cask API 캐시 2026-10-02 05:33) | `brew --version` |
 | Godot | `.tools/godot/Godot.app` = `4.7.2.stable.official.ed1daf0bf`, universal(x86_64+arm64), `Contents/Resources/GodotSharp` 없음 → 표준판 | 임시 HOME으로 `--headless --version`, `file`, `ls` |
 
-#### .NET 판과 지원 기간
+#### .NET 버전과 지원 기간
 
-.NET은 판마다 지원 기간이 다릅니다. LTS는 오래 지원하는 판이고, STS는 짧게(24개월) 지원하는 판입니다. 지시 원문이 정한 대상은 net10.0이고, 아래 표에서 가장 늦게까지 지원되는 판도 10.0입니다.
+.NET은 버전마다 지원 기간이 다릅니다. LTS는 오래 지원하는 판이고, STS는 짧게(24개월) 지원하는 판입니다. 지시 원문이 정한 대상은 net10.0이고, 아래 표에서 가장 늦게까지 지원되는 버전도 10.0입니다.
 
 | 채널 | 최신 런타임 | 최신 SDK | 발표일 | 종류 | 지원 끝 |
 |---|---|---|---|---|---|
@@ -297,8 +297,8 @@ C# 코드를 빌드하고 시험하려면 .NET SDK가 있어야 합니다. SDK�
 | 8.0 | 8.0.31 | 8.0.425 | 2026-09-08 | LTS | 2026-11-10 |
 | 11.0 | 11.0.0-rc.1 | 11.0.100-rc.1.26425.128 | 2026-09-08 | STS(go-live) | - |
 
-- 근거: <https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json>, <https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json> (10.0.12의 C# 판은 14.0), <https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core> (STS는 24개월).
-- 다음 정기 패치는 둘째 화요일인 2026-10-13로 예상합니다(확인 안 함). 판이 곧 또 오르므로, SDK 판은 global.json에서 범위만 고정합니다.
+- 근거: <https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json>, <https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json> (10.0.12의 C# 버전은 14.0), <https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core> (STS는 24개월).
+- 다음 정기 패치는 둘째 화요일인 2026-10-13로 예상합니다(확인 안 함). 버전이 곧 또 오르므로, SDK 버전은 global.json에서 범위만 고정합니다.
 
 #### 설치 방법 (운영체제별 표와 추천)
 
@@ -315,7 +315,7 @@ SDK를 까는 방법은 운영체제마다 여럿입니다. 표의 마지막 열
 | Ubuntu 24.04 이상 | 배포판 패키지 | `sudo apt-get install -y dotnet-sdk-10.0` (Canonical 빌드, 1xx 띠) | `/usr/lib/dotnet` (확인 안 함) | 필요 | PATH의 `dotnet`으로 찾음 |
 | Ubuntu 22.04 | backports PPA | `sudo add-apt-repository ppa:dotnet/backports` 뒤 위와 같음 | 같음 | 필요 | 같음 |
 
-- Homebrew에서 판마다 따로 있는 cask는 `dotnet-sdk@8`(8.0.425), `dotnet-sdk@9`(9.0.318), `dotnet-sdk@preview`(11.0.100-rc.1)가 있고, `@10`은 없습니다. 기본 `dotnet-sdk`가 10입니다. `@8`·`@9`는 `dotnet-sdk`에 기대고, `@preview`와는 함께 깔 수 없습니다. 이는 `brew info --cask`(읽기만)와 <https://github.com/Homebrew/homebrew-cask/blob/HEAD/Casks/d/dotnet-sdk.rb>에서 확인했습니다.
+- Homebrew에서 버전마다 따로 있는 cask는 `dotnet-sdk@8`(8.0.425), `dotnet-sdk@9`(9.0.318), `dotnet-sdk@preview`(11.0.100-rc.1)가 있고, `@10`은 없습니다. 기본 `dotnet-sdk`가 10입니다. `@8`·`@9`는 `dotnet-sdk`에 기대고, `@preview`와는 함께 깔 수 없습니다. 이는 `brew info --cask`(읽기만)와 <https://github.com/Homebrew/homebrew-cask/blob/HEAD/Casks/d/dotnet-sdk.rb>에서 확인했습니다.
 - Homebrew formula `dotnet`은 Microsoft의 비공개 구성 요소가 빠진 소스 빌드이고, DOTNET_ROOT 안내가 붙습니다.
 - Microsoft는 dotnet-install 스크립트를 CI와 관리자 권한이 없는 설치용이라고 밝히고, 개발 PC에는 설치 프로그램을 권합니다. 스크립트는 PATH를 그 셸에만 더하고, DOTNET_ROOT는 정하지 않으며, ICU 같은 의존 라이브러리도 설치하지 않습니다(<https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script>). `--dry-run --channel 10.0`으로 돌리면 `dotnet-sdk-10.0.401-osx-arm64.tar.gz`를 고릅니다(이 컴퓨터에서 확인, 설치하지 않음).
 - 그때의 설치 스크립트는 uv를 공식 스크립트로 `~/.local/bin`에, Godot을 SHA-512 확인 뒤 `.tools/godot/`에 받았습니다. git·curl 같은 시스템 도구는 설치하지 않고 명령만 안내했습니다(`scripts/setup.sh:206-240`, `:318-368`, `scripts/setup.ps1:292-334`).
@@ -324,13 +324,13 @@ SDK를 까는 방법은 운영체제마다 여럿입니다. 표의 마지막 열
 
 | 안 | 장점 | 단점 |
 |---|---|---|
-| (가) 시스템 설치를 요구하고 스크립트는 안내만 (추천) | Godot이 환경 변수 없이 찾음, Finder에서 연 편집기와 IDE도 찾음, 보안 패치를 설치 프로그램으로 받음 | 관리자 권한 필요, 저장소마다 판을 고정하지 못함(global.json으로 범위만 고정) |
-| (나) `--dotnet`이 `.tools/dotnet`에 설치 | 권한 불필요, 판 고정, `.tools/` 관례와 같음 | 모든 셸·IDE·Godot 실행에 PATH와 DOTNET_ROOT가 필요함. macOS의 Godot은 `/usr/local/share/dotnet/dotnet`이 있으면 빌드에 그것을 먼저 씀(godot#97501). 저장소를 옮기면 경로가 깨짐 |
+| (가) 시스템 설치를 요구하고 스크립트는 안내만 (추천) | Godot이 환경 변수 없이 찾음, Finder에서 연 편집기와 IDE도 찾음, 보안 패치를 설치 프로그램으로 받음 | 관리자 권한 필요, 저장소마다 버전을 고정하지 못함(global.json으로 범위만 고정) |
+| (나) `--dotnet`이 `.tools/dotnet`에 설치 | 권한 불필요, 버전 고정, `.tools/` 관례와 같음 | 모든 셸·IDE·Godot 실행에 PATH와 DOTNET_ROOT가 필요함. macOS의 Godot은 `/usr/local/share/dotnet/dotnet`이 있으면 빌드에 그것을 먼저 씀(godot#97501). 저장소를 옮기면 경로가 깨짐 |
 | (다) `--dotnet`이 `~/.dotnet`에 설치 | 권한 불필요, 저장소 위치와 무관, uv(`~/.local/bin`)와 같은 사용자 범위 | (나)와 같은 환경 변수 문제 |
 
 추천은 (가)입니다. setup.sh·setup.ps1은 `dotnet --list-sdks`에 10.0.x가 없으면 위 표의 명령을 보여 줍니다. doctor.py도 같은 점검을 합니다. 관리자 권한이 없는 Linux를 위해 (다)를 `--dotnet` 선택 옵션으로 둘지는 단계 4에서 정합니다. (나)는 권하지 않습니다.
 
-**global.json.** 이 저장소에서 쓸 SDK 판을 정하는 파일입니다. 저장소 최상위에 둘 내용(단계 1 제안)은 아래와 같습니다. 판 10.0.100 이상의 10.x 가운데 가장 높은 정식 SDK를 씁니다. 그리고 .NET 10 SDK의 `dotnet test`를 MTP 모드(Microsoft.Testing.Platform, 새 시험 실행 방식)로 돌립니다.
+**global.json.** 이 저장소에서 쓸 SDK 버전을 정하는 파일입니다. 저장소 최상위에 둘 내용(단계 1 제안)은 아래와 같습니다. 버전 10.0.100 이상의 10.x 가운데 가장 높은 정식 SDK를 씁니다. 그리고 .NET 10 SDK의 `dotnet test`를 MTP 모드(Microsoft.Testing.Platform, 새 테스트 실행 방식)로 돌립니다.
 
 ```json
 {
@@ -346,18 +346,18 @@ SDK를 까는 방법은 운영체제마다 여럿입니다. 표의 마지막 열
 
 #### CI 설정
 
-CI는 GitHub이 PR마다 자동으로 돌리는 검사입니다. 여기에 .NET SDK와 Godot .NET 판을 까는 단계가 필요합니다.
+CI는 GitHub이 PR마다 자동으로 돌리는 검사입니다. 여기에 .NET SDK와 Godot .NET 버전을 까는 단계가 필요합니다.
 
 - **actions/setup-dotnet.** CI에 .NET SDK를 까는 공식 작업입니다. 최신판은 v6.0.0(2026-07-16)이고 `@v6` 태그가 있습니다.
-  - 입력은 `dotnet-version`(`10.0.x` 꼴), `dotnet-quality`, `dotnet-channel`, `global-json-file`, `source-url`, `owner`, `config-file`, `cache`, `cache-dependency-path`, `workloads`, `architecture`입니다.
+  - 입력은 `dotnet-version`(`10.0.x` 형태), `dotnet-quality`, `dotnet-channel`, `global-json-file`, `source-url`, `owner`, `config-file`, `cache`, `cache-dependency-path`, `workloads`, `architecture`입니다.
   - global.json의 `latest*` rollForward를 지원합니다.
   - Linux는 `/usr/share/dotnet`, macOS는 `~/.dotnet`, Windows는 `C:\Program Files\dotnet`에 설치하고, PATH와 DOTNET_ROOT를 내보냅니다(<https://github.com/actions/setup-dotnet/blob/v6.0.0/action.yml>, `src/installer.ts`).
-- **호스트 러너의 SDK.** GitHub 호스트 러너에는 SDK가 이미 있습니다. ubuntu-24.04에는 10.0.401, macos-15-arm64에는 10.0.400, windows-2025에는 10.0.401이 있습니다(<https://github.com/actions/runner-images>). 그래도 판은 global.json으로 고정합니다.
-- **chickensoft-games/setup-godot.** 최신판은 v2.4.3(2026-10-01)이고 `@v2`가 v2.4.3을 가리킵니다. `use-dotnet: true`(기본값)는 `_mono` 판 zip을 받아 `GodotSharp.dll`이 있는지 보고, GodotSharp 폴더를 bin에 링크할 뿐입니다. .NET SDK는 설치하지 않습니다. README 예시도 setup-dotnet을 따로 둡니다(<https://github.com/chickensoft-games/setup-godot/blob/v2.4.3/src/main.ts>). 그때 `ci.yml:89-93`은 `use-dotnet: false`였습니다.
+- **호스트 러너의 SDK.** GitHub 호스트 러너에는 SDK가 이미 있습니다. ubuntu-24.04에는 10.0.401, macos-15-arm64에는 10.0.400, windows-2025에는 10.0.401이 있습니다(<https://github.com/actions/runner-images>). 그래도 버전은 global.json으로 고정합니다.
+- **chickensoft-games/setup-godot.** 최신판은 v2.4.3(2026-10-01)이고 `@v2`가 v2.4.3을 가리킵니다. `use-dotnet: true`(기본값)는 `_mono` 버전 zip을 받아 `GodotSharp.dll`이 있는지 보고, GodotSharp 폴더를 bin에 링크할 뿐입니다. .NET SDK는 설치하지 않습니다. README 예시도 setup-dotnet을 따로 둡니다(<https://github.com/chickensoft-games/setup-godot/blob/v2.4.3/src/main.ts>). 그때 `ci.yml:89-93`은 `use-dotnet: false`였습니다.
 - **지시 원문의 'CI의 use-dotnet 설정'.** 단계 4에서 engine 작업의 `use-dotnet`을 `true`로 바꾸고, 그 앞에 `actions/setup-dotnet@v6`(`global-json-file: global.json`) 단계를 더하는 일입니다. engine 작업은 지금처럼 ubuntu-latest에 둡니다. macOS 러너는 SDK를 `~/.dotnet`에 두고 `/usr/local/bin/dotnet`으로 링크하므로(runner-images `install-dotnet.sh`), 그곳의 Godot은 PATH와 DOTNET_ROOT로 SDK를 찾습니다.
-- **C# 빌드·시험 작업 제안.** ubuntu-latest, windows-latest, macos-15에서 `setup-dotnet` → `dotnet restore --locked-mode` → `dotnet build` → `dotnet test` → `dotnet format --verify-no-changes` 순서로 돕니다. 이 작업에는 Godot이 필요 없습니다.
+- **C# 빌드·테스트 작업 제안.** ubuntu-latest, windows-latest, macos-15에서 `setup-dotnet` → `dotnet restore --locked-mode` → `dotnet build` → `dotnet test` → `dotnet format --verify-no-changes` 순서로 돕니다. 이 작업에는 Godot이 필요 없습니다.
 
-#### Godot 4.7.2 .NET 판과 net10.0 (로컬 확인 전, 근거 링크)
+#### Godot 4.7.2 .NET 버전과 net10.0 (로컬 확인 전, 근거 링크)
 
 Godot 4.7.2가 주는 C# 라이브러리(GodotSharp)는 .NET 8(net8.0)용입니다. 우리 코드는 .NET 10(net10.0)으로 짭니다. 이 절은 이 조합이 도는지를 따집니다.
 
@@ -405,7 +405,7 @@ bb5c41d72370ed743660361f6228006f808ab04ca33abdc545d740b044f3fe057f32ae8cb7873a1b
 - 두 탐색이 어긋나는 문제는 godot#97501에 열려 있고, 고치는 PR godot#98073도 열려 있습니다.
 - Homebrew formula를 쓰려면 `/usr/local/share/dotnet`으로 링크해야 했다는 보고가 있습니다(godot#75668).
 - Finder에서 연 앱은 셸 설정의 PATH와 DOTNET_ROOT를 받지 못합니다.
-- .NET 판 편집기는 C#이 없는 프로젝트를 열어도 늘 .NET을 초기화하고(`GDMono::should_initialize`), hostfxr가 없으면 경고 창을 띄웁니다. 그래서 엔진을 .NET 판으로 바꾸면, GDScript만 만지는 사람에게도 SDK가 필요합니다.
+- .NET 버전 편집기는 C#이 없는 프로젝트를 열어도 늘 .NET을 초기화하고(`GDMono::should_initialize`), hostfxr가 없으면 경고 창을 띄웁니다. 그래서 엔진을 .NET 버전으로 바꾸면, GDScript만 만지는 사람에게도 SDK가 필요합니다.
 
 </details>
 
@@ -422,7 +422,7 @@ engine/ csproj가 밖의 라이브러리를 ProjectReference(다른 C# 프로젝
 
 #### 설치 뒤 확인 절차
 
-SDK와 Godot .NET 판을 깐 뒤 macOS에서 한 번 돌리고, 결과를 진행 기록에 적습니다. 모든 작업은 저장소 밖 임시 폴더에서 하므로 engine/은 건드리지 않습니다.
+SDK와 Godot .NET 버전을 깐 뒤 macOS에서 한 번 돌리고, 결과를 진행 기록에 적습니다. 모든 작업은 저장소 밖 임시 폴더에서 하므로 engine/은 건드리지 않습니다.
 
 절차는 이렇습니다. 임시 폴더에 net10.0 라이브러리(`ProbeLib`)와, 그것을 부르는 작은 Godot 프로젝트(`Net10Probe`)를 만듭니다. 그다음 명령줄 빌드, Godot 편집기 빌드, 실행, 내보내기용 빌드를 차례로 돌려, 단계마다 아래 성공 기준을 맞추는지 봅니다. Godot은 임시 HOME으로 돌립니다.
 
@@ -431,7 +431,7 @@ SDK와 Godot .NET 판을 깐 뒤 macOS에서 한 번 돌리고, 결과를 진행
 ```bash
 # (가) SDK: 'Version: 10.0.4xx', Host 10.0.x arm64, Base Path /usr/local/share/dotnet/sdk/... 이어야 함
 dotnet --info && dotnet --list-sdks && dotnet --list-runtimes
-# (나) Godot .NET 판 (.tools/ 는 git 제외). shasum 결과는 위 0862c53d… 와 같아야 함
+# (나) Godot .NET 버전 (.tools/ 는 git 제외). shasum 결과는 위 0862c53d… 와 같아야 함
 REPO=/Users/jungjuwon/Desktop/3-2/Capstone/B-PCG; mkdir -p "$REPO/.tools/godot-net"; cd "$REPO/.tools/godot-net"
 curl -fLO https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_macos.universal.zip
 shasum -a 512 Godot_v4.7.2-stable_mono_macos.universal.zip && ditto -x -k Godot_v4.7.2-stable_mono_macos.universal.zip .
@@ -530,7 +530,7 @@ ls "$W/publish" | grep -E '^(Net10Probe|ProbeLib)\.dll$|^libhostfxr\.dylib$|^Sys
 
 #### NuGet 패키지 후보와 라이선스
 
-NuGet은 C#의 패키지 저장소입니다(Python의 PyPI와 같은 것). 지시 원문은 MIT·BSD·Apache-2.0 라이선스 패키지만 쓰게 합니다. 아래는 조사 때의 후보입니다. 그 뒤 TOML은 패키지 대신 Python `tomllib`을 직접 옮겼고(10장 D9), 시험 패키지는 xunit.v3 하나만 씁니다(10장 D11).
+NuGet은 C#의 패키지 저장소입니다(Python의 PyPI와 같은 것). 지시 원문은 MIT·BSD·Apache-2.0 라이선스 패키지만 쓰게 합니다. 아래는 조사 때의 후보입니다. 그 뒤 TOML은 패키지 대신 Python `tomllib`을 직접 옮겼고(10장 D9), 테스트 패키지는 xunit.v3 하나만 씁니다(10장 D11).
 
 | 패키지 | 판(발표일) | 라이선스 | 쓸 곳 | 판단 |
 |---|---|---|---|---|
@@ -547,7 +547,7 @@ TOML 라이브러리 비교입니다. 기준은 Python 3.13의 tomllib입니다.
 
 | 항목 | Python 3.13 tomllib (기준) | Tomlyn 2.10.1 | Tomlet 6.2.0 |
 |---|---|---|---|
-| TOML 판 | 1.0.0 (1.1 문법을 거부, 실험) | 1.1.0 전용 (1.0의 상위 집합) | 1.0.0 |
+| TOML 버전 | 1.0.0 (1.1 문법을 거부, 실험) | 1.1.0 전용 (1.0의 상위 집합) | 1.0.0 |
 | 키 순서 | dict가 문서 순서 (실험) | `TomlTable`이 삽입 순서 보존 (List, 문서화됨) | `Dictionary` (순서 보장 문서 없음) |
 | 정수·실수 구분 | int, float | long, double | TomlLong, TomlDouble |
 | int64 밖 정수 | 받음 (`9223372036854775808`도 int) | 2^63~2^64-1은 오류 없이 음수로 감김 (소스 읽기), 그 위는 오류 | `Convert.ToInt64` 예외 → 오류 |
@@ -556,7 +556,7 @@ TOML 라이브러리 비교입니다. 기준은 Python 3.13의 tomllib입니다.
 - manifest.json의 `config`는 키를 정렬하지 않고 설정 dict 순서대로 씁니다(`bake/bundle.py:125,234`). 그래서 순서를 문서로 보장하는 Tomlyn을 고릅니다. 감싸는 코드에서는 int64 범위 밖 정수를 오류로 막습니다. TOML 1.1 전용 문법(`--set a={x=1,}` 등)을 Python과 달리 받는 점은 진행 기록에 적습니다.
 - 최소 패키지 구성은 Gaia에 Tomlyn 하나, Gaia.Tests에 xunit.v3 하나이고, Gaia.Cli는 없습니다. System.IO.Compression(zip, zlib), SHA256, System.Text.Json은 .NET에 들어 있어 패키지가 아닙니다.
 - MathNet.Numerics 같은 수치 라이브러리는 쓰지 않습니다. numpy·scipy와 비트 단위로 같다는 보장이 없기 때문입니다.
-- 원격 측정(사용 정보를 Microsoft로 보내는 기능)은 CI와 시험 하네스에서 `DOTNET_CLI_TELEMETRY_OPTOUT=1`로 끕니다. MTP는 `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`도 받습니다.
+- 원격 측정(사용 정보를 Microsoft로 보내는 기능)은 CI와 테스트 하네스에서 `DOTNET_CLI_TELEMETRY_OPTOUT=1`로 끕니다. MTP는 `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`도 받습니다.
 
 #### 고칠 곳 (환경)
 
@@ -586,7 +586,7 @@ csharp/
 │   ├── Numerics/            numpy·scipy·scikit-image 를 대신하는 코드 (Python 모듈과 1:1 이 아님)
 │   └── IO/                  .npy·.npz·JSON·TOML·PNG·glb 형식 (경로는 정하지 않고 바이트 ↔ 값만)
 ├── Gaia.Cli/                콘솔 프로그램 (planet, hero, bake, all)
-├── Gaia.Tests/              xUnit. Python 모듈 하나에 시험 클래스 하나 (<Pkg>/<Mod>Tests.cs)
+├── Gaia.Tests/              xUnit. Python 모듈 하나에 테스트 클래스 하나 (<Pkg>/<Mod>Tests.cs)
 └── golden/
     ├── export_golden.py     golden 자료를 만드는 Python 스크립트 (7장)
     └── data/                커밋하는 작은 golden (각 1 MB 이하)
@@ -600,7 +600,7 @@ csharp/
 - **배열.** 칸마다 값이 하나인 필드는 길이 N(칸 수)의 1차원 배열입니다. 칸마다 값이 L개인 (N, L) 필드는 행 우선 1차원 배열과 열 수로 둡니다. 예를 들어 칸 3개(a, b, c)에 값이 2개씩이면 배열은 `[a0, a1, b0, b1, c0, c1]`, 열 수는 2입니다. 원소형은 FIELDS의 dtype을 따릅니다: float32 `float`, float64 `double`, uint8 `byte`, int32 `int`, int64 `long`, bool `bool`, int8 `sbyte`(0장 쟁점 4).
 - **의존 방향.** `Numerics`·`IO`는 아무것도 참조하지 않습니다. 그 위에 docs/conventions.md 1절의 `Core → Planet·Geology·Hydro → Landscape → Subsurface → Volume → Bake` 순서를 그대로 지킵니다. 오른쪽 폴더는 왼쪽 폴더를 쓸 수 있지만, 거꾸로는 안 됩니다. 예를 들어 Landscape의 솔버는 Core의 칸 그래프(`CellGraph`)와 Hydro의 물길 함수(`Routing.D8Receivers`)를 쓰지만, Core와 Hydro는 Landscape를 부르지 않습니다. `Pipeline`과 `Hero`는 서로를 부르므로 한 단위로 봅니다.
 - **수치 규칙.** 같은 계산이라도 순서나 방식이 조금 다르면 실수의 마지막 자리가 달라집니다. 그래서 C# 코드는 아래를 지킵니다.
-  - 계산 코드에서 Godot 자료형(`Vector3` 등)을 쓰지 않습니다. 라이브러리가 Godot에 기대지 않아야, 콘솔 프로그램과 Godot .NET 판이 같은 라이브러리를 그대로 쓸 수 있습니다(지시 원문).
+  - 계산 코드에서 Godot 자료형(`Vector3` 등)을 쓰지 않습니다. 라이브러리가 Godot에 기대지 않아야, 콘솔 프로그램과 Godot .NET 버전이 같은 라이브러리를 그대로 쓸 수 있습니다(지시 원문).
   - 해시는 넘침 검사를 끈 `unchecked` 안에서 `ulong`으로 계산합니다. splitmix64 해시는 64비트 곱셈이 넘쳐 위쪽 비트가 버려지는 것을 그대로 쓰기 때문입니다.
   - `Math.FusedMultiplyAdd`와 식 재배열을 쓰지 않고, Python과 같은 결합 순서로 씁니다. FMA는 a·b + c를 반올림 한 번으로 계산하는 명령이라, 따로 계산할 때(반올림 두 번)와 마지막 자리가 다를 수 있습니다. 다만 Python 쪽 라이브러리가 FMA로 계산한 몇 곳은 C#도 그 자리에서만 FMA를 써야 같습니다(4장).
   - 정렬은 안정 정렬(값이 같은 원소의 원래 순서를 지키는 정렬)로 합니다. 같은 값의 순서는 Python 규칙(대부분 칸 번호)을 따릅니다.
@@ -628,7 +628,7 @@ csharp/
 선택지와 함께 적어 둔 조건입니다.
 
 - 1·2는 C# 포팅이 끝나 끝에서 끝 대조(단계 3)를 통과한 뒤에 합니다.
-- 팀 전원이 .NET SDK와 Godot .NET 판을 써야 합니다.
+- 팀 전원이 .NET SDK와 Godot .NET 버전을 써야 합니다.
 - C# Godot 프로젝트의 웹(HTML5) 내보내기 지원 여부는 확인이 필요합니다.
 - 일정은 데모 동결 11/18, 최종 12/4입니다.
 
@@ -644,12 +644,12 @@ Python 모듈 하나가 C#의 어느 파일, 어느 형(클래스)이 되었는�
 
 | Python 모듈 | 줄 | C# 파일 | C# 형 | 위험 | 상태 | 대조 결과 |
 |---|---|---|---|---|---|---|
-| `__init__.py` | 7 | csharp/Gaia/Package.cs | public static class Package (namespace Gaia) | 낮음 | 옮김 | 판 문자열 시험 |
+| `__init__.py` | 7 | csharp/Gaia/Package.cs | public static class Package (namespace Gaia) | 낮음 | 옮김 | 판 문자열 테스트 |
 | `core/__init__.py` | 4 | 없음 (namespace Gaia.Core로만 대응) | 없음 | 낮음 | 해당 없음 | - |
 | `core/config.py` | 246 | csharp/Gaia/Core/Config.cs | public class Section; public sealed class Config : Section (모듈 함수는 정적 클래스 이름과 겹쳐 Config의… | 높음 | 대조 통과(exact) | macOS arm64 비트 일치 |
 | `core/constants.py` | 27 | csharp/Gaia/Core/Constants.cs | public static class Constants | 낮음 | 대조 통과(exact) | macOS arm64 비트 일치 |
 | `core/fields.py` | 101 | csharp/Gaia/Core/Fields.cs | public sealed record FieldInfo(string Group, string Unit, string Dtype, string Descriptio… | 낮음 | 대조 통과(exact) | macOS arm64 비트 일치 |
-| `core/paths.py` | 28 | csharp/Gaia/Core/Paths.cs | public static class Paths | 중간 | 옮김 (golden 없음) | Config 시험이 설정 폴더 찾기를 씀 |
+| `core/paths.py` | 28 | csharp/Gaia/Core/Paths.cs | public static class Paths | 중간 | 옮김 (golden 없음) | Config 테스트가 설정 폴더 찾기를 씀 |
 | `core/hashing.py` | 49 | csharp/Gaia/Core/Hashing.cs | public static class Hashing | 낮음 | 대조 통과(exact) | macOS arm64 비트 일치 |
 | `core/noise.py` | 246 | csharp/Gaia/Core/Noise.cs | public static class Noise | 낮음 | 대조 통과(exact) | macOS arm64 비트 일치 |
 | `core/cubesphere.py` | 209 | csharp/Gaia/Core/Cubesphere.cs | public static class Cubesphere; public sealed class Grid | 중간 | 대조 통과(exact) | macOS arm64 비트 일치 |
@@ -723,7 +723,7 @@ Python은 numpy·scipy 같은 라이브러리에 맡기던 일이 있습니다. 
 
 ## 4. 외부 라이브러리 대체 방식
 
-Python 생성기는 scipy, scikit-image, trimesh 같은 남의 라이브러리를 불러 썼습니다. C#에는 같은 라이브러리가 없어서, 쓰던 함수를 직접 다시 짜거나 다른 것으로 바꿨습니다. 이 장은 함수마다 무엇으로 바꿨는지와, Python과 마지막 자리까지 같게 하려면 무엇을 지켜야 하는지를 적습니다. 다루는 것은 가장 가까운 점 찾기(KD-tree), 지도를 흐리게 하는 필터와 거리 지도(ndimage), 봉우리 찾기·보간·방정식의 근 찾기, 동굴 벽 메시 만들기(marching cubes)와 glb 쓰기, 파일 형식(.npy·.npz·JSON·TOML·PNG·bin)입니다. 몇 곳은 Python 쪽 라이브러리가 곱셈과 덧셈을 한 번에 반올림하는 명령(FMA)으로 계산해서, C#도 그 자리에서만 FMA를 써야 같다는 결론이 나왔습니다. `src/Gaia/Numerics/`나 `src/Gaia/IO/`의 코드를 고칠 때, 또는 그 결과가 Python 판과 어긋날 때 그 절을 엽니다. 선형대수·FFT·polyfit 절은 분석이 끊겨 비어 있습니다(10장 D7).
+Python 생성기는 scipy, scikit-image, trimesh 같은 남의 라이브러리를 불러 썼습니다. C#에는 같은 라이브러리가 없어서, 쓰던 함수를 직접 다시 짜거나 다른 것으로 바꿨습니다. 이 장은 함수마다 무엇으로 바꿨는지와, Python과 마지막 자리까지 같게 하려면 무엇을 지켜야 하는지를 적습니다. 다루는 것은 가장 가까운 점 찾기(KD-tree), 지도를 흐리게 하는 필터와 거리 지도(ndimage), 봉우리 찾기·보간·방정식의 근 찾기, 동굴 벽 메시 만들기(marching cubes)와 glb 쓰기, 파일 형식(.npy·.npz·JSON·TOML·PNG·bin)입니다. 몇 곳은 Python 쪽 라이브러리가 곱셈과 덧셈을 한 번에 반올림하는 명령(FMA)으로 계산해서, C#도 그 자리에서만 FMA를 써야 같다는 결론이 나왔습니다. `src/Gaia/Numerics/`나 `src/Gaia/IO/`의 코드를 고칠 때, 또는 그 결과가 Python 버전과 어긋날 때 그 절을 엽니다. 선형대수·FFT·polyfit 절은 분석이 끊겨 비어 있습니다(10장 D7).
 
 <details><summary>자세히</summary>
 
@@ -878,7 +878,7 @@ public sealed class KdTree
 - **globe 쌍.** (i, j)마다 `rep[j] = Math.Min(rep[j], i)`로 처리합니다.
 - **volume.** `idx == N`이면 −1로 바꿉니다.
 
-#### 대조 시험
+#### 대조 테스트
 
 `export_golden.py`가 `out/golden/numerics/kdtree_*.npz`를 만들고, meta에 scipy 버전, `platform.machine()`, `sys.platform`, 컴파일러를 적습니다. macOS arm64가 아니면 KD-tree 부분을 만들지 않습니다. 모든 비교는 완전 일치(정수)와 비트 일치(실수)입니다.
 
@@ -886,7 +886,7 @@ public sealed class KdTree
 |---|---|---|
 | `build` | 균일 m = 2, 3 (n = 1~3000), 격자 {0..3}³ 중복, 같은 점 50개, 상수 열, 단위 구+중복 | indices, 전위 마디 배열, mins, maxes |
 | `query` | 위 자료 + 균일·자료 점·반정수 질의, k = 4(상한 +∞), k = 1(유한 상한) | dist(비트), idx(동점 순서 포함, 못 찾음 = n) |
-| `fma_sentinel` | sqrt(FMA 누적) ≠ sqrt(곱·합 따로)인 행만 (m = 2, 3) | dist 비트. FMA 없는 식이 틀린다는 것도 시험 안에서 확인 |
+| `fma_sentinel` | sqrt(FMA 누적) ≠ sqrt(곱·합 따로)인 행만 (m = 2, 3) | dist 비트. FMA 없는 식이 틀린다는 것도 테스트 안에서 확인 |
 | `ball` | 위 자료 + 여러 반경, 3-4-5에서 r = 5, ulp 경계 400건(점 1개·2개 트리) | 점 하나 목록(순서), 개수 |
 | `pairs` | 격자 r = 1.0, 균일 r = 8, 구면+중복 r = 1e-9, 같은 점 r = 0, 빈 결과 | (P, 2) 순서 |
 | `tiny_river` | 강 점 2763×2, 상한 132.2047348022461, 동점 46행 + 표본 2000행 | idx, dist |
@@ -1060,9 +1060,9 @@ for (int i = 0; i < n; i++)
 - **sample.py:562.** `d[i] * dx - 0.5 * dx` 순서를 지키고, 이어 `Math.Max(·, 0.0)`을 씁니다. 이 값은 −0.0이나 NaN이 될 수 없으므로 `np.maximum`과 같습니다.
 - **hypsometry.py:125.** `NdImage.GaussianFilter1D(frac, smoothM / binM, NdBoundaryMode.Constant)`를 씁니다.
 
-#### golden 대조 시험
+#### golden 대조 테스트
 
-export_golden.py는 메타에 `sys.platform`, `platform.machine()`, numpy·scipy 버전, `scipy-*.dist-info/WHEEL`의 Tag를 적습니다. C# 시험은 Tag로 정책을 고릅니다. macosx_14_0_arm64이면 MacArm64, manylinux x86_64·aarch64 또는 win_amd64이면 None이고, 그 밖의 휠이면 실패합니다.
+export_golden.py는 메타에 `sys.platform`, `platform.machine()`, numpy·scipy 버전, `scipy-*.dist-info/WHEEL`의 Tag를 적습니다. C# 테스트는 Tag로 정책을 고릅니다. macosx_14_0_arm64이면 MacArm64, manylinux x86_64·aarch64 또는 win_amd64이면 None이고, 그 밖의 휠이면 실패합니다.
 
 | 대상 | 입력 | 출력 | 크기 | 비교 |
 |---|---|---|---|---|
@@ -1105,9 +1105,9 @@ export_golden.py는 메타에 `sys.platform`, `platform.machine()`, numpy·scipy
 3. `_peak_prominences`: 봉우리에서 왼쪽으로 i >= 0이고 `x[i] <= x[peak]`인 동안 가며 `x[i] < left_min`일 때만 left_min과 left_base를 바꿉니다(같은 최솟값이 여럿이면 봉우리에 가까운 쪽). 오른쪽도 같고, prominence = x[peak] - max(left_min, right_min)입니다. 바닥 찾기는 NaN에서 멈춥니다. 봉우리 양옆이 엄격히 낮으므로 prominence는 늘 0보다 크고 PeakPropertyWarning은 나지 않습니다.
 4. 거르기는 `pmin <= prominence`(경계 포함) 하나이고, 돌려주는 props는 prominences, left_bases, right_bases입니다. 이 모듈의 기계어에서 FMA는 쓰지 않는 `_peak_widths` 안의 1개뿐입니다.
 5. 호출부(hypsometry.py:130-141)는 `idx - 1`로 덧댄 칸을 빼고, `np.argsort(-prominences, kind="stable")[:2]`로 돌출도가 큰 둘(같으면 앞 번호)을 고른 뒤 칸 중심 `0.5·(edges[:-1] + edges[1:])`를 오름차순으로 정렬합니다. `n_peaks`는 거른 뒤 봉우리 수입니다.
-6. 입력 연쇄: `dens`는 `np.histogram(z, edges, weights=area)`와 `gaussian_filter1d(frac, 2.5, mode="constant")`에서 옵니다. 명시 경계 히스토그램은 65536개 블록마다 기본 argsort(불안정)로 정렬해 가중치를 `cumsum`하고 `cw[searchsorted]`를 누적한 뒤 `np.diff`합니다. 이 둘은 다른 항목의 대체이므로, find_peaks 대조 시험은 Python이 만든 `padded`를 그대로 받아 연쇄와 떼어 봅니다. 평탄 판정이 `==`라 dens의 마지막 자리에 민감하지만, bimodality의 출력은 이산 값(칸 중심, 간격, 합격, 개수)입니다.
+6. 입력 연쇄: `dens`는 `np.histogram(z, edges, weights=area)`와 `gaussian_filter1d(frac, 2.5, mode="constant")`에서 옵니다. 명시 경계 히스토그램은 65536개 블록마다 기본 argsort(불안정)로 정렬해 가중치를 `cumsum`하고 `cw[searchsorted]`를 누적한 뒤 `np.diff`합니다. 이 둘은 다른 항목의 대체이므로, find_peaks 대조 테스트는 Python이 만든 `padded`를 그대로 받아 연쇄와 떼어 봅니다. 평탄 판정이 `==`라 dens의 마지막 자리에 민감하지만, bimodality의 출력은 이산 값(칸 중심, 간격, 합격, 개수)입니다.
 
-C#은 위 반복문을 그대로 옮깁니다. Cython의 `max(a, b)`는 `b > a ? b : a`로 쓰는데, 이 입력에서는 NaN이 바닥 최솟값이 될 수 없고 ±0 동점도 결과를 바꾸지 않아 어느 꼴이든 같습니다.
+C#은 위 반복문을 그대로 옮깁니다. Cython의 `max(a, b)`는 `b > a ? b : a`로 쓰는데, 이 입력에서는 NaN이 바닥 최솟값이 될 수 없고 ±0 동점도 결과를 바꾸지 않아 어느 형태이든 같습니다.
 
 #### RegularGridInterpolator (linear, 범위 밖 외삽)
 
@@ -1151,7 +1151,7 @@ C#은 위 반복문을 그대로 옮깁니다. Cython의 `max(a, b)`는 `b > a ?
 - scipy `meson.build`(v1.18.1)에는 `-ffp-contract`나 fast-math 설정이 없고 인텔 컴파일러에만 `-fp-model=strict`가 있습니다. 기계어는 한 식 안의 곱셈과 덧셈을 `fmadd`·`fnmsub`로 합쳤으므로 clang 기본 축약(-ffp-contract=on)으로 보입니다.
 - 같은 환경의 다른 확장 모듈에도 스칼라 FMA 명령이 있습니다. `scipy/ndimage/_nd_image`에 108개, `scipy/spatial/_ckdtree`에 112개, `skimage/measure/_marching_cubes_lewiner_cy`에 70개, `numpy/_core/_multiarray_umath`에 588개입니다. ndimage, KD-tree, marching cubes 대체도 축약 자리를 기계어로 확인해야 합니다. `gaussian_filter1d`를 단순 대칭 루프로 복제해 보면 FMA를 넣어도 빼도 맞지 않았으므로, 그 원인은 NdImage 항목에서 따로 확인해야 합니다.
 - 축약은 컴파일러와 CPU에 달려 있어 Python 결과 자체가 플랫폼마다 마지막 자리에서 다를 수 있습니다. x86-64 휠(Windows, Linux)은 기준 명령 집합에 FMA가 없어 축약이 없을 것으로 보지만, 이 기계에서는 확인할 수 없습니다. 그래서 golden 자료는 macOS arm64에서만 만들고 플랫폼과 휠 태그를 함께 기록합니다.
-- FMA 없이 옮겼을 때의 영향(실측): tiny 평면 히어로에서 두 보간만 FMA 없는 꼴로 바꾸면 float64 필드 7개가 비트 단위로 달라졌습니다(strata_bottom_m 2,315개, exhumation_m 615칸, z_m 173칸 등, 상대 최대 4.2e-14). float32로 바꾸면 모두 같았고, 솔버 반복 수(28)와 이산 필드도 같았습니다. tiny 행성 히어로는 차이가 없었습니다.
+- FMA 없이 옮겼을 때의 영향(실측): tiny 평면 히어로에서 두 보간만 FMA 없는 형태로 바꾸면 float64 필드 7개가 비트 단위로 달라졌습니다(strata_bottom_m 2,315개, exhumation_m 615칸, z_m 173칸 등, 상대 최대 4.2e-14). float32로 바꾸면 모두 같았고, 솔버 반복 수(28)와 이산 필드도 같았습니다. tiny 행성 히어로는 차이가 없었습니다.
 
 #### 검증 실험
 
@@ -1159,10 +1159,10 @@ C#은 위 반복문을 그대로 옮깁니다. Cython의 `max(a, b)`는 `b > a ?
 |---|---|---|
 | find_peaks 복제 | 양자화 무작위 신호 20,000개 × pmin 3가지, 문턱 = 돌출도 2,000회, 손 사례 10개(빈 배열, 길이 1·2, 평탄, 짝·홀 평탄 봉우리, 끝까지 평탄, NaN 2가지, -0.0). 모두 62,010회, 봉우리 1,197,857개 | 봉우리, 돌출도, 바닥 모두 비트 일치 |
 | bimodality 전체 복제 | 두 가우스 분포 200개(일부는 칸 경계 값) + tiny 행성 `z_mean_m` | 201회 dict 일치 |
-| RGI 복제(FMA 꼴) | 무작위 300경우, 191,826점(범위 밖 19,690점, 격자점, 마지막 격자점, NaN, ±0.0 값) | 0 불일치. FMA 없는 꼴은 43,735점 불일치 |
-| RGI 실제 호출 | tiny 평면 히어로 미리 풀기·먼저 풀기, 행성 히어로 먼저 풀기. 각 16×16 격자, 4,096점(범위 밖 496점) | FMA 꼴 0 불일치. FMA 없는 꼴 1,008~1,036점, 최대 3 ulp |
-| RGI 길이 1 축 | 60,000점 | FMA 꼴 0 불일치. FMA 없는 꼴 14,873점 |
-| brentq 복제(FMA 꼴) | 실제 gap의 PET 3,004개 + 무작위 함수 20,000개(3차식, tanh, exp, x³), 두 가지 xtol·rtol | 근, 반복 수, 호출 수 0 불일치. FMA 없는 꼴은 42건이 근 1~3 ulp, 7건이 반복 수 다름 |
+| RGI 복제(FMA 형태) | 무작위 300경우, 191,826점(범위 밖 19,690점, 격자점, 마지막 격자점, NaN, ±0.0 값) | 0 불일치. FMA 없는 형태는 43,735점 불일치 |
+| RGI 실제 호출 | tiny 평면 히어로 미리 풀기·먼저 풀기, 행성 히어로 먼저 풀기. 각 16×16 격자, 4,096점(범위 밖 496점) | FMA 형태 0 불일치. FMA 없는 꼴 1,008~1,036점, 최대 3 ulp |
+| RGI 길이 1 축 | 60,000점 | FMA 형태 0 불일치. FMA 없는 꼴 14,873점 |
+| brentq 복제(FMA 형태) | 실제 gap의 PET 3,004개 + 무작위 함수 20,000개(3차식, tanh, exp, x³), 두 가지 xtol·rtol | 근, 반복 수, 호출 수 0 불일치. FMA 없는 형태는 42건이 근 1~3 ulp, 7건이 반복 수 다름 |
 | brentq 오류 경로 | 부호 같음, maxiter 0과 1, NaN, xtol 0, rtol 1e-16 | 예외 종류와 글 확인 |
 
 #### C# API
@@ -1206,7 +1206,7 @@ public static class Brent
         double xtol = DefaultXtol, double rtol = DefaultRtol, int maxiter = DefaultMaxIter);
 }
 
-// arm64 휠이 축약한 자리에서만 쓰는 FMA. 다른 곳의 Math.FusedMultiplyAdd 는 시험으로 막습니다.
+// arm64 휠이 축약한 자리에서만 쓰는 FMA. 다른 곳의 Math.FusedMultiplyAdd 는 테스트로 막습니다.
 internal static class WheelFma
 {
     public static double Fused(double p, double q, double s) => Math.FusedMultiplyAdd(p, q, s);
@@ -1215,7 +1215,7 @@ internal static class WheelFma
 
 호출부는 다음처럼 옮깁니다. `Gaia.Metrics.Hypsometry.Bimodality`는 `Signal.FindPeaks(padded, minProminence * top)` 뒤 돌출도가 크고 같으면 번호가 작은 둘을 직접 고릅니다(`np.argsort(-p, kind="stable")[:2]`와 같음). `Gaia.Landscape.Warmstart.CoarseWarmStart`는 `xs[k] = ox + (k + 0.5) * dxc`, `ys[k] = oy - (k + 0.5) * dxc`를 Python과 같은 식으로 만들고, 뒤집은 ys와 행을 뒤집은 values(`v[r, c] = z[(nyc-1-r)·nxc + c]`)로 보간기를 만듭니다. 점은 `(pos[c, 1], pos[c, 0])`이고, 끝에 출구 칸을 `zo`로 덮습니다. `Gaia.Hero.Flat.PresolveSurface`는 `xs = ys = -0.5 * L + (k + 0.5) * dc`를 만들고 values 행을 같은 식으로 뒤집습니다. `Gaia.Hero.Flat.PrecipForRunoff`는 `Gaia.Planet.Climate.BudykoRunoff`를 같은 식으로 부르고, `gap(hi) < 0`이면 `hi = r + 2e`로 넓힌 뒤 `Brent.BrentQ(gap, lo, hi, 1e-12, 1e-12)`를 부릅니다. 보간은 점마다 독립이라 Parallel.For로 나눠도 결과가 같고, find_peaks와 brentq는 순차로 둡니다.
 
-#### golden 대조 시험
+#### golden 대조 테스트
 
 | 대상 | 입력 | 출력 | 크기 | 비교 |
 |---|---|---|---|---|
@@ -1230,7 +1230,7 @@ internal static class WheelFma
 #### 결정이 필요한 점
 
 1. 두 대체(보간 일반 가지 4곳 중 첫 항은 `0.0 + 곱`과 같아 실제로는 3곳, 길이 1 가지 1곳, brentq 3곳)에서만 `WheelFma.Fused`로 FMA를 쓰는 예외를 허용할지 정해야 합니다. 허용하지 않으면 실제 호출에서 보간 점의 약 25%가 1~3 ulp 다르므로, 단위 대조는 'ulp 허용'으로 낮추고 끝에서 끝 비교는 float32 기준(위 실측에서는 통과)에 기댑니다.
-2. golden 자료를 macOS arm64에서만 만들지 정해야 합니다. 그러면 Windows x64 팀원은 golden을 다시 만들 수 없고 C# 시험만 돌립니다.
+2. golden 자료를 macOS arm64에서만 만들지 정해야 합니다. 그러면 Windows x64 팀원은 golden을 다시 만들 수 없고 C# 테스트만 돌립니다.
 3. `budyko_runoff`의 numpy 호환 tanh(NEON SIMD 알고리즘)를 공통 장에서 제공할지 정해야 합니다. climate 필드와 `precip_for_runoff` 근의 비트 일치가 여기에 달려 있습니다.
 4. export_golden.py가 scipy 클래스를 기록용으로 감싸 실제 입력을 붙잡아도 되는지 정해야 합니다(src는 고치지 않음).
 5. scipy 예외의 C# 대응(ValueError → ArgumentException, RuntimeError → InvalidOperationException)과 메시지 언어는 공통 장에서 정해야 합니다.
@@ -1286,7 +1286,7 @@ macOS arm64 휠은 clang의 곱셈·덧셈 합치기로 컴파일되어 있습�
 | 〃 b | v2·e40 + v0·e62 − v1·e73 − v3·e51 | fma(−v3, e51, fma(−e73, v1, fma(e40, v2, v0·e62))) | FMA 세 번 |
 | 〃 t | −b/(2a + EPS) | 분모 fma(a, 2, EPS) | 보통 식(2a는 정확하므로 같음) |
 | 〃 At, Bt, Ct, Dt | v0 + e40·t, v3 + e73·t, v2 + e62·t, v1 + e51·t | 각각 fma(차이, t, 기준) | FMA |
-| 모서리 시험(case 6·7·12·13) | Bt·Ct·Dt = b0 + (b1−b0)·t | fma(b1−b0, t, b0) | FMA (At = 0) |
+| 모서리 테스트(case 6·7·12·13) | Bt·Ct·Dt = b0 + (b1−b0)·t | fma(b1−b0, t, b0) | FMA (At = 0) |
 | test 5·10 판정 | At·Ct − Bt·Dt | fma(At, Ct, −(Bt·Dt)) | FMA |
 | 꼭짓점 보간 fx와 가운데 꼭짓점 | 0·w, 1·w의 합 | fma이지만 곱이 정확함 | 보통 식 |
 | 꼭짓점 법선 누적(scipy `coo_matmat_dense`) | `Y += x * B` | fma(x, B, Y) | FMA |
@@ -1389,7 +1389,7 @@ FMA를 빼면 결과가 실제로 갈립니다.
 - **`MarchingCubesLuts.g.cs`.**
     - 단계 1 스크립트 `csharp/golden/gen_mc_luts.py`(ruff 통과)가 `_to_array`로 표를 풀어, `ReadOnlySpan<sbyte>` 표와 모양 상수로 생성합니다. `CASESCLASSIC`은 뺍니다.
     - 머리 주석에 scikit-image 0.26.0과 파일 SHA-256(luts `a6e6144e…`, wrapper `f482cdb5…`), 표 SHA-256, BSD-3-Clause 고지를 적습니다.
-    - C# 시험이 표 SHA-256을 다시 계산해 대조합니다. scikit-image 라이선스 원문은 `docs/licenses/`에 더합니다.
+    - C# 테스트가 표 SHA-256을 다시 계산해 대조합니다. scikit-image 라이선스 원문은 `docs/licenses/`에 더합니다.
 - **`TrimeshOps.cs`(`Gaia.Numerics.TrimeshOps`).** `MergeVertices`(Dictionary로 처음 나온 순서를 지킴), `RemoveUnreferencedVertices`, `FaceNormals`, `FaceAngles`, `WeightedVertexNormals`, `UnitizeRows`를 둡니다. 모든 반복은 순차입니다.
 - **`csharp/Gaia/IO/Glb.cs`(`Gaia.IO.Glb`).**
     - `WriteTrimeshLayout(path, uint[] indices, float[] positions, byte[] colors, float[] normals, string name = "caves")`는 쓴 바이트 수를 돌려줍니다.
@@ -1399,7 +1399,7 @@ FMA를 빼면 결과가 실제로 갈립니다.
     - 메서드는 `CaveBands`, `CaveSurface`, `BuildMesh`, `ExportGlb`이고 `MergeIntervals`는 private로 둡니다.
     - `sealed record EngineFrame(double Cx, double Cy, double YOffset)`에 `ToEngine`, `ToLocal`, `AsDict`를 둡니다.
     - 상수 64, 2, 4.0, 0.5는 Python처럼 클래스 상수로 둡니다. 조각 반복은 순차입니다.
-- **시험 분리.** 대조 시험을 따로 하기 위해 부피 질의(`evaluate_grid`, `evaluate`, `cave_levels`, `cap_a/b`, 격자 값)를 인터페이스로 받게 합니다. golden이 기록한 Python 출력을 돌려 주는 가짜로 바꿔 끼울 수 있어야 하며, volume 담당과 맞춥니다.
+- **테스트 분리.** 대조 테스트를 따로 하기 위해 부피 질의(`evaluate_grid`, `evaluate`, `cave_levels`, `cap_a/b`, 격자 값)를 인터페이스로 받게 합니다. golden이 기록한 Python 출력을 돌려 주는 가짜로 바꿔 끼울 수 있어야 하며, volume 담당과 맞춥니다.
 
 #### caves.glb 비교 전략
 
@@ -1407,7 +1407,7 @@ FMA를 빼면 결과가 실제로 갈립니다.
     - 인덱스, POSITION, COLOR_0과, NORMAL max/min을 뺀 JSON 문자열은 완전히 같아야 합니다.
     - NORMAL은 비트 일치를 기대합니다. 다르면 성분마다 절대 오차 2^−23까지 받고, 근거로 acos를 주석에 남깁니다.
     - 근거: acos를 ±1 ulp 흔들면 float64 법선은 최대 5.4e−15 바뀌고, float32 성분의 약 3.4%가 1 ulp 바뀌거나 0 근처에서 부호가 바뀝니다.
-- **2차: 바이트 비교.** NORMAL이 비트까지 같으면 파일 바이트도 같아야 합니다. 이는 쓰기 시험을 겸하며, golden 기계에서는 반드시 성립해야 합니다.
+- **2차: 바이트 비교.** NORMAL이 비트까지 같으면 파일 바이트도 같아야 합니다. 이는 쓰기 테스트를 겸하며, golden 기계에서는 반드시 성립해야 합니다.
 - **색이 갈릴 때.** 법선이 1 ulp 바뀌면 색 탐침점이 법선 방향으로 약 2e−14 m 움직입니다. 이 때문에 재질 경계를 넘어 색이 갈리면, 허용 오차를 넓히지 않고 진행 기록에 적습니다.
 
 #### 단계 0 검증 기록
@@ -1420,7 +1420,7 @@ FMA를 빼면 결과가 실제로 갈립니다.
 | 끝에서 끝 흉내(MC → 조립 → merge → 법선 → 색 → glb) | tiny 97,756 B, 2 m 2,351,124 B 바이트 일치. 법선 누적에서 FMA를 빼면 NORMAL만 다름 |
 | glb 쓰기 흉내 vs trimesh, 무작위 메시 400개 | 400개 모두 바이트 일치, 공백 1·2·3·4개가 모두 나옴 |
 | `np.arccos` vs `math.acos`, `np.dot(v*v, ones)` vs (x²+y²)+z² | 둘 다 비트 일치 (220만 개, n = 1..100,000) |
-| 조각 경계 합성 시험 | k0가 다르면 경계 꼭짓점 38개 중 3~6개가 3.8e−6 m 어긋나 merge되지 않음. tiny와 2 m에서는 남은 근접 중복이 0쌍 |
+| 조각 경계 합성 테스트 | k0가 다르면 경계 꼭짓점 38개 중 3~6개가 3.8e−6 m 어긋나 merge되지 않음. tiny와 2 m에서는 남은 근접 중복이 0쌍 |
 
 #### 남은 쟁점
 
@@ -1469,7 +1469,7 @@ pad = 64 - ((10 + len(h) + 1) % 64)          # 1..64, 0 이 되지 않음
 out = b"\x93NUMPY\x01\x00" + u16le(len(h) + 1 + pad) + h + " " * pad + "\n" + data
 ```
 
-- 근거는 `numpy/lib/_format_impl.py:445-479`(키를 sorted 순서로, 값은 repr)와 `:397-418`(패딩)입니다. `repr(shape)` 은 `()`, `(6144,)`, `(6144, 6)`, `(6, 32, 32)` 꼴입니다.
+- 근거는 `numpy/lib/_format_impl.py:445-479`(키를 sorted 순서로, 값은 repr)와 `:397-418`(패딩)입니다. `repr(shape)` 은 `()`, `(6144,)`, `(6144, 6)`, `(6, 32, 32)` 형태입니다.
 - 버전: 길이가 65535 를 넘으면 2.0(u32 길이), latin1 로 인코딩되지 않으면 3.0(utf8)입니다. 이 프로젝트의 0~3차원 배열은 늘 1.0 이고 머리글이 128 바이트입니다. tiny 87개 파일과 0-d·`(0,)`·`(3, 0)` 실험으로 확인했습니다.
 - descr: bool `|b1`, int8 `|i1`, uint8 `|u1`, int32 `<i4`, int64 `<i8`, float32 `<f4`, float64 `<f8`.
 - `fortran_order` 는 F-연속이면서 C-연속이 아닌 배열만 True 입니다. 묶음은 `ascontiguousarray` 로 쓰므로 늘 False 입니다(실측). C# 도 C 순서로만 씁니다.
@@ -1505,13 +1505,13 @@ out = b"\x93NUMPY\x01\x00" + u16le(len(h) + 1 + pad) + h + " " * pad + "\n" + da
 
 - 배치: 들여쓰기가 있으면 원소마다 앞에 `"\n" + " " * (2 × 깊이)` 를 두고, 닫는 괄호는 한 단계 얕은 줄에 둡니다. 빈 리스트와 dict 는 `[]`·`{}` 한 줄로 씁니다. 짧은 숫자 리스트도 원소마다 줄을 바꿉니다.
 - 값: `null`, `true`, `false` 와 10진 정수(long, ulong)를 씁니다. Python 에서 int 였던 값은 C# 에서도 정수 형이어야 하고, float 였던 값은 실수 형이어야 합니다. `12` 와 `12.0` 은 다른 출력이기 때문입니다. 예를 들어 `FACE_U.tolist()` 는 `-1.0` 으로 나갑니다.
-- 실수는 `float.__repr__` 규칙을 따릅니다. 최단 왕복 숫자열 d₁…dₙ 과 소수점 위치 decpt(값 = 0.d₁…dₙ × 10^decpt)를 구합니다. `-4 < decpt ≤ 16` 이면 고정 소수로 쓰고, 정수 값이면 `.0` 을 붙입니다. 그 밖은 `d₁[.d₂…dₙ]e±XX` 꼴이고 지수는 2자리 이상입니다. `0.0` 과 `-0.0` 은 그대로 씁니다. 예: `1e-05`, `0.0001`, `-0.0001`, `9999999999999998.0`, `1e+16`, `1.335e+18`, `5e-324`. 무작위 400,498 개 값에서 이 규칙과 repr 이 모두 같았습니다.
-- C# 은 `double.ToString("R", CultureInfo.InvariantCulture)` 에서 숫자열과 지수만 뽑아 위 규칙으로 다시 배치합니다. "R" 은 .NET Core 3.0 부터 최단 왕복 문자열을 냅니다. 다만 .NET 의 지수 표기 경계와 꼴(`1E+16`)이 Python 과 달라 그대로 쓰지는 않습니다. float32 값은 `(double)` 로 넓힌 뒤 같은 규칙으로 씁니다(`217.03558349609375`). `float.ToString` 은 쓰지 않습니다.
+- 실수는 `float.__repr__` 규칙을 따릅니다. 최단 왕복 숫자열 d₁…dₙ 과 소수점 위치 decpt(값 = 0.d₁…dₙ × 10^decpt)를 구합니다. `-4 < decpt ≤ 16` 이면 고정 소수로 쓰고, 정수 값이면 `.0` 을 붙입니다. 그 밖은 `d₁[.d₂…dₙ]e±XX` 형태이고 지수는 2자리 이상입니다. `0.0` 과 `-0.0` 은 그대로 씁니다. 예: `1e-05`, `0.0001`, `-0.0001`, `9999999999999998.0`, `1e+16`, `1.335e+18`, `5e-324`. 무작위 400,498 개 값에서 이 규칙과 repr 이 모두 같았습니다.
+- C# 은 `double.ToString("R", CultureInfo.InvariantCulture)` 에서 숫자열과 지수만 뽑아 위 규칙으로 다시 배치합니다. "R" 은 .NET Core 3.0 부터 최단 왕복 문자열을 냅니다. 다만 .NET 의 지수 표기 경계와 형태(`1E+16`)가 Python 과 달라 그대로 쓰지는 않습니다. float32 값은 `(double)` 로 넓힌 뒤 같은 규칙으로 씁니다(`217.03558349609375`). `float.ToString` 은 쓰지 않습니다.
 - NaN·±inf: `allow_nan` 이 참이면 `NaN`·`Infinity`·`-Infinity` 로 쓰고, 거짓이면 예외를 냅니다. `write_json` 은 앞 단계 `jsonable` 이 미리 null 로 바꾸므로 예외가 나지 않습니다.
 - 문자열(`ensure_ascii=False`): `"` 는 `\"`, `\` 는 `\\` 로 쓰고, `\b \f \n \r \t` 는 짧은 이스케이프로 씁니다. 나머지 U+0000–U+001F 는 `\u00xx`(소문자 16진)입니다. 0x7F, `/`, U+2028·U+2029, 한글, 이모지는 UTF-8 그대로 씁니다. `ensure_ascii=True` 면 0x20–0x7E 밖을 모두 `\uxxxx`(소문자)로 쓰고 BMP 밖은 대리쌍으로 씁니다. 짝 없는 대리 문자는 Python 이 UTF-8 인코딩에서 실패하므로 C# 도 예외를 냅니다.
 - 키 순서: `sort_keys` 가 아니면 삽입 순서입니다. C# 값 모델은 `OrderedDictionary<string, object?>`(.NET 9+), `List<object?>`, `long`, `double`, `bool`, `string`, `null` 입니다. `sort_keys` 는 모든 깊이에서 code point 순으로 정렬합니다. UTF-16 ordinal 로 비교하면 U+E000–U+FFFF 와 BMP 밖 글자의 순서가 Python 과 달라지므로(Python 은 `Ａ`(U+FF21) < `😀`) `Rune` 단위로 비교합니다. 지금 키는 모두 ASCII 입니다. 묶음 필드 목록(`sorted(fields)`)은 `StringComparer.Ordinal` 로 정렬합니다.
 - 파일은 BOM 없는 UTF-8(`new UTF8Encoding(false, true)`)로 쓰고 끝에 `"\n"` 을 붙입니다. BOM 이 있으면 Python `json.loads` 가 `JSONDecodeError` 를 냅니다. Python `write_json` 은 text mode 라 Windows 에서 CRLF 가 되고, 높이맵은 binary 라 늘 LF 입니다. C# 은 늘 LF 로 씁니다.
-- `System.Text.Json` 의 writer 는 쓰지 않습니다. 지수 꼴, 정수 값 실수의 `.0`, 비 ASCII 이스케이프가 Python 과 다릅니다.
+- `System.Text.Json` 의 writer 는 쓰지 않습니다. 지수 형태, 정수 값 실수의 `.0`, 비 ASCII 이스케이프가 Python 과 다릅니다.
 
 `jsonable`(`bundle.py:77-108`)은 `Bundle.Jsonable(value, maxArray = 1024)` 로 규칙 그대로 옮깁니다.
 
@@ -1679,7 +1679,7 @@ Python 모듈 묶음마다 단계 0에서 분석한 결과입니다. 절은 묶�
 | `config.py:239` | difflib-hint | ratio = 2M/T이고 M은 `find_longest_match` 탐욕 재귀로 셉니다(LCS 아님). 결과는 (ratio, 키) 내림차순 상위 3개입니다. 단어가 200자 이상이면 autojunk가 걸리지만, 인접 확장 단계에서는 흔한 글자도 붙습니다. 예: `plates.speed` → `[planet.seed, plates.speed_m_per_yr, plates.warp_frequency]` | CPython 3.13의 `__chain_b`·`find_longest_match`·`get_matching_blocks`를 그대로 옮깁니다. `real_quick_ratio`·`quick_ratio`는 상한이라 생략해도 같습니다. 정렬은 ratio 내림차순, 같으면 키 내림차순(`CompareOrdinal`) | exact |
 | `config.py:239` | difflib-codepoint | Python은 code point로 셉니다. C# `string`은 UTF-16이라 BMP 밖 글자가 둘로 셉니다. `'caves.levels'`+이모지 10개는 Python 힌트가 `[caves.levels]`이고 UTF-16 흉내는 `[]`입니다 | `EnumerateRunes()`로 `int[]`를 만들어 비교합니다 | exact |
 | `config.py:233-246`(+ `cli.py:42-68`) | iteration-order | 넣은 순서대로 검사하고 돌려줍니다. 같은 키를 `--set`으로 두 번 주면 뒤 값이 이기고 자리는 처음 것입니다. `--seed`는 `planet.seed`에 대입합니다 | 덮어쓰기를 `OD`로 모읍니다 | exact |
-| `config.py:36-51`, `63-67` | getter-semantics | `get`은 저장된 None을 기본값 대신 돌려주고, dict 기본값도 `Section`으로 감쌉니다. 호출부 `int(v)`는 0 쪽으로 자르고 NaN·inf에서 예외를 냅니다. `str(cfg.profile.get("name") or "laptop")`은 None과 `""`를 모두 기본값으로 바꿉니다 | `Get`은 '없음'과 'null'을 구분합니다. `I`는 포화하지 않습니다. `or` 꼴은 호출부에서 `string.IsNullOrEmpty`로 옮깁니다 | exact |
+| `config.py:36-51`, `63-67` | getter-semantics | `get`은 저장된 None을 기본값 대신 돌려주고, dict 기본값도 `Section`으로 감쌉니다. 호출부 `int(v)`는 0 쪽으로 자르고 NaN·inf에서 예외를 냅니다. `str(cfg.profile.get("name") or "laptop")`은 None과 `""`를 모두 기본값으로 바꿉니다 | `Get`은 '없음'과 'null'을 구분합니다. `I`는 포화하지 않습니다. `or` 형태는 호출부에서 `string.IsNullOrEmpty`로 옮깁니다 | exact |
 | `paths.py:12-17` | root-discovery | `__file__`(심볼릭 링크를 푼 소스 경로)의 부모에서 `pyproject.toml`과 `src/gaia`가 함께 있는 첫 폴더를 찾고, 없으면 import 때의 cwd입니다. Godot 4.7.2는 프로젝트·의존 어셈블리를 `LoadFromStream`으로 읽어 `Assembly.Location`이 빈 문자열이고, `AppContext.BaseDirectory`가 비어 있을 때만 프로젝트 어셈블리 폴더로 채웁니다(`PluginLoadContext.cs` L24–69). 내보낸 게임의 기준 폴더는 `data_*` 폴더입니다 | 순서: `Paths.Configure` 값 → `[CallerFilePath]`로 받은 `Paths.cs` 소스 경로의 부모(`__file__`에 가장 가깝고, CI의 PathMap이면 실패) → `AppContext.BaseDirectory`의 부모 → cwd. `Assembly.Location`은 쓰지 않습니다 | n/a |
 | `paths.py:21-23` | env-dependent | `GAIA_DATA`·`GAIA_OUT`은 import 때 한 번 읽고, 빈 문자열은 `.`, 상대 경로는 쓸 때의 cwd 기준입니다. CONFIGS는 바꿀 수 없습니다. 포팅 코드는 `CONFIGS`(config), `OUT`(cli), `ROOT`(git 커밋, `engine/baked`)만 쓰고, `DATA` 아래 경로는 analysis·tools·tests만 씁니다 | 정적 초기화에서 한 번 읽고 `""`는 `"."`으로 둡니다. `Path.GetFullPath`로 미리 고정하지 않습니다. golden 경로도 `Paths.Out`을 따릅니다 | n/a |
 | `hashing.py:21-26` | uint64-overflow | 덧셈·곱셈은 넘친 비트를 버리고 `>>`는 논리 시프트입니다 | `unchecked` 블록에서 `ulong`으로만 계산합니다(상수 `UL`, 시프트 수 int). 해시를 `long`에 담아 `>>`하지 않습니다 | exact |
@@ -1692,14 +1692,14 @@ Python 모듈 묶음마다 단계 0에서 분석한 결과입니다. 절은 묶�
 | `noise.py:45-48`, `91-100`, `133-141` | fma-evaluation-order | numba는 `_fade`, 보간 `n0 + u * (n1 - n0)`, `px * f + offset`을 FMA로 합치지 않습니다 | 같은 식과 결합 순서로 쓰고, `Math.FusedMultiplyAdd`와 식 재배열을 쓰지 않습니다 | exact |
 | `noise.py:185-198`, `141` | accumulation-order | 주파수·진폭은 `f *= lacunarity`, `a *= gain`의 반복이고, `total`은 앞에서부터 더하며 `inv_norm = 1.0 / total`입니다. 커널은 `acc * inv_norm`으로 곱합니다(나누지 않음) | 같은 반복문(`Math.Pow` 금지), `acc * invNorm` | exact |
 | `noise.py:171-184` | seed-derivation | fbm3는 시드 그대로, vector는 `hash3(seed, c, 220)`을 int64로 재해석합니다. 옥타브 시드는 `hash3(comp, o, 201)`, 이동은 `hash_unit(comp, o, 210 + ax) × 64`입니다 | `long comp = nComp == 1 ? seed : unchecked((long)Hashing.Hash3(seed, c, 220))` | exact |
-| `noise.py:113-141` | prange | 점마다 `out[k, c]`만 쓰고, `acc`는 지역 변수이며, 옥타브 합은 순차입니다 | `Parallel.For(0, M, ...)`, 공유 누적 없음. 병렬도 1과 기본값의 비트 일치를 시험합니다 | exact |
+| `noise.py:113-141` | prange | 점마다 `out[k, c]`만 쓰고, `acc`는 지역 변수이며, 옥타브 합은 순차입니다 | `Parallel.For(0, M, ...)`, 공유 누적 없음. 병렬도 1과 기본값의 비트 일치를 테스트합니다 | exact |
 | `noise.py:153-159`, `221-223`, `244-246` | dtype-layout | float64 연속 배열로 바꾸고 (M, 3) 모양과 유한성을 검사합니다. `(3,)` 1차원 입력은 거부합니다 | 행 우선 `double[]`(길이 3M)로 받고 길이 % 3과 `double.IsFinite`를 검사합니다. 길이 3인 배열은 (1, 3)으로 받아들여집니다(의도한 차이, 포팅 호출부에는 없음). 좌표를 float32로 만든 호출부가 있으면 그 계산을 재현한 뒤 넓힙니다(호출부 담당 표에서 확인) | exact |
 | `constants.py:27` | evaluation-order | `4.0 / 3.0 * π * G * ρ * R`을 왼쪽부터 곱합니다(지구 9.820852275618668, 비트 `0x4023a446bfdd423b`) | 같은 순서로 씁니다. Roslyn이 앞의 상수 부분을 미리 접어도 IEEE 결과는 같습니다 | exact |
 | `constants.py:9-12` 호출부 | nep50-scalar | 상수는 Python float라 float32 배열과 연산하면 float32로 남지만, C# `const double`은 double로 올립니다. 지금 호출부(water:333, groundwater:100, globe:724·778)의 피연산자는 float64입니다. `groundwater.py:100`의 `/ MU_WATER`를 `* 1000`으로 바꾸면 무작위 1만 건 중 1,274건이 달라집니다 | 상수는 double로 두고 float32 피연산자일 때만 `(float)`로 바꿉니다. 호출부 식은 연산과 순서를 그대로 둡니다 | n/a |
 | `fields.py:23-90` | dtype-mapping | float32 32, uint8 7, bool 6, float64 3, int32 2, int8 1(`subduction_side`)입니다. 지시문의 다섯 형에 bool·int8이 없습니다. `FieldInfo`에는 모양이 없고 `strata_*`만 (N, L)·(N, L+1)입니다(description에만 적힘) | `bool[]`·`sbyte[]`, manifest dtype `"bool"`·`"int8"`, npy `\|b1`·`\|i1`. 평평한 배열에는 열 수를 따로 넘깁니다 | exact |
 | `fields.py:97` | string-sort | `sorted(set(...))`는 코드 포인트 순입니다(`['Aa', 'a', 'zz']`) | `StringComparer.Ordinal` | exact |
 | `fields.py:50` 등 | unicode-text | unit `°C`(유일한 비ASCII unit)와 한국어 description이 manifest에 원문으로 들어갑니다 | 소스를 UTF-8로 두고 글자 그대로 옮깁니다 | exact |
-| `config.py:40`, `141`, `165`, `173-174`, `193`, `201`(+ `cli.py:67`, `174`) | message-format | 메시지·로그는 Python repr입니다. 유한 실수는 JSON과 같지만 비유한값은 `inf`·`-inf`·`nan`(JSON은 `Infinity`·`NaN`)이고, 글자는 작은따옴표, 참거짓은 `True`·`False`입니다 | `PyRepr`를 따로 둡니다. 시험은 핵심어만 봅니다(`실수`, `정수`, `절`, `원소 2개`, `nan·inf`, `덮어쓸 수 없습니다`, `읽지 못했습니다`) | n/a |
+| `config.py:40`, `141`, `165`, `173-174`, `193`, `201`(+ `cli.py:67`, `174`) | message-format | 메시지·로그는 Python repr입니다. 유한 실수는 JSON과 같지만 비유한값은 `inf`·`-inf`·`nan`(JSON은 `Infinity`·`NaN`)이고, 글자는 작은따옴표, 참거짓은 `True`·`False`입니다 | `PyRepr`를 따로 둡니다. 테스트는 핵심어만 봅니다(`실수`, `정수`, `절`, `원소 2개`, `nan·inf`, `덮어쓸 수 없습니다`, `읽지 못했습니다`) | n/a |
 | `bundle.py:117-126`(config를 담는 manifest) | json-file-io | Python `read_manifest`는 BOM이 있으면 `JSONDecodeError: Unexpected UTF-8 BOM`으로 실패합니다. `write_text`는 Windows에서 `\n`을 `\r\n`으로 씁니다 | `new UTF8Encoding(false)`로 씁니다(`File.WriteAllText(..., Encoding.UTF8)`은 BOM을 붙임). 줄 끝은 바이트 비교 결정에 맞춥니다 | exact |
 
 #### (c) 외부 호출과 대체 방식
@@ -1750,7 +1750,7 @@ Python 모듈 묶음마다 단계 0에서 분석한 결과입니다. 절은 묶�
 4. **learned 파일 규칙의 문서·코드 불일치** (`configs/learned/README.md` ↔ `config.py:115`).
     - README는 `stream_power.toml`(`theta_ref`, `ks_lo`, `ks_hi`, `s_crit`, `q_unit`)을 설명합니다.
     - `load_config`는 `learned/<행성 파일 이름>`만 읽고 같은 점 경로만 덮어씁니다. README대로 만들면 값이 무시되거나 새 최상위 키로 붙습니다. 지금은 learned 파일이 없습니다.
-5. **힌트를 검사하지 못하는 시험** (`tests/test_studio.py:139-140`). `match="landscape.theta"`는 메시지 앞의 입력 키 `landscape.thetaa`에 이미 맞아, 힌트가 없어도 통과합니다. C# 시험은 힌트 목록을 golden과 따로 비교합니다.
+5. **힌트를 검사하지 못하는 테스트** (`tests/test_studio.py:139-140`). `match="landscape.theta"`는 메시지 앞의 입력 키 `landscape.thetaa`에 이미 맞아, 힌트가 없어도 통과합니다. C# 테스트는 힌트 목록을 golden과 따로 비교합니다.
 6. (낮음) **noise 문서의 '맥·윈도우·리눅스 같음' 주장** (`noise.py:3-4`). \|좌표\| ≥ 2^63이면 arm64 numba는 격자 번호를 포화시키고 x86 numba는 INT64_MIN을 낼 것이라 값이 달라집니다(x86은 명령 의미로 추정). `_check_points`는 유한성만 봅니다. 포팅 호출부의 좌표는 이 범위에 오지 않습니다.
 
 #### (f) golden 대조 계획
@@ -1763,7 +1763,7 @@ Python 모듈 묶음마다 단계 0에서 분석한 결과입니다. 절은 묶�
 | `Gaia.IO.Toml` 정수 경계 | `9223372036854775807`, `9223372036854775808`, `+9223372036854775808`, `-9223372036854775808`, `-9223372036854775809`, `18446744073709551615`, `18446744073709551616`, `0x7FFFFFFFFFFFFFFF`, `0x8000000000000000`, `0xFFFFFFFFFFFFFFFF`, 앞 0이 붙은 17자리 16진 `1` | Python int 값과 C# 기대값(범위 안은 long, 밖은 TOML 오류) | < 2 KB | exact. 조용히 감긴 값이 0건이어야 합니다 |
 | `ParseAssignment` | 손 원문 약 50개: `0.5`, `false`, 배열, 따옴표 글자, `mars`, `inf`, `-nan`, `-0.0`, `0x10`, `1_000`, `1979-05-27`, `07:32:00`, `07:32`, `{a=1}`, `{a=1,}`, `"a\eb"`, `0.5 # c`, 줄바꿈 뒤 다른 키·같은 키, `k==1`, `.5`, `00`, `1e400`, U+001C·U+FEFF가 앞뒤에 붙은 값, 빈 키·값 | (키, 종류 태그, 값 또는 실수 비트, 오류) | < 10 KB | exact. (A)를 고르면 TOML 1.1 전용·int64 밖 입력은 기대 차이로 표시합니다 |
 | `CheckedOverrides`·`Coerce` | earth+tiny에 덮어쓰기 약 45개(2.0→2, 2.5·inf·True 거부, 1→1.0, nan 거부, BareText, 리스트 길이·원소 형, 튜플, date, FIXED_KEYS, 절, 없는 키, `planet.axis.0`, `planet..seed`, 1e20, 10^400) | 형 태그를 단 결과(순서 포함), 또는 예외 종류·핵심어·힌트 | < 20 KB | 값·형·힌트는 exact, 메시지는 핵심어만. int64 밖과 OverflowError는 의도한 차이 |
-| `DiffLib.CloseMatches` | `_all_keys` 121개 후보. 손 오타 30개, 실제 키를 1–3글자 바꾼 200개, 200자 이상 단어 2개, `'caves.levels'`+이모지 1–14개, 한글 섞인 오타 | 결과 목록 | < 30 KB | exact. 동점 단위 시험은 `cutoff=0.5`에서 `('ab', [ac, ad, ae, ba])` → `[ba, ae, ad]`입니다(0.6이면 `[]`) |
+| `DiffLib.CloseMatches` | `_all_keys` 121개 후보. 손 오타 30개, 실제 키를 1–3글자 바꾼 200개, 200자 이상 단어 2개, `'caves.levels'`+이모지 1–14개, 한글 섞인 오타 | 결과 목록 | < 30 KB | exact. 동점 단위 테스트는 `cutoff=0.5`에서 `('ab', [ac, ad, ae, ba])` → `[ba, ae, ad]`입니다(0.6이면 `[]`) |
 | `Section` 읽기 | 없는 키, 저장된 null, dict 기본값, 글자 값, 실수·정수 값에 `Get`·`TryF`·`I`·`F` | 값 또는 실패 종류 | < 5 KB | exact |
 | `SplitMix64`·`Hash3`·`HashUnit` | 0, ±1, int64 최소·최대, 코드의 갈래 번호(101, 102, 201, 210–212, 220, 7101, 7301, 9101)와 고정 rng int64 세 쌍 1만 개 | uint64, float64 비트 | 약 400 KB | exact |
 | `HashUniformArray` | ids = arange(−5, 1000), seed ∈ {0, −3, 2^63−1}, stream ∈ {101, 102}, tiny의 `_jitter_offsets` 인자 | float64 배열 | 약 50 KB | exact |
@@ -1774,7 +1774,7 @@ Python 모듈 묶음마다 단계 0에서 분석한 결과입니다. 절은 묶�
 | `Constants.Gravity` | (6.371e6, 5514.0), (1, 1), (3.3895e6, 3933.5), 0·음수·nan·inf | float64 비트 또는 오류 | < 1 KB | exact |
 | `Fields` 표 | FIELDS 순서대로 5개 열, GROUPS, `check_fields({'z_m', 'zz', 'Aa', 'a'})` | JSON | < 10 KB | exact |
 | `PyJson.FormatDouble` | 고정 rng의 유한 double 비트 2만 개와 경계값(±0.0, 5e−324, 2.2250738585072014e−308, 1.7976931348623157e308, 1e16, 9999999999999998.0, 1e15, 1e−4, 1e−5, 0.1+0.2, 2^53, 2^63, 설정 파일의 실수 전부) | repr 문자열 | 약 0.8 MB | exact |
-| 언어 사이 manifest 왕복 | C#이 쓴 planet manifest를 Python `read_manifest`·`config_from_manifest`로 읽음 | Python digest가 C# `config_digest`와 같음, BOM 없음 | 시험 1건 | exact (단계 3) |
+| 언어 사이 manifest 왕복 | C#이 쓴 planet manifest를 Python `read_manifest`·`config_from_manifest`로 읽음 | Python digest가 C# `config_digest`와 같음, BOM 없음 | 테스트 1건 | exact (단계 3) |
 
 - 호출 지점 사례는 golden 스크립트 안에서만 소비 모듈의 이름(`gaia.planet.crust.fbm3` 등)을 래퍼로 바꿔 잡고, src는 고치지 않습니다. 이 사례만 out/golden에 두고 나머지는 1 MB 이하라 커밋할 수 있습니다.
 
@@ -1791,8 +1791,8 @@ Python 모듈 묶음마다 단계 0에서 분석한 결과입니다. 절은 묶�
 
 - **조용한 오답.** Tomlyn을 검사 없이 쓰면 `--set planet.seed=9223372036854775808`이 오류 없이 시드 `long.MinValue`로 행성을 만듭니다. Python은 같은 입력에서 멈춥니다.
 - **문화권 의존 API.** `EndsWith`, `Compare`, `ToString`, `Parse`는 모두 Ordinal·InvariantCulture로 씁니다. .editorconfig에서 CA1305·CA1307·CA1309·CA1310을 오류로 두기를 제안합니다.
-- **글자 규칙.** `PyStrip`(29자), code point 단위 difflib, `Path.Combine`, BOM 없는 쓰기를 빠뜨리기 쉽습니다. 각각 golden이나 단위 시험이 하나씩 있어야 합니다.
-- **unchecked 필수.** 해시는 `unchecked`가 반드시 있어야 합니다. 시험 프로젝트에서 `CheckForOverflowUnderflow`를 켜도 깨지지 않아야 합니다.
+- **글자 규칙.** `PyStrip`(29자), code point 단위 difflib, `Path.Combine`, BOM 없는 쓰기를 빠뜨리기 쉽습니다. 각각 golden이나 단위 테스트가 하나씩 있어야 합니다.
+- **unchecked 필수.** 해시는 `unchecked`가 반드시 있어야 합니다. 테스트 프로젝트에서 `CheckForOverflowUnderflow`를 켜도 깨지지 않아야 합니다.
 - **golden 위치.** Python golden 스크립트가 `OUT / "golden"`에 쓰면, C# 로더도 `Paths.Out`(GAIA_OUT 반영)을 기준으로 읽어야 같은 파일을 봅니다.
 
 ### core ② — cubesphere·distance·graph·resample
@@ -1950,7 +1950,7 @@ NuGet 패키지는 필요 없습니다.
 - (설계 확인) earth.toml:88 `landscape.jitter = 1.0` → graph.py:114-120
     - 흔든 대표점이 제 칸 밖으로 나갑니다. tiny L0(n = 32)에서는 6144칸 중 203칸, n = 128 에서는 3315칸입니다.
     - 최소 이웃 거리는 n = 32 에서 0.025·spacing, n = 128 에서 0.0063·spacing 입니다.
-    - 테스트의 '제 칸 안' 불변식은 jitter 0.4 에서만 시험합니다.
+    - 테스트의 '제 칸 안' 불변식은 jitter 0.4 에서만 테스트합니다.
     - 의도일 수 있지만 짧은 변에서는 경사가 크게 부풀 수 있습니다. 포팅은 그대로 따릅니다.
 - 그 밖에 네 모듈에서 버그로 보이는 곳은 찾지 못했습니다. 힙의 라벨 수정, 스텐실 불변식(목적지 유일, 모든 칸 한 번 쓰기, 원본·목적지 분리), 이웃 표 대칭은 실험으로 확인했습니다.
 
@@ -1965,7 +1965,7 @@ NuGet 패키지는 필요 없습니다.
 | `NeighborTable` | 손 사례 n = 1, 2, 3, 4, 5, 16, 32, 33 | int32 | 0.45 MB | exact |
 | `CrossFacePairs` | 손 사례 n = 1, 2, 4, 16, 64 | int64 (k·2) | 20 KB | exact |
 | `SphereGraph`·`Unit` | 호출부 pipeline.py:612 (16, R), :622 (32, R, 1.0, 0) = tiny graph.npz; 손 사례 (7, R, 1.0, 123456789), (16, R, 0.4, 5) | pos, nbr, dist, area, spacing, unit | 1.3 MB | nbr exact, 나머지 exact(mac) |
-| `FlatGraph`·`BoundaryMask` | 호출부 hero/domain.py:90 (64, 64, 100, 1.0, 1738104521, (−3200, 3200)), warmstart.py:81 (16, 16, 400, 1.0, 7919, 같은 origin); 손 사례: presolve 꼴(흔들기 없음), (1, 5, 10), (20, 30, 25, 0.4, 2, (1000, 500)) | pos, nbr, dist, area, spacing, mask | 0.7 MB | exact |
+| `FlatGraph`·`BoundaryMask` | 호출부 hero/domain.py:90 (64, 64, 100, 1.0, 1738104521, (−3200, 3200)), warmstart.py:81 (16, 16, 400, 1.0, 7919, 같은 origin); 손 사례: presolve 형태(흔들기 없음), (1, 5, 10), (20, 30, 25, 0.4, 2, (1000, 500)) | pos, nbr, dist, area, spacing, mask | 0.7 MB | exact |
 | `PropagateSources` | 호출부 13회의 pos·nbr·is_source·max_key 그대로; 손 사례: 동점(1×5 {0, 4}, 5×5 {2, 22}), 출발 없음, 이웃 없는 2칸, 같은 위치 두 칸, jitter 1.0 평면의 라벨 수정 | key, src | 1.5 MB | exact |
 | `FinalDistance` | 위 출력 src + pos·radius·is_sphere·max_dist (inf, 1302515.8981976807) | out | 0.4 MB | 평면 exact, 구면 exact(mac) |
 | `NearestSource` | 호출부 (graph, is_source, max_dist) 13회; 손 사례 sphere_graph(24, R, 0.4, 8) + max_dist = 3·spacing, 0 | dist, src | 0.4 MB | src exact, dist exact(mac) |
@@ -1996,7 +1996,7 @@ tiny `all` 한 번의 호출 수는 다음과 같습니다.
 - spacing: 상대 4·eps
 - 보간 값: 8·eps·max abs(field)
 
-정수·셀 번호·src 시험은 Python 이 넘긴 실수 입력을 그대로 받으므로 모든 OS 에서 exact 입니다.
+정수·셀 번호·src 테스트는 Python 이 넘긴 실수 입력을 그대로 받으므로 모든 OS 에서 exact 입니다.
 
 #### (g) 포팅 순서와 위험 메모
 
@@ -2008,18 +2008,18 @@ tiny `all` 한 번의 호출 수는 다음과 같습니다.
 위험 메모는 다음과 같습니다.
 
 - 플랫폼: 비트 일치는 macOS arm64 의 같은 libm 에 기댑니다. Linux·Windows 에서는 pos·area·dist·spacing 이 1ulp 다를 수 있고, 이 값들이 모든 하류 단계(D8 경사, 문턱, 노이즈 좌표)의 입력이라 이산 결과가 갈릴 수 있습니다.
-- spacing 은 pairwise 합을 그대로 옮겨야 합니다. 순차 합은 시험한 다섯 크기 모두에서 결과가 달랐습니다.
-- 힙: 시험한 사례에서는 꺼내는 순서가 결과를 바꾸지 않았지만, 라벨 수정 방식이라 일반적으로는 보장되지 않습니다. 이진 힙을 그대로 옮깁니다.
+- spacing 은 pairwise 합을 그대로 옮겨야 합니다. 순차 합은 테스트한 다섯 크기 모두에서 결과가 달랐습니다.
+- 힙: 테스트한 사례에서는 꺼내는 순서가 결과를 바꾸지 않았지만, 라벨 수정 방식이라 일반적으로는 보장되지 않습니다. 이진 힙을 그대로 옮깁니다.
 - 부호 있는 0: 면 기저 성분을 골라 쓰는 최적화나 꼭짓점 합을 첫 항에서 시작하는 최적화는 graph.npz 와 필드의 비트를 바꿉니다.
-- `R**2` 는 `Math.Pow` 여야 합니다. 지구 반지름에서는 차이가 없어 tiny 대조로는 잡히지 않으므로 손 사례 R = 9964050.17398628 로 시험합니다.
+- `R**2` 는 `Math.Pow` 여야 합니다. 지구 반지름에서는 차이가 없어 tiny 대조로는 잡히지 않으므로 손 사례 R = 9964050.17398628 로 테스트합니다.
 - 이웃 표는 int32 라 n ≤ 18918 이 상한이고, lab n = 1024 에서 201 MB 입니다(Python 과 같음).
 - 흔들기 1.0 에서는 이웃 거리가 0.6%·spacing 까지 짧아져 뒤 단계 경사가 민감합니다. 동작은 그대로 따릅니다.
 
 ### hydro — accumulate·depressions·network·routing (비평 거침)
 
-`src/gaia/hydro/`의 5개 파일(627줄: `__init__.py` 4, `accumulate.py` 66, `depressions.py` 219, `network.py` 109, `routing.py` 229)은 numpy 입력 검사와 numba 커널 12개(`@njit` 9개, `inline="always"` 힙 도우미 3개)로 이루어져 있습니다. scipy, 정렬, numpy 합산, 초월 함수, float32, prange가 없습니다. 커널 안의 실수 연산은 float64 덧셈·뺄셈·나눗셈, 곱셈 한 번(routing.py:65 `(1.0 + eta) * sp`), 비교뿐입니다. a·b + c 꼴이 없어 FMA 축약 문제도 없습니다. 따라서 같은 입력이면 C# 출력은 -0.0 부호까지 **비트 단위로 같아야** 합니다.
+`src/gaia/hydro/`의 5개 파일(627줄: `__init__.py` 4, `accumulate.py` 66, `depressions.py` 219, `network.py` 109, `routing.py` 229)은 numpy 입력 검사와 numba 커널 12개(`@njit` 9개, `inline="always"` 힙 도우미 3개)로 이루어져 있습니다. scipy, 정렬, numpy 합산, 초월 함수, float32, prange가 없습니다. 커널 안의 실수 연산은 float64 덧셈·뺄셈·나눗셈, 곱셈 한 번(routing.py:65 `(1.0 + eta) * sp`), 비교뿐입니다. a·b + c 형태가 없어 FMA 축약 문제도 없습니다. 따라서 같은 입력이면 C# 출력은 -0.0 부호까지 **비트 단위로 같아야** 합니다.
 
-hydro는 cfg를 직접 읽지 않습니다. 호출자가 `landscape.fill_epsilon_m`(1.0e-3)과 `landscape.hysteresis_eta`(0.02)를 Python float로 넘깁니다(solver.py:493-494, pipeline.py:241). fans.py:194의 `reroute`는 시험에서만 부릅니다.
+hydro는 cfg를 직접 읽지 않습니다. 호출자가 `landscape.fill_epsilon_m`(1.0e-3)과 `landscape.hysteresis_eta`(0.02)를 Python float로 넘깁니다(solver.py:493-494, pipeline.py:241). fans.py:194의 `reroute`는 테스트에서만 부릅니다.
 
 단계 0 확인 결과는 다음과 같습니다(실험 파일은 scratchpad의 `stage0/hydro/`).
 - tiny `all`(지구본 제외)을 scratch 폴더에 다시 돌리며 hydro 호출을 기록했습니다. 결과 배열 97개(npz 멤버 포함)가 `out/tiny_check`와 비트 단위로 같았습니다.
@@ -2033,7 +2033,7 @@ hydro는 cfg를 직접 읽지 않습니다. 호출자가 `landscape.fill_epsilon
 - C#처럼 IEEE double로 차례대로 계산하는 순수 Python 복제본(힙은 `heapq`의 (z, i) 튜플)이 327개 출력과 모두 비트 단위로 같았습니다.
 
 출력이 실제로 쓰이는 범위입니다. 대조 우선순위를 정할 때 씁니다.
-- D8의 `slope`는 src 호출 4곳(solver.py:534·537, pipeline.py:242, fans.py:195)이 모두 버리고, 시험만 씁니다.
+- D8의 `slope`는 src 호출 4곳(solver.py:534·537, pipeline.py:242, fans.py:195)이 모두 버리고, 테스트만 씁니다.
 - prev를 준 D8의 `n_changed`도 버립니다(solver.py:537). 솔버 history의 변화 수는 `_freeze_kernel`(solver.py:538)이 세고, history에 들어가는 D8 값은 첫 반복의 N뿐입니다.
 - `donor_lists`, `donors_count`, `outlet_of`는 src가 부르지 않고 tests만 부릅니다.
 - 행성 `river_segments` 결과는 개수(manifest meta의 diag `n_river_segments`)로만 쓰입니다. 히어로 결과는 `rivers.npz`(cells·offsets int64, bundle.py:209-216)로 저장됩니다.
@@ -2045,19 +2045,19 @@ hydro는 cfg를 직접 읽지 않습니다. 호출자가 `landscape.fill_epsilon
 |---|---|---|
 | `hydro/__init__.py` | 없음 | docstring만 있고 다시 내보내는 이름이 없습니다 |
 | `accumulate.accumulate` | `Hydro/Accumulate.cs` · `public static class AccumulateModule` | `double[] Accumulate(long[] rcv, long[] order, double[] weight)`, 오버로드 `Accumulate(long[] rcv, long[] order, double weight)` |
-| `accumulate.donors_count` (시험 전용) | 같은 클래스 | `int[] DonorsCount(long[] rcv)` |
+| `accumulate.donors_count` (테스트 전용) | 같은 클래스 | `int[] DonorsCount(long[] rcv)` |
 | `accumulate._accumulate_kernel`, `_donors_count_kernel` | 같은 클래스 (internal) | `void AccumulateKernel(long[] rcv, long[] order, double[] acc)`, `int[] DonorsCountKernel(long[] rcv)` |
 | `depressions.fill_depressions` | `Hydro/Depressions.cs` · `public static class Depressions` | `double[] FillDepressions(double[] z, int[] nbr, int nSlot, bool[] isOutlet)` |
 | `depressions.fill_epsilon` | 같은 클래스 | `double[] FillEpsilon(double[] z, int[] nbr, int nSlot, bool[] isOutlet, double eps)` |
 | `depressions._fill_kernel`, `_fill_epsilon_kernel` | 같은 클래스 (internal) | `long FillKernel(double[] z, int[] nbr, int nSlot, bool[] isOutlet, double[] result)`, `long FillEpsilonKernel(double[] z, int[] nbr, int nSlot, bool[] isOutlet, double eps, double[] result)`. 방문 칸 수를 돌려줍니다 |
 | `depressions._key_less`, `_heap_push`, `_heap_pop` | 같은 클래스 (internal, AggressiveInlining) | `bool KeyLess(double za, long ia, double zb, long ib)`, `int HeapPush(double[] hz, long[] hi, int size, double z, long i)`, `int HeapPop(double[] hz, long[] hi, int size)` |
 | `depressions._check_inputs` | 같은 클래스 (private) | `void CheckInputs(double[] z, int[] nbr, int nSlot, bool[] isOutlet)` |
-| `network.outlet_of` (시험 전용) | `Hydro/Network.cs` · `public static class Network` | `long[] OutletOf(long[] rcv, long[] order)` |
+| `network.outlet_of` (테스트 전용) | `Hydro/Network.cs` · `public static class Network` | `long[] OutletOf(long[] rcv, long[] order)` |
 | `network.river_segments` | 같은 클래스 | `List<long[]> RiverSegments(long[] rcv, long[] order, bool[] isRiver)` |
 | `network._outlet_kernel`, `_segments_kernel` | 같은 클래스 (internal) | `long[] OutletKernel(long[] rcv, long[] order)`, `(long[] Cells, long[] Offsets) SegmentsKernel(long[] rcv, long[] order, bool[] isRiver)` |
 | `network._check_order` | 같은 클래스 (private) | `long[] CheckOrder(long[] order, int n)` |
 | `routing.d8_receivers` | `Hydro/Routing.cs` · `public static class Routing` | `(long[] Rcv, double[] Slope, int NChanged) D8Receivers(double[] zt, int[] nbr, int nSlot, double[] dist, bool[] isOutlet, long[]? prev = null, double eta = 0.0)` |
-| `routing.donor_lists` (시험 전용), `topo_order` | 같은 클래스 | `(long[] Start, long[] Donors) DonorLists(long[] rcv)`, `long[] TopoOrder(long[] rcv)` |
+| `routing.donor_lists` (테스트 전용), `topo_order` | 같은 클래스 | `(long[] Start, long[] Donors) DonorLists(long[] rcv)`, `long[] TopoOrder(long[] rcv)` |
 | `routing._d8_kernel` | 같은 클래스 (internal) | `long D8Kernel(double[] zt, int[] nbr, int nSlot, double[] dist, bool[] isOutlet, long[] prev, bool hasPrev, double eta, long[] rcv, double[] slope)` |
 | `routing._donor_csr_kernel`, `_topo_kernel` | 같은 클래스 (internal) | `(long[] Start, long[] Donors) DonorCsrKernel(long[] rcv)`, `long TopoKernel(long[] rcv, long[] start, long[] donors, long[] order)` |
 | `routing._check_rcv` | 같은 클래스 (internal) | `long[] CheckRcv(long[] rcv)`. 복사하지 않고 같은 배열을 돌려줍니다. metrics/drainage.py:206도 부릅니다 |
@@ -2068,7 +2068,7 @@ hydro는 cfg를 직접 읽지 않습니다. 호출자가 `landscape.fill_epsilon
 - nbr와 dist는 (N, K) 행 우선 1차원 배열입니다. K는 `nSlot`으로 따로 받습니다(N = 0이면 길이로 알 수 없음). (c, s) 원소는 `nbr[c * nSlot + s]`입니다.
 - 정적 클래스 `Accumulate` 안에 메서드 `Accumulate`를 두면 CS0542 오류입니다. 그래서 이름이 겹칠 때만 클래스에 `Module`을 붙이는 안을 제안합니다(공통 결정 사항).
 - 반환 배열은 늘 새로 할당합니다. 솔버는 반환된 rcv를 `_freeze_kernel`로 제자리에서 고치면서, prev(지난 rcv)도 읽습니다(solver.py:536-538).
-- 커널과 힙 도우미는 internal로 두고, `InternalsVisibleTo("Gaia.Tests")`로 커널 단위 대조 시험을 합니다. Python 인자 `out`은 C# 예약어라 `result`로 바꿉니다.
+- 커널과 힙 도우미는 internal로 두고, `InternalsVisibleTo("Gaia.Tests")`로 커널 단위 대조 테스트를 합니다. Python 인자 `out`은 C# 예약어라 `result`로 바꿉니다.
 
 #### (b) 수치 함정 표
 
@@ -2084,7 +2084,7 @@ hydro는 cfg를 직접 읽지 않습니다. 호출자가 `landscape.fill_epsilon
 | depressions.py:166, 177; routing.py:169, 178, 181 | dtype-cast | z·zt·dist는 float64로 바꿉니다(float32는 정확히 넓혀짐). 마스크는 bool로 바꾸며 0이 아니면 참입니다. 0차원 입력은 `ascontiguousarray`가 (1,)로 만듭니다 | API는 `double[]`·`int[]`·`bool[]`만 받고, 넓히기는 호출자가 합니다. Npy의 bool 바이트는 `!= 0`으로 정규화합니다 | exact | 기록(모든 호출이 float64·int32·bool), 실험 |
 | depressions.py:165-184; routing.py:134-196; accumulate.py:41-55; network.py:86-109 | validation | 검사 순서와 메시지가 정해져 있습니다. nbr는 부호 있는 정수만, rcv·order는 부호 없는 정수도 받습니다. prev는 `_check_rcv`를 먼저 거치므로 범위 오류 메시지가 'rcv'를 가리킵니다. 채움 뒤 방문 칸 수가 N보다 작으면 ValueError입니다 | 같은 순서와 같은 한국어 메시지를 씁니다. 예외 형은 공통 결정을 따르고, 메시지 안의 모양·실수 표기는 비교하지 않습니다 | n/a | 실험 |
 | depressions.py:83-85, 195, 215; routing.py:89, 112, 197-198, 223 | uninit-memory | `np.empty` 버퍼는 쓴 뒤에만 읽습니다. 결과는 방문 수 = N 또는 m = N일 때만 돌려줍니다 | `new T[n]` | n/a | 코드 |
-| routing.py:36-49 | argmax-tie | 엄격한 `>`로 고르고, 같은 경사면 슬롯이 아니라 번호가 작은 이웃을 고릅니다. 첫 후보는 조건 없이 받습니다. 평면은 `NEIGHBOR_SLOTS`가 래스터 순서라 슬롯 순서와 번호 순서가 같고, 구면은 n=32에서 654/6144행, n=16에서 318/1536행이 다릅니다. 중복 슬롯은 없고, -1 슬롯은 구면 꼭짓점 24행과 평면 가장자리에만 있습니다. 정확한 동률은 tiny 0, 시험 flat(jitter 0) 39, 로페 512² 503입니다 | `best < 0 \|\| sl > bestS \|\| (sl == bestS && k < best)`를 쓰고, `long best = -1`, `int k`로 둡니다 | exact | 실험, 기록 |
+| routing.py:36-49 | argmax-tie | 엄격한 `>`로 고르고, 같은 경사면 슬롯이 아니라 번호가 작은 이웃을 고릅니다. 첫 후보는 조건 없이 받습니다. 평면은 `NEIGHBOR_SLOTS`가 래스터 순서라 슬롯 순서와 번호 순서가 같고, 구면은 n=32에서 654/6144행, n=16에서 318/1536행이 다릅니다. 중복 슬롯은 없고, -1 슬롯은 구면 꼭짓점 24행과 평면 가장자리에만 있습니다. 정확한 동률은 tiny 0, 테스트 flat(jitter 0) 39, 로페 512² 503입니다 | `best < 0 \|\| sl > bestS \|\| (sl == bestS && k < best)`를 쓰고, `long best = -1`, `int k`로 둡니다 | exact | 실험, 기록 |
 | routing.py:43-45 | strict-compare | 후보는 `zk < zc`인 이웃뿐입니다. tiny에는 z̃가 정확히 같은 이웃 쌍이 728개 있습니다(히어로 거친 50, 히어로 676, 선상지 뒤 2). 같은 칸에서 ε를 받은 형제에서 생깁니다. 그 행에는 경사 1.4e-6 이상인 다른 낮은 이웃이 있어 결과가 바뀌지 않습니다 | `<`를 그대로 쓰고 허용 오차를 두지 않습니다 | exact | 기록 |
 | routing.py:45 | div-by-zero | numba 기본 `error_model='python'` 때문에 낮은 이웃의 dist가 ±0이면 ZeroDivisionError가 납니다. 64행 히스테리시스 나눗셈은 같은 슬롯을 45행이 먼저 나누므로 0에 닿지 않습니다 | 45행 앞에서 `d == 0.0`이면 `DivideByZeroException`을 던집니다. 64행 검사는 죽은 코드입니다 | n/a | 실험, 코드 |
 | routing.py:45 | nan-semantics | dist는 검사하지 않습니다. NaN이 첫 후보 슬롯이면 경사 NaN으로 뽑히고, 뒤 슬롯이면 무시됩니다. inf는 경사 +0, 음수 dist는 음의 경사입니다 | 비교식을 그대로 옮기고, Python에 없는 검사는 더하지 않습니다 | exact | 실험(분석) |
@@ -2102,7 +2102,7 @@ hydro는 cfg를 직접 읽지 않습니다. 호출자가 `landscape.fill_epsilon
 | network.py:25-59, 97-99 | ordering | 구간은 머리 칸이 order에 나오는 순서로 놓이고, 구간 안은 상류에서 하류 순입니다. 구간이 없으면 `[]`를 돌려줍니다 | (Cells, Offsets)를 잘라 `List<long[]>`를 만듭니다 | exact | 복제 2호출 |
 | network.py:93-96 | validation-gap | 강 칸 수만 비교하므로 합류점이 낀 순환은 통과합니다 | Python과 같게 둡니다 | exact | 실험(분석) |
 | docs/pipeline.md:239 | doc-mismatch | 문서는 `outlet_of -> int32`라고 적었지만 코드는 int64를 돌려줍니다 | 코드를 따라 `long[]`을 씁니다 | exact | 코드 |
-| 결정 경계 전체 | upstream-sensitivity | 이산 결정은 D8의 `zk < zc`, 최대 경사와 동률 규칙, 히스테리시스 비교뿐입니다. 채움 출력은 입력의 max·min·+ε 조합이라 연속이므로, 끝자리 차이는 끝자리 차이로만 번집니다(±0 부호는 예외). tiny의 여유는 D8 최상위·차상위 상대 3.2e-8, 히스테리시스 경계 상대 1.7e-5(8,841회 평가)입니다 | 대조 시험은 Python 입력을 그대로 씁니다. 끝에서 끝 비교에서 갈림이 나오면 칸 수·위치·원인을 기록합니다 | n/a | 기록 |
+| 결정 경계 전체 | upstream-sensitivity | 이산 결정은 D8의 `zk < zc`, 최대 경사와 동률 규칙, 히스테리시스 비교뿐입니다. 채움 출력은 입력의 max·min·+ε 조합이라 연속이므로, 끝자리 차이는 끝자리 차이로만 번집니다(±0 부호는 예외). tiny의 여유는 D8 최상위·차상위 상대 3.2e-8, 히스테리시스 경계 상대 1.7e-5(8,841회 평가)입니다 | 대조 테스트는 Python 입력을 그대로 씁니다. 끝에서 끝 비교에서 갈림이 나오면 칸 수·위치·원인을 기록합니다 | n/a | 기록 |
 
 grep으로 확인한 결과, hydro에는 다음이 없습니다.
 - 정수 `//`·`%`, 정렬과 argsort, NaN·inf의 정수 변환
@@ -2152,7 +2152,7 @@ prange와 축약 변수가 없으므로 결과는 `compute.numba_threads`와 무
 
 #### (f) golden 대조 계획
 
-`csharp/golden/export_golden.py`는 tiny `all` 흐름(지구본 제외)을 out/golden 아래에 돌립니다. 이때 hydro를 부르는 모듈의 속성을 기록 래퍼로 바꿔 호출 인자를 저장하며, src는 고치지 않습니다(이 방식은 열린 질문입니다). 여기에 tiny에 없는 경계와 동률을 보려고 시험 입력과 손 사례를 더합니다. 그래프 배열(nbr, dist)은 단계별 공유 파일 하나에 둡니다.
+`csharp/golden/export_golden.py`는 tiny `all` 흐름(지구본 제외)을 out/golden 아래에 돌립니다. 이때 hydro를 부르는 모듈의 속성을 기록 래퍼로 바꿔 호출 인자를 저장하며, src는 고치지 않습니다(이 방식은 열린 질문입니다). 여기에 tiny에 없는 경계와 동률을 보려고 테스트 입력과 손 사례를 더합니다. 그래프 배열(nbr, dist)은 단계별 공유 파일 하나에 둡니다.
 
 비교 규칙은 다음과 같습니다.
 - 사칙연산·비교·정수만 쓰고 순서가 같으므로 모두 exact(비트 단위)입니다. ±0도 비트로 봅니다.
@@ -2167,12 +2167,12 @@ prange와 축약 변수가 없으므로 결과는 `compute.numba_threads`와 무
 | `HeapPush`/`HeapPop`/`KeyLess` | ±0과 같은 z가 섞인 (z, i) 40개를 넣고 모두 꺼냄 | 꺼낸 순서, 단계별 hz·hi·size | 5 KB(커밋) | exact |
 | `D8Receivers` / 커널 | solver L0 1·2회차, 히어로 1회차·마지막 회차(prev 있음, eta 0.02), `reroute_after_fans` | rcv, slope, n_changed | 호출마다 50~60 KB | exact |
 | D8 손 사례 | 3×3 동률, 뒤 슬롯에 있는 작은 번호와의 동률(구면 n=4 면 경계), 히스테리시스 7종(같은 경사 유지, sp NaN, p == c, p가 이웃 아님, 옛 셀이 더는 낮지 않음 등), dist NaN(첫·뒤 슬롯)·inf·음수·0, K=0, N=0 | rcv, slope, n_changed 또는 예외 종류 | 10 KB 미만(커밋) | exact |
-| 시험 지형 3종 | tests/test_hydro.py `CASES`: flat 64² jitter 0(D8 정확 동률 39), flat_jitter, sphere n=16. 입력 생성 코드는 스크립트에 옮겨 적고 입력 배열을 저장합니다 | ẑ, z̃, rcv, slope, order, acc(area·P), 강 구간 | 사례마다 약 0.5 MB(out/golden만) | exact |
+| 테스트 지형 3종 | tests/test_hydro.py `CASES`: flat 64² jitter 0(D8 정확 동률 39), flat_jitter, sphere n=16. 입력 생성 코드는 스크립트에 옮겨 적고 입력 배열을 저장합니다 | ẑ, z̃, rcv, slope, order, acc(area·P), 강 구간 | 사례마다 약 0.5 MB(out/golden만) | exact |
 | 히스테리시스 근평탄 사례 | `test_hysteresis_reduces_changes_on_nearly_flat_surface` 설정(평면 64² jitter 0.4 seed 3, prev = rcv0, eta 0과 0.02, n_changed 68과 31) | rcv, slope, n_changed | 약 0.5 MB(out/golden만) | exact |
 | 로페 512² | tests/fixtures/lope_tile512_30m.npz(float32를 float64로 넓히고 행을 뒤집음, 출구는 가장자리). 호수 27,522칸, D8 정확 동률 503, 같은 높이 이웃 쌍 49,170 | ẑ, z̃, rcv, slope, order, A | 약 10 MB(out/golden만, 입력은 커밋된 fixture) | exact |
-| `DonorLists`·`TopoOrder`·`CheckRcv` | tiny rcv(행성, 히어로, 선상지 뒤), 시험 나무, 숲 2,000칸, 사슬 10만 칸, 별(기여 셀 1만), 순환, uint8·int32 rcv(Python의 넓히기 확인용) | start, donors, order 또는 예외 | tiny 각 30 KB, 사슬 약 300 KB(커밋 안 함) | exact |
+| `DonorLists`·`TopoOrder`·`CheckRcv` | tiny rcv(행성, 히어로, 선상지 뒤), 테스트 나무, 숲 2,000칸, 사슬 10만 칸, 별(기여 셀 1만), 순환, uint8·int32 rcv(Python의 넓히기 확인용) | start, donors, order 또는 예외 | tiny 각 30 KB, 사슬 약 300 KB(커밋 안 함) | exact |
 | `Accumulate` / 커널 | solver 마지막 회차의 w_water·area·w_sed(행성, 히어로), `reroute_after_fans`, drainage.py:499, 순서에 민감한 별(0, 1e16, 1, -1e16), 스칼라, 중복 order | acc, 입력 weight가 바뀌지 않았는지 | 40~80 KB | exact |
-| `DonorsCount`, `OutletOf` | tiny rcv·order, 시험 나무 | int32, int64 | 10~50 KB | exact |
+| `DonorsCount`, `OutletOf` | tiny rcv·order, 테스트 나무 | int32, int64 | 10~50 KB | exact |
 | `RiverSegments` / 커널 | pipeline 호출(행성 1693구간 2032칸, 히어로 1구간 24칸), 손 사례 7종 | cells, offsets(int64) | 30 KB 미만 | exact |
 
 #### (g) 포팅 순서와 위험 메모
@@ -2181,7 +2181,7 @@ hydro는 core에서 nbr 표현만 받으면 되므로 단계 2의 첫 묶음으�
 1. `Routing.CheckRcv`, `DonorCsrKernel`, `TopoKernel`, `DonorLists`, `TopoOrder`
 2. `AccumulateModule`
 3. `Network`
-4. `Depressions`: 힙 도우미를 먼저 커널 단위로 시험합니다
+4. `Depressions`: 힙 도우미를 먼저 커널 단위로 테스트합니다
 5. `D8Receivers`
 
 위험 메모:
@@ -2236,7 +2236,7 @@ hydro는 core에서 nbr 표현만 받으면 되므로 단계 2의 첫 묶음으�
 0. 전제: core 그래프의 pos·nbr·dist·area·spacing·`Unit()`이 Python과 비트 단위로 같은지 먼저 대조합니다. 다르면 planet 끝에서 끝 대조에서 갈리는 칸이 생깁니다. 다른 OS에서 libm 때문에 다르면, 허용 오차를 넓히지 않고 갈린 칸의 수·위치·원인을 진행 기록에 적습니다.
 1. 함수·커널 단위 대조는 Python 입력(그래프, 씨앗, ω, 거리 포함)을 그대로 넣습니다. 그러면 범주와 사칙연산 실수가 모든 OS에서 비트 단위로 같아야 합니다.
 2. 끝에서 끝 대조에서는 0이 성립할 때 표의 여유가 libm 차이(상대 2.2e-16)보다 10⁹배 이상 크므로 범주가 같습니다.
-3. C# 시험에 margin guard를 둡니다. 표의 7가지 여유를 C# 값으로 다시 재고, 상대 1e-10보다 작아지면 실패시킵니다. 경계 판정 여유는 `EnsureDivergentBoundaries`가 부르는 모든 회차에서 잽니다. nearest_source 동률은 설계상 0인 경우가 있으므로 guard가 아니라 0번 전제로 다룹니다.
+3. C# 테스트에 margin guard를 둡니다. 표의 7가지 여유를 C# 값으로 다시 재고, 상대 1e-10보다 작아지면 실패시킵니다. 경계 판정 여유는 `EnsureDivergentBoundaries`가 부르는 모든 회차에서 잽니다. nearest_source 동률은 설계상 0인 경우가 있으므로 guard가 아니라 0번 전제로 다룹니다.
 
 #### (a) 대응표
 
@@ -2403,7 +2403,7 @@ prange 반복 밖에서 정의된 축약 변수가 없으므로, 스레드 수�
 | core 그래프 전제 | C# `SphereGraph(16, R)`, `SphereGraph(16, 1_000_000.0)` | pos·Unit()·area·dist·spacing | exact (planet 끝에서 끝 전에) |
 | margin guard | Python 여유 7종(tiny, laptop 거친 격자; 경계 여유는 모든 회차, 70 Myr 계단 포함) | 여유 값 | rtol 1e-6, C# 값은 상대 1e-10 이상 |
 
-예상 크기는 tiny 입출력 약 150 KB, seed 72·320·51 각각 60 KB 안팎, 작은 반지름 사례 약 100 KB, n=4 사례와 수제 사례 각각 10 KB 이하로, 합쳐도 1 MB 제한 안입니다. C# 쪽에는 Python과 대조하지 않는 시험도 둡니다. 병렬 커널을 `MaxDegreeOfParallelism = 1`과 기본값으로 돌려 결과를 비트 단위로 비교합니다.
+예상 크기는 tiny 입출력 약 150 KB, seed 72·320·51 각각 60 KB 안팎, 작은 반지름 사례 약 100 KB, n=4 사례와 수제 사례 각각 10 KB 이하로, 합쳐도 1 MB 제한 안입니다. C# 쪽에는 Python과 대조하지 않는 테스트도 둡니다. 병렬 커널을 `MaxDegreeOfParallelism = 1`과 기본값으로 돌려 결과를 비트 단위로 비교합니다.
 
 #### (g) 포팅 순서와 위험 메모
 
@@ -2562,19 +2562,19 @@ scipy·scikit-image·trimesh 호출은 없습니다.
 
 #### golden 대조 계획
 
-모든 대조 시험은 Python 호출 지점의 입력을 그대로 받고 출력만 비교합니다. tiny 입력은 `generate_planet`과 같은 호출(거친 16, L0 32)에서 함수 경계마다 잡습니다. 아래의 'macOS exact 기대'는 .NET이 같은 libm을 부른다는 가정에 기댑니다. 다른 OS에서는 근거를 단 작은 허용 오차를 씁니다.
+모든 대조 테스트는 Python 호출 지점의 입력을 그대로 받고 출력만 비교합니다. tiny 입력은 `generate_planet`과 같은 호출(거친 16, L0 32)에서 함수 경계마다 잡습니다. 아래의 'macOS exact 기대'는 .NET이 같은 libm을 부른다는 가정에 기댑니다. 다른 OS에서는 근거를 단 작은 허용 오차를 씁니다.
 
 | 대상 | 입력 | 출력 | 크기 | 비교 |
 |---|---|---|---|---|
 | `Ocean.VolumeBelow` | tiny L0 sea_level 호출의 z·area와 이분법 중점 31개 + lo·hi. 손 입력: d = 0인 칸, h < z.min | V(h) | 약 100 KB | exact |
-| `Ocean.SeaLevel` | tiny 거친(1536칸)·L0(6144칸)의 z·area·W. 손 입력: 시험의 해시 5000칸, 선형 맞춤 경로(W = 1e9), 한 칸, 모든 z가 같은 경우 | h, 참고용 반복 수·종료 경로 | 약 250 KB | exact |
+| `Ocean.SeaLevel` | tiny 거친(1536칸)·L0(6144칸)의 z·area·W. 손 입력: 테스트의 해시 5000칸, 선형 맞춤 경로(W = 1e9), 한 칸, 모든 z가 같은 경우 | h, 참고용 반복 수·종료 경로 | 약 250 KB | exact |
 | `Ocean.LabelComponents` | tiny 두 호출의 low·nbr. 손 입력: 평면 두 분지, 대각선 사슬, 구면 꼭짓점 칸 | labels(int64), n_lab | 약 300 KB | exact |
 | `Ocean.OceanMask` | tiny 두 호출의 nbr·area·z·h. 손 입력: 면적이 같은 두 분지, z == h, 낮은 칸 없음 | bool 마스크 | 약 50 KB(그래프 공유) | exact |
 | `NpUfunc.Tanh` | 손 입력: 구간 경계, ±0, 준정규, 큰 값, ±inf, NaN. tiny L0의 1/phi | np.tanh 비트 | 커밋용 2만 개 약 320 KB | exact |
-| `Climate.BudykoRunoff` | tiny 두 호출의 precip·pet, 시험 값(P = 1, PET = 1e-3·1·1e3), 1원소 배열 | runoff | 약 150 KB | exact(다른 OS는 abs(ΔR) ≤ 4·eps·P) |
+| `Climate.BudykoRunoff` | tiny 두 호출의 precip·pet, 테스트 값(P = 1, PET = 1e-3·1·1e3), 1원소 배열 | runoff | 약 150 KB | exact(다른 OS는 abs(ΔR) ≤ 4·eps·P) |
 | `Climate.LatitudeRad` | tiny 거친·L0 graph 배열과 unit() 중간값, 기본 축과 [0.1, 0.2, 0.97] 축, 평면 lat 0·30·45·50·±90 | φ | 약 300 KB | ulp ≤ 2 (macOS exact 기대) |
 | `Climate.SurfaceTemperature` | tiny φ·z, z = None, 음수 z | T | 약 150 KB | abs ≤ 1e-13 °C |
-| `Climate.GenerateClimate` | tiny 두 호출(graph·z·cfg), 평면 4×5 p_noise = 0, 시험의 z = linspace와 −z | 필드 5개 + 중간값 xi·band | 약 400 KB | precip 8 ulp, T 1e-13, pet 4 ulp, runoff 4·eps·P (macOS exact 기대) |
+| `Climate.GenerateClimate` | tiny 두 호출(graph·z·cfg), 평면 4×5 p_noise = 0, 테스트의 z = linspace와 −z | 필드 5개 + 중간값 xi·band | 약 400 KB | precip 8 ulp, T 1e-13, pet 4 ulp, runoff 4·eps·P (macOS exact 기대) |
 | `Uplift.ArcDistanceM` | 기본 cfg, 경사 10·20·80°, slab_shallow_depth_m = 0 | d_arc | 수백 B | ulp ≤ 2 |
 | `Uplift.GenerateUplift` | tiny 두 호출의 필드 7개. 손 입력: 평면 1×400(kind 0~3, side −1·0·1, 음수 γ, 대륙 칸 d_div 0~100 km, δ = inf, collision_width_m 없는 설정) | U, exhumation, dist_arc + mountain(자르기 전·후)·active·xi | 약 400 KB | active·NaN 위치 exact, U·exhumation 4 ulp (macOS exact 기대) |
 | `Materials.BuildMaterials` | cfg(earth + tiny), sphere_graph(16) | 필드 21개 + info 값 | 약 450 KB | 범주·is_ocean exact, 실수는 planet ① 기준, 해수면·면적 비율 exact 기대 |
@@ -2614,7 +2614,7 @@ scipy·scikit-image·trimesh 호출은 없습니다.
 | `_frozen` (비공개) | 없습니다. ReadOnlySpan 속성이 읽기 전용을 대신합니다 |
 | `_MAX_STEPS`, `_series_tables`, `_META_T`, `_META_TO` (비공개) | `private static readonly int MaxSteps`(=3), `SeriesTables()`, `internal static readonly double[] MetaT`(12×3, +inf 채움)와 `byte[] MetaTo`(12×3, 자기 번호 채움). G1이 InternalsVisibleTo로 읽습니다 |
 | `peak_temperature_c` | `double PeakTemperatureC(double depthM, Config cfg)`, 배열판 `double[] PeakTemperatureC(ReadOnlySpan<double> depthM, Config cfg)` |
-| `metamorphose` | `byte Metamorphose(int rock, double tPeakC)`(0..11 검사), 배열판 `byte[] Metamorphose(ReadOnlySpan<byte> rock, ReadOnlySpan<double> tPeakC)`(같은 길이, 브로드캐스트는 시험용 오버로드에만) |
+| `metamorphose` | `byte Metamorphose(int rock, double tPeakC)`(0..11 검사), 배열판 `byte[] Metamorphose(ReadOnlySpan<byte> rock, ReadOnlySpan<double> tPeakC)`(같은 길이, 브로드캐스트는 테스트용 오버로드에만) |
 | `model.py` | `Model.cs`: `public static class Model`, 그리고 `Template`, `LayerColumns`, `GeologyDiag` |
 | `PLATFORM`, `FOLD_THRUST`, `ARC` | `public const byte Platform = 0, FoldThrust = 1, Arc = 2` |
 | `Template` (frozen dataclass) | `public sealed record Template(string Name, ImmutableArray<(byte Rock, double ThicknessM)> Layers, byte Basement)` |
@@ -2626,7 +2626,7 @@ scipy·scikit-image·trimesh 호출은 없습니다.
 | `_check_template_id`, `_check_columns` (비공개) | `CheckTemplateId(ReadOnlySpan<byte>)`(0..2), `CheckColumns(double[] bottom, byte[] rock, int nCells, int nLayers)` |
 | `_as_2d_z` (비공개) | `int ZCols(int zLength, int nCells, int? zCols)`. zCols가 null이면 (N,) 1차원입니다. 1차원이고 nCells = 0이면 numpy와 같은 메시지로 예외를 던집니다 |
 | `assign_template` | `byte[] AssignTemplate(IReadOnlyDictionary<string, Array> fields, Config cfg)` |
-| `_sub_seed` (비공개) | `internal static long SubSeed(long seed, long stream)`(>> 33, G6이 InternalsVisibleTo로 시험). bake/detail과 volume/sample의 `_sub_seed`(>> 1)와 합치지 않습니다 |
+| `_sub_seed` (비공개) | `internal static long SubSeed(long seed, long stream)`(>> 33, G6이 InternalsVisibleTo로 테스트). bake/detail과 volume/sample의 `_sub_seed`(>> 1)와 합치지 않습니다 |
 | `_fallback_fbm3` (비공개) | 옮기지 않습니다(ImportError 때만 쓰는 죽은 경로) |
 | `_fold_noise`, `_fold_phase` (비공개) | `FoldNoise(double[] points, long seed)`는 `(double[] Noise, string Backend)`를 돌려주고 `Gaia.Core.Noise.Fbm3`를 기본 인자로 부릅니다. `internal static (double[] Phase, string Backend) FoldPhase(ReadOnlySpan<double> distConvergentM, Config cfg, double[]? unitPoints)` |
 | `fold_displacement_from_phase` | `double[] FoldDisplacementFromPhase(ReadOnlySpan<double> foldPhase, ReadOnlySpan<double> uplift, ReadOnlySpan<byte> templateId, Config cfg, double? uMax = null)` |
@@ -2691,7 +2691,7 @@ scipy·scikit-image·trimesh 호출은 없습니다.
 
 - numpy 원소별 함수(`asarray`, `ascontiguousarray`, `where`, `isfinite`, `abs`, `maximum`, `minimum`, `diff`, `concatenate`, `broadcast_arrays`, `tile`, `arange`, `full`, `zeros`, `empty`, `bincount`)는 C# 반복문으로 옮깁니다. 형 변환은 넓히기뿐이라 정확합니다.
 - `np.sin`은 `Math.Sin`으로 옮기고 허용 오차로 대조합니다. `np.errstate(invalid="ignore")`는 경고만 끄므로 대응 코드가 없습니다.
-- `gaia.core.noise.fbm3`(함수 안에서 늦게 import)는 `Gaia.Core.Noise.Fbm3(double[] points, long seed)`로 기본 인자 그대로 부릅니다. `gaia.core.hashing.hash3`은 `Gaia.Core.Hashing.Hash3`입니다. 둘 다 core 대조 시험이 먼저 통과해야 합니다.
+- `gaia.core.noise.fbm3`(함수 안에서 늦게 import)는 `Gaia.Core.Noise.Fbm3(double[] points, long seed)`로 기본 인자 그대로 부릅니다. `gaia.core.hashing.hash3`은 `Gaia.Core.Hashing.Hash3`입니다. 둘 다 core 대조 테스트가 먼저 통과해야 합니다.
 - `hash_unit`, `math.cos`·`math.sin`·`math.sqrt`, 행렬곱 `@`는 대체 노이즈에서만 쓰므로 옮기지 않습니다.
 - `numba.njit`과 `prange`는 정적 메서드와 `Parallel.For`로, `time.perf_counter`는 `Stopwatch`로 옮깁니다.
 - scipy, scikit-image, trimesh 호출은 없고 NuGet 패키지도 필요 없습니다.
@@ -2784,7 +2784,7 @@ golden 자료는 `csharp/golden/export_golden.py`가 `out/golden/geology/`에 �
 | `_eps_drop_count`, `_has_eps_drop` | `internal static long EpsDropCount(double[] z, int[] rcv, bool[] isOutlet, double eps)`, `private static bool HasEpsDrop(...)` |
 | `_vector`, `_law_params`, `_layer_arrays`, `_check_graph`, `_check_outlets` | 모두 private: `Vector(double[]? x, int n, string name, bool allowNone = false)`와 `Vector(double x, int n)`, `LawParams ReadLawParams(Config cfg)`, `(double[] Bottom, int NLayers, double[] KMult, double[] SCrit) LayerArrays(LayerColumns? layers, int n, double sCritDefault)`, `int CheckGraph(CellGraph g)`, `bool[] CheckOutlets(bool[] m, int n)` |
 | `initial_surface` | `public static double[] InitialSurface(CellGraph graph, bool[] isOutlet, double[] zOutlet, Config cfg)` (+ `double zOutlet` 오버로드) |
-| `solve_steady_state` | `public static SolverResult SolveSteadyState(CellGraph graph, bool[] isOutlet, double[] zOutlet, double[] uplift, double[] runoffEff, LayerColumns? layers, Config cfg, double[]? zInit = null, double[]? extraInflow = null, int? maxIter = null, Action<string>? log = null)` (+ 오버로드). 시험용으로 `internal static SolverStep Step(...)`을 둡니다 |
+| `solve_steady_state` | `public static SolverResult SolveSteadyState(CellGraph graph, bool[] isOutlet, double[] zOutlet, double[] uplift, double[] runoffEff, LayerColumns? layers, Config cfg, double[]? zInit = null, double[]? extraInflow = null, int? maxIter = null, Action<string>? log = null)` (+ 오버로드). 테스트용으로 `internal static SolverStep Step(...)`을 둡니다 |
 | `fans._arc_to_chord`, `_chord_to_arc`, `_receiver_distance` | 모두 private: `double ArcToChord(CellGraph g, double s)`, `double ChordToArc(CellGraph g, double chord)`, `double[] ReceiverDistance(CellGraph g, int[] rcv)` |
 | `find_fan_apexes` | `public static int[] FindFanApexes(CellGraph graph, SolverResult result, Config cfg)` |
 | `add_fans` | `public static (double[] ZNew, bool[] Fan, bool[] NotSteady, List<FanApex> Apexes) AddFans(CellGraph graph, double[] z, SolverResult result, Config cfg)`; `record FanApex(long Cell, long Receiver, double DischargeM3PerYr, double ZM, double SlopeRatio, int NRaised, double[] Pos)` |
@@ -2793,7 +2793,7 @@ golden 자료는 `csharp/golden/export_golden.py`가 `out/golden/geology/`에 �
 | `channel_head_area`, `river_relief`, `hillslope_relief` | `ChannelHeadArea(double[] kS, double[] sCrit, double[] runoffEff, Config cfg)`, `RiverRelief(double[] kS, double[] runoffEff, double[] aStar, double[] cellArea, Config cfg)`, `HillslopeRelief(double[] sCrit, double[] uplift, double[] aStar, double[] cellArea, Config cfg)`, 모두 `public static double[]` |
 | `subgrid_relief` | `public static (double[] ReliefM, double[] ZMeanM) SubgridRelief(CellGraph graph, double[] z, double[] kS, double[] sCrit, double[] runoffEff, double[] uplift, bool[] isOcean, Config cfg)` |
 | `warmstart.MIN_COARSE_CELLS`, `MIN_WARM_START_CELLS`, `_block_index` | `const int MinCoarseCells = 64`, `MinWarmStartCells = 16`; `private static (int[] Blk, int Nyc, int Nxc) BlockIndex(CellGraph g, int factor)` |
-| `coarse_warm_start` | `public static (double[]? ZInit, WarmStartDiag Diag) CoarseWarmStart(CellGraph graph, bool[] isOutlet, double[] zOutlet, double[] uplift, double[] runoffEff, LayerColumns? columns, Config cfg, double[]? extraInflow = null, int factor = 4, int? maxIter = null, Action<string>? log = null)`. 시험용으로 `internal static double[] InterpolateFromCoarse(CellGraph fine, double[] zCoarse, int nyc, int nxc, double dxc)`를 둡니다 |
+| `coarse_warm_start` | `public static (double[]? ZInit, WarmStartDiag Diag) CoarseWarmStart(CellGraph graph, bool[] isOutlet, double[] zOutlet, double[] uplift, double[] runoffEff, LayerColumns? columns, Config cfg, double[]? extraInflow = null, int factor = 4, int? maxIter = null, Action<string>? log = null)`. 테스트용으로 `internal static double[] InterpolateFromCoarse(CellGraph fine, double[] zCoarse, int nyc, int nxc, double dxc)`를 둡니다 |
 
 #### (b) 수치 함정 표
 
@@ -2887,7 +2887,7 @@ golden 자료는 다음 원칙으로 잡습니다.
 | `FreezeKernel`, `EpsDropCount` | 히어로 64²의 flips ≥ 1 반복(spy), 되돌림 여부·eps 경계·NaN(손) | rcv, flips, 카운트 | exact |
 | `InitialSurface` | L0 1차와 warm 16² 최하단 입력 | z0 | exact |
 | `Step`(교사 강요) | 반복마다 Python의 반복 전 상태(z, prev, flips) | skip, rcv, flips, n_changed, n_frozen, order, Q, A, Qs, z_new, max_dz | 정수 exact, 실수 tolerance |
-| `SolveSteadyState`(자유 실행) | tiny 4곳과 시험 지형 9개(아래) | 결과 전부, history, 반복별 SHA-256 | 정수 exact, 실수 tolerance |
+| `SolveSteadyState`(자유 실행) | tiny 4곳과 테스트 지형 9개(아래) | 결과 전부, history, 반복별 SHA-256 | 정수 exact, 실수 tolerance |
 | `Fields`, `Diag` | 히어로 결과 | dtype·값·키 순서 | exact |
 | `FindFanApexes`, `AddFans`, `Reroute` | tiny 히어로(후보 7, 꼭짓점 1), L0(후보 0), 산지 앞 100×240, 손 사례(아래) | 꼭짓점, z_new, fan, apex 목록, 물길 | exact(구면 실수만 tolerance) |
 | `Relief.*` | tiny L0 호출 2곳, 손 사례(아래) | a_star, river, hill, relief, z_mean | tolerance |
@@ -2895,11 +2895,11 @@ golden 자료는 다음 원칙으로 잡습니다.
 | `InterpolateFromCoarse` | 거친 res.z와 고운 그래프 | z_init | exact(FMA 필요) |
 | `CoarseWarmStart` 전체 | tiny 히어로, 60×64(건너뜀), 256² factor 2(재귀 두 단계), 66×70 | z_init 또는 null, levels | z_init tolerance, levels exact |
 
-- **자유 실행 시험 지형(9개).** island96, 침강 섬 n=1.5, 퇴적 평야 60², 산지 앞 100×240, 2층 띠(padding 있음과 없음), ε 바닥 띠, 구면 n=16, max_iter=3, 흔들기 없는 대칭 64²입니다.
+- **자유 실행 테스트 지형(9개).** island96, 침강 섬 n=1.5, 퇴적 평야 60², 산지 앞 100×240, 2층 띠(padding 있음과 없음), ε 바닥 띠, 구면 n=16, max_iter=3, 흔들기 없는 대칭 64²입니다.
 - **fans 손 사례.** Q 동률, 흔들기 없는 25 m 격자에서 정확히 2r과 2r+25 m 떨어진 후보, R이 작은 구면입니다.
 - **relief 손 사례.** k_s=0, A* ≤ 1, A* ≥ 칸 면적, 바다 NaN, θ=0.5·1.0, D=0, U ≤ 0입니다.
 
-**흐름 방향 갈림 보고.** 자유 실행 시험은 반복마다 rcv, flips, n_changed, n_frozen, skip, max_dz, 그리고 z의 SHA-256을 golden과 맞대어 봅니다. 처음 갈린 반복 k*에서 멈추고, 갈린 칸마다 다음을 적습니다.
+**흐름 방향 갈림 보고.** 자유 실행 테스트는 반복마다 rcv, flips, n_changed, n_frozen, skip, max_dz, 그리고 z의 SHA-256을 golden과 맞대어 봅니다. 처음 갈린 반복 k*에서 멈추고, 갈린 칸마다 다음을 적습니다.
 
 - 칸 번호와 좌표(평면은 j,i, 구면은 f,j,i)
 - Python과 C#의 수신 셀, 그리고 지난 수신 셀
@@ -2916,11 +2916,11 @@ golden 자료는 다음 원칙으로 잡습니다.
 - (D) ε 채움 건너뛰기 판정
 - (E) 그 밖
 
-같은 반복에서 Step 교사 강요 시험이 통과하면 원인을 (A)~(C)로 봅니다. 실패하면 이식 오류로 봅니다.
+같은 반복에서 Step 교사 강요 테스트가 통과하면 원인을 (A)~(C)로 봅니다. 실패하면 이식 오류로 봅니다.
 
 보고서는 `out/golden/report/landscape_solver_divergence.json`에 쓰고, 칸 수·위치·원인을 진행 기록에 옮깁니다. 갈림은 어느 플랫폼에서든 실패로 남기며, 허용 오차를 넓히지 않습니다.
 
-scratch의 원형 실험으로 이 보고 방식을 시험했습니다. 흔들기 없는 대칭 64² 격자에서 반복 2의 칸 542(j=8, i=30)가 갈렸습니다. 두 경사는 2.648528137423855와 2.6485281374238547로, 상대 차가 1.7e-16이었습니다. 최종 상태는 같았습니다. 노드 흔들기 격자에서는 갈림이 없었습니다.
+scratch의 원형 실험으로 이 보고 방식을 테스트했습니다. 흔들기 없는 대칭 64² 격자에서 반복 2의 칸 542(j=8, i=30)가 갈렸습니다. 두 경사는 2.648528137423855와 2.6485281374238547로, 상대 차가 1.7e-16이었습니다. 최종 상태는 같았습니다. 노드 흔들기 격자에서는 갈림이 없었습니다.
 
 #### (g) 포팅 순서와 위험 메모
 
@@ -2938,7 +2938,7 @@ scratch의 원형 실험으로 이 보고 방식을 시험했습니다. 흔들�
 
 #### (a) 대응표
 
-C# 파일은 `csharp/Gaia/Subsurface/{Water,Groundwater,Soil,Caves}.cs`이고 namespace는 `Gaia.Subsurface`입니다. 모듈마다 `public static class`를 하나씩 두며, 이 묶음에는 Python 클래스가 없어 정적 클래스와 이름이 겹치지 않습니다. `__init__.py`는 docstring뿐이고 재노출이 없으므로 C# 파일을 만들지 않고, 설명은 `Water.cs` 머리 XML 주석으로 옮깁니다. 입력·반환용 record 5개(`RoutingInput`, `WaterBodiesResult`, `WaterTableDiag`, `SoilResult`, `CaveLevelsResult`)를 새로 둡니다. numba 커널은 커널 단위 대조 시험이 직접 불러야 하므로 `private`가 아니라 `internal`로 두고, `Gaia` 프로젝트에 `InternalsVisibleTo("Gaia.Tests")`를 둡니다.
+C# 파일은 `csharp/Gaia/Subsurface/{Water,Groundwater,Soil,Caves}.cs`이고 namespace는 `Gaia.Subsurface`입니다. 모듈마다 `public static class`를 하나씩 두며, 이 묶음에는 Python 클래스가 없어 정적 클래스와 이름이 겹치지 않습니다. `__init__.py`는 docstring뿐이고 재노출이 없으므로 C# 파일을 만들지 않고, 설명은 `Water.cs` 머리 XML 주석으로 옮깁니다. 입력·반환용 record 5개(`RoutingInput`, `WaterBodiesResult`, `WaterTableDiag`, `SoilResult`, `CaveLevelsResult`)를 새로 둡니다. numba 커널은 커널 단위 대조 테스트가 직접 불러야 하므로 `private`가 아니라 `internal`로 두고, `Gaia` 프로젝트에 `InternalsVisibleTo("Gaia.Tests")`를 둡니다.
 
 | Python | C# 멤버와 시그니처 | 비고 |
 |---|---|---|
@@ -2987,7 +2987,7 @@ C# 파일은 `csharp/Gaia/Subsurface/{Water,Groundwater,Soil,Caves}.cs`이고 na
 | water.py:219-223 | libm-sin | 구면 r2 = (2R·sin(0.5w/R))²이고 tiny L0 값은 0x1.12a87feab6ba4p+21입니다. L0 칸(288 km)이 창(1.5 km)보다 커서 r2 끝자리가 창 소속을 바꾸지 못합니다(L0 강 2,032칸 모두 rim = 자기 z). 평면은 w·w이고, w ≥ πR이면 +∞입니다 | 같은 결합으로 `Math.Sin`을 부르고, `windowM >= Math.PI * R`이면 `double.PositiveInfinity`를 씁니다 | exact |
 | water.py:246 | thread-count | `n_chunks = min(get_num_threads(), M)`는 결과에 영향이 없습니다 | 묶음 수는 아무 값이나 씁니다 | n/a |
 | water.py:279-288 | mask-order | `flatnonzero`는 오름차순이고 `vd = np.maximum(rim - h, 0)`입니다. 강이 없으면 전부 NaN이고, 강과 그래프로 이어지지 않은 칸도 `nearest_source_values`가 NaN으로 채웁니다 | 오름차순 루프와 `Math.Max`를 쓰고, `NearestSourceValues`의 채움 값도 `PyMath.NaN`으로 맞춥니다 | exact |
-| groundwater.py:99-100 | libm-pow | `10.0 ** LOG10_PERM[r]`는 밑이 스칼라라 특례 없이 원소마다 libm `pow`를 부릅니다. 암석 12개의 지수 중 서로 다른 값은 6개입니다. `((k·1000)·g/1e-3)·SPY`를 `k·(ρg/μ·SPY)`나 `k·1e6·g·SPY`로 묶으면 12개 중 9개가 달라집니다 | 표 `Kh0[r] = Math.Pow(10.0, Rocks.Log10Perm[r])`를 만들고 곱은 왼쪽 결합 그대로 둡니다. 6값 비트를 고정하는 단위 시험을 둡니다 | exact(macOS). 다른 OS는 단위 시험이 먼저 드러냅니다 |
+| groundwater.py:99-100 | libm-pow | `10.0 ** LOG10_PERM[r]`는 밑이 스칼라라 특례 없이 원소마다 libm `pow`를 부릅니다. 암석 12개의 지수 중 서로 다른 값은 6개입니다. `((k·1000)·g/1e-3)·SPY`를 `k·(ρg/μ·SPY)`나 `k·1e6·g·SPY`로 묶으면 12개 중 9개가 달라집니다 | 표 `Kh0[r] = Math.Pow(10.0, Rocks.Log10Perm[r])`를 만들고 곱은 왼쪽 결합 그대로 둡니다. 6값 비트를 고정하는 단위 테스트를 둡니다 | exact(macOS). 다른 OS는 단위 테스트가 먼저 드러냅니다 |
 | groundwater.py:160-161 | assoc-order | `trans = k_h * (alpha / (1 + beta·S))`는 두께를 먼저 나눈 뒤 곱합니다. `k_h·alpha/(1 + beta·S)`로 쓰면 tiny 히어로 4,096칸 중 1,218칸의 T와 자유 칸 206개 중 9칸의 z_gw가 달라집니다 | `double b = alpha / (1.0 + beta * S[i]); trans[i] = kh[i] * b;`, `recharge[i] = fR * runoff[i]` | exact |
 | groundwater.py:77 | fma | `H = R·d·(2L − d)/(2T)`는 왼쪽 결합입니다 | 같은 식을 쓰고 FusedMultiplyAdd는 쓰지 않습니다 | exact |
 | groundwater.py:78 | builtin-max | numba의 `max(H, 0.0)`은 Python 규칙입니다(max(−0, 0) = −0, max(NaN, 0) = NaN, max(0, NaN) = 0). H는 실제로 0 이상이지만 규칙이 `Math.Max`와 다릅니다 | `PyMath.PyMax(a, b) = b > a ? b : a`(신설 제안) | exact |
@@ -3001,7 +3001,7 @@ C# 파일은 `csharp/Gaia/Subsurface/{Water,Groundwater,Soil,Caves}.cs`이고 na
 | caves.py:149 | assoc-order | `gw + k*f_k*vd`는 스칼라 `k*f_k`를 먼저 곱합니다(지금은 k = 1뿐) | `gw[i] + k * fK * vd[i]` | exact |
 | caves.py:150-151 | nan-compare | `rock_at(NaN)`은 기반암입니다(`bottom < NaN`이 모두 거짓). 바닥과 같은 z는 아래층이고, 그 뒤 `& isfinite(zk)`로 지웁니다 | IEEE 비교를 그대로 쓰고 isfinite 마스크를 유지합니다 | exact |
 | caves.py:59-93 | prange | 행 c와 `entrance[c]`만 쓰고 `bits`는 지역 변수라 축약이 없습니다. int64 `bits`를 uint8로 저장합니다 | `Parallel.For`, `(byte)bits`. 이웃은 `v >= 0`을 먼저 확인합니다(`&&` 단락) | exact |
-| caves.py:66-88 | dead-branch | 기본값은 band = τ + r = 6 = 2r라 `in_band and covered`(docstring의 '자기 자신' 경우)에 닿을 수 없습니다. 벽 규칙은 tiny·협곡 3종에서 0번이고 시험 섬에서만 켜집니다(11번, recharge 0.05 변형 87번). NaN 이웃 경우는 어느 시험에도 없습니다 | 그대로 옮기고 '계단'·섬 사례로 시험합니다 | exact |
+| caves.py:66-88 | dead-branch | 기본값은 band = τ + r = 6 = 2r라 `in_band and covered`(docstring의 '자기 자신' 경우)에 닿을 수 없습니다. 벽 규칙은 tiny·협곡 3종에서 0번이고 테스트 섬에서만 켜집니다(11번, recharge 0.05 변형 87번). NaN 이웃 경우는 어느 테스트에도 없습니다 | 그대로 옮기고 '계단'·섬 사례로 테스트합니다 | exact |
 | soil.py:49 | libm-exp | `np.exp`(float64)는 arm64에서 libm입니다(1.5M 표본 차이 0) | `Math.Min(cap, pMax * Math.Exp(0.07 * (T[i] - 15.0)) * wet)` | tolerance |
 | soil.py:122, 130-132 | libm-log | `np.where`는 모든 칸의 log를 계산하고 −inf는 버립니다. `np.log(1e6)` = 13.815510557964274이지만 `6·ln 10` = …275라 손 상수화하면 값이 달라집니다 | `P0 > E`인 칸에서만 `h0 * Math.Log(P0 / E)`를 계산하고, `Math.Log(1e6)`·`Math.Log(1e9)`는 식으로 둡니다 | tolerance |
 | soil.py:27, 123 | clip-sign | numpy 2.5.3 `np.clip`은 −0과 NaN을 그대로 두고, .NET 10 `Math.Clamp`도 같습니다 | `Math.Clamp`(cap ≥ 0 검사가 먼저라 예외가 나지 않음) | exact |
@@ -3009,7 +3009,7 @@ C# 파일은 `csharp/Gaia/Subsurface/{Water,Groundwater,Soil,Caves}.cs`이고 na
 | soil.py:129 | assoc-order | `(g·R_ref)·Qs/q > U`이고, L0은 cfg_l0 때문에 g = 0입니다 | `g * rRef * Qs[i] / qSafe[i] > U[i]` | exact |
 | soil.py:28, 133 | smoothstep | `t*t*(3 − 2t)`는 왼쪽 결합이고 `S / 0.01`은 나눗셈입니다 | `Soil.Smoothstep01`을 따로 두고 `* 100`으로 바꾸지 않습니다 | exact |
 | soil.py:49, 122, 130-131; water.py:336; groundwater.py:99 | golden-platform | numpy v2.5.3은 x86-64 AVX512F에서 float64 exp·log를 자체 SIMD로, AVX512_SKX + SVML에서 pow를 SVML로 계산합니다. arm64(ASIMD)만 libm으로 떨어집니다 | golden은 macOS arm64에서만 만들고 CPU 기능 목록을 golden 메타에 적습니다 | n/a |
-| 입력·설정 검사 전부 | validation | 검사는 `not (a >= 0 and …)` 꼴이라 NaN을 거절합니다. 강이 없으면 `valley_depth`가 일찍 돌아가 `window_m` 검사를 건너뜁니다. 오류 문구의 f-string은 Python repr(`1e-07`, `nan`, `(4096,)`, 목록 repr)입니다 | `!(a >= 0.0 && …)` 꼴과 검사 순서를 유지합니다. 문구 비교 여부는 열린 질문입니다 | n/a |
+| 입력·설정 검사 전부 | validation | 검사는 `not (a >= 0 and …)` 형태라 NaN을 거절합니다. 강이 없으면 `valley_depth`가 일찍 돌아가 `window_m` 검사를 건너뜁니다. 오류 문구의 f-string은 Python repr(`1e-07`, `nan`, `(4096,)`, 목록 repr)입니다 | `!(a >= 0.0 && …)` 형태와 검사 순서를 유지합니다. 문구 비교 여부는 열린 질문입니다 | n/a |
 
 #### (c) 외부 호출과 대체 방식
 
@@ -3080,7 +3080,7 @@ tiny 입력이 지나지 않는 분기는 다음과 같아 손 사례가 반드�
 | `Groundwater.WaterTable` | tiny 히어로·L0 가로채기. V 골짜기 20×81 dx 25(test_subsurface.py:288-336)의 석회암·recharge 0.5·g 9.81·스칼라 유출, 충적층·recharge 0.01·max_depth 2(마른 1,600칸 모두 lo), 물 없음(src = −1), 셰일(지표로 자름), is_ocean 없음(diag null) | z_gw, diag(seconds 제외) | 0.44 / 0.66 / < 0.2 MB | 정확 |
 | `Groundwater.WaterTable` 구면 손 사례 | `sphere_graph(8, 6.371e6)`(384칸), 물 20칸, z = 100 + 400·U, 물 칸 h = z − 1, 암석 0..11, slope 0.2·U, 유출 0.3, `recharge_fraction` 1e-11(마른 364칸 중 자유 181, z 자르기 174, lo 자르기 9, 중앙값은 서로 다른 두 값의 평균)과 1e-9(면적 비율 pairwise 0.6082966403476013, 순차 합이면 …012). 난수 배열은 저장합니다 | z_gw, diag | < 50 KB | 구면 δ(atan2) 때문에 tolerance, macOS에서는 비트 일치 기대. diag는 정확 |
 | `Groundwater.DivideDistanceKernel`, `WaterTableKernel` | 위 호출의 커널 인자 | L, z_gw | < 0.3 MB | 정확, WaterTableKernel은 병렬 정도 1과 8 |
-| `Caves.CaveLevels` | tiny 히어로·L0 가로채기. 협곡 3종(test_subsurface.py:406-457). 시험 섬 64² 두 설정(벽 규칙 11·87번, 1층 14·105칸). '계단'과 `caves.levels` 1(0층만 출력)·3(FIELDS 오류) 변형 | 층, 입구 비트 | 0.52 / 0.79 MB / < 0.6 MB | 정확 |
+| `Caves.CaveLevels` | tiny 히어로·L0 가로채기. 협곡 3종(test_subsurface.py:406-457). 테스트 섬 64² 두 설정(벽 규칙 11·87번, 1층 14·105칸). '계단'과 `caves.levels` 1(0층만 출력)·3(FIELDS 오류) 변형 | 층, 입구 비트 | 0.52 / 0.79 MB / < 0.6 MB | 정확 |
 | '계단' 정의 | `flat_graph(6, 12, 25)`, c = j·12 + i. z는 3 ≤ i ≤ 5에서 200, (j ≤ 2, i = 5)는 130, 나머지 100. z_gw = 120, vd는 i < 3에서 NaN·그 밖 40, 템플릿 0 기둥(깎인 두께 450), `caves.entrance_tolerance_m` = 10(band 13 > 2r 6) | (칸, 층) 단위로 band&covered 3, 띠·덮개 이웃 3, 벽 규칙 18(그중 NaN 이웃 6), 비트 3인 칸 12 | < 20 KB | 정확 |
 | `Caves.EntranceKernel` | 히어로·섬·계단의 커널 인자(nbr, z, zk, soluble, two_r, band) | level_out, entrance | < 0.5 MB | 정확, 병렬 정도 1과 8 |
 | `Soil.SoilAndAlluvium` | tiny 히어로·L0 가로채기, 손 9칸(test_subsurface.py:461-494)과 바다 판, 경계 칸(Q = 0, P = 0, U < 0, S = bare_slope, S = 0.02, slope < 0, T = 60), 퇴적 내부 칸(deposition_g 1, U = 1e-4, Q ∈ {3e6, 3e7, 3e8}, Qs = 1e-3·Q, S ∈ {0, 0.005, 0.0199}), is_ocean·fan_raise 없음 변형 | 필드 3개 | < 10 KB / 0.34 / 0.51 MB | bool은 정확, 실수는 tolerance(exp·log, macOS 비트 일치 기대, 그 밖 상대 1e-13) |
@@ -3098,7 +3098,7 @@ tiny 입력이 지나지 않는 분기는 다음과 같아 손 사례가 반드�
 - 출력 NaN은 모두 양의 quiet NaN 상수로 채우고 `double.NaN`은 쓰지 않습니다.
 - `WindowMaxKernel`의 묶음별 stamp는 N개라 5000² 히어로를 12묶음으로 돌리면 numba(int64)는 2.4 GB, C#(int)은 1.2 GB가 듭니다. 출발 칸별 방문 목록으로 바꾸는 안(결과 동일)은 열린 질문입니다.
 - L0에서는 `WaterBodies` 안의 `ValleyDepth(z)` 결과를 pipeline이 `ValleyDepth(z + relief_m)`로 덮어씁니다. 함수 단위 golden이 앞의 값을 비교하므로 두 번 계산합니다.
-- Python `ValueError`의 한국어 문구와 검사 순서를 그대로 옮깁니다. 설정 검사는 NaN을 거절하는 `!(…)` 꼴을 유지합니다.
+- Python `ValueError`의 한국어 문구와 검사 순서를 그대로 옮깁니다. 설정 검사는 NaN을 거절하는 `!(…)` 형태를 유지합니다.
 
 ### metrics — drainage·hypsometry·scorecard
 
@@ -3211,7 +3211,7 @@ metrics 의 산술은 모두 float64 입니다(입력은 `arr(name, float64)` �
 - prange 3개(`_receiver_distance_kernel`, `_layer_cross_kernel`, `_alignment_kernel`)는 칸 c 의 출력만 쓰고 축약 변수가 없습니다. 공유하는 것은 읽기 전용 배열뿐이라 Parallel.For 로 옮겨도 결과가 스레드 수에 따라 바뀌지 않습니다. `Geology.Model.LayerIndexAt` 은 순수 함수여야 합니다.
 - 순차 3개(`_longest_path_kernel`, `_main_stem_kernel`, `_reach_kernel`)는 topo 순서에 기대므로 순차 for 로 옮깁니다.
 - 형: prange 색인은 int64 로 추론되었고(typemap 확인), `_alignment_kernel` 은 이 값을 다시 `np.int64(c0)` 로 바꿉니다. 정수에서 실수로 바뀌는 곳은 atan2 인자뿐(sitofp)입니다. numba 는 FMA 축약을 하지 않습니다(검증). int8 출력은 `sbyte[]` 로 둡니다.
-- 성능 기준: tests 의 L0 크기 시험(구면 512², 157만 칸)은 정렬 < 2 s, Hack < 5 s, 점수표 < 30 s 를 요구합니다.
+- 성능 기준: tests 의 L0 크기 테스트(구면 512², 157만 칸)는 정렬 < 2 s, Hack < 5 s, 점수표 < 30 s 를 요구합니다.
 
 #### (e) 의심 버그 (고치지 않고 기록)
 
@@ -3225,14 +3225,14 @@ metrics 의 산술은 모두 float64 입니다(입력은 `arr(name, float64)` �
 | `ReceiverDistance` | tiny 행성·히어로 graph + receiver, 이웃이 아닌 수신 셀 손 사례 | (N,) float64 | exact |
 | `LongestFlowPath`, `MainStemMask` | tiny receiver·order·drainage_area, 동점 갈래(같은 면적·다른 면적), NaN 면적, 대각 망 40² | length, main int64, stem bool | exact |
 | `HackFit` | tiny 행성(mask 육지)·히어로, 대각 망 200²·띠 500, 점 3개 미만·ptp 0 | (c, h) | 상대 1e-12 |
-| `RiverReachFraction`, `RiverBackflowCount` | tiny, 시험의 8칸 망 | float, int | exact |
+| `RiverReachFraction`, `RiverBackflowCount` | tiny, 테스트의 8칸 망 | float, int | exact |
 | `LawSlopeFromFields` | tiny 행성(cfg 그대로)·히어로, θ = 0.5, Q = 0, 출구 | (N,) float64 | 상대 1e-14, NaN 위치 exact |
 | `LawCrossMask`, `LawConsistency` | tiny(Python law_slope 를 그대로, 홀수·짝수 n), z_r 이 경계와 같은 칸, 합성 5칸 | bool, (median, max, n) | exact |
 | `BudgetError` | tiny 물·퇴적물(히어로는 extra inflow 포함), scale 0 두 경우, 대각 망 30² 교란 | float | exact |
 | `AlignmentCounts` (+ 커널 flag) | tiny 행성 edge·center, 히어로 all, 직선·말걸음·구면 n = 20 | sbyte flag, (hit, used), 지수 | exact |
 | `Hypsometry.Compute` | tiny z_mean_m·area 와 bimodality 경계, 동점 + 가중치 크기 차가 큰 손 사례, 정수 bins, 상수 z | edges, frac | exact |
 | `GaussianFilter1D`, `FindPeaks` | 위 frac, 무작위 400칸, 평지·포함 경계 | dens, peaks, prominences | dens 4 ulp, 나머지 exact |
-| `Bimodality`, `HypsometryDistance`, 면적 비율 4개 | tiny 호출 지점 입력, 시험 난수 입력(값 저장), −0.0·동점 KS | 결과 값 | exact |
+| `Bimodality`, `HypsometryDistance`, 면적 비율 4개 | tiny 호출 지점 입력, 테스트 난수 입력(값 저장), −0.0·동점 KS | 결과 값 | exact |
 | `EvenSample` 외 scorecard 도우미, `Thresholds` | tiny, (M, n) = (6, 3), (4, 3), (5, 0), (5, 1), (25001, 10000), (123457, 10000) | 칸 번호·표본·개수 | exact |
 | `Scorecard.Compute` → scorecard.json | tiny 행성·히어로 전체 입력, 입력 없음, 계산 실패(law_slope 길이 3), NaN Hack | JSON 글자 | 키·unit·kind·pass exact. hack_exponent 는 상대 1e-12, law_consistency 는 절대 1e-12. 두 note 의 `.3g` 숫자만 값 허용 |
 | `PyFormat` | 2.5, −0.5, −0.0, 0.125, 1e-06, 1000, 0.4885, nan, inf × str·g·.3g·.4f·.0f | 문자열 | exact |
@@ -3270,7 +3270,7 @@ metrics 의 산술은 모두 float64 입니다(입력은 `arr(name, float64)` �
 **실행 폴더.**
 
 - `<run>/planet/`: manifest.json, graph.npz, `<그룹>/<필드>.npy`, textures/, scorecard.json
-- `<run>/hero/`: 같은 꼴에 rivers.npz를 더함
+- `<run>/hero/`: 같은 형태에 rivers.npz를 더함
 - `<run>/corridor/`, `<run>/globe/`
 - `--engine`이면 `ROOT/engine/baked/`와 `ROOT/engine/baked/globe/`
 
@@ -3381,7 +3381,7 @@ C#은 한 어셈블리 안 정적 클래스끼리 서로 불러도 되므로 순
 - `time.perf_counter`는 `Stopwatch.GetTimestamp`·`GetElapsedTime`으로 옮깁니다.
 - `argparse`는 손으로 짠 부분 집합 파서로 옮기길 권합니다(System.CommandLine은 MIT라 대안). `sys.exit`·`SystemExit`는 `Main`의 반환값과 `CliExit`로 옮깁니다.
 - `pathlib.Path`는 `Gaia.IO.PyPath`와 `File.Exists`로, `shutil.rmtree`는 `Directory.Delete(path, true)`로, `print(flush=True)`는 `Console.Out`(AutoFlush, UTF-8)으로 옮깁니다.
-- 저장소 함수는 각 모듈의 C# 판을 부릅니다:
+- 저장소 함수는 각 모듈의 C# 버전을 부릅니다:
   - core: Config, load_config, checked_overrides, parse_assignment, check_fields, sphere_graph, ROOT·OUT
   - planet: build_materials, transfer_materials, latitude_rad, surface_temperature
   - geology: generate_geology, surface_rock, LayerColumns
@@ -3395,7 +3395,7 @@ C#은 한 어셈블리 안 정적 클래스끼리 서로 불러도 되므로 순
 
 #### (d) numba 커널과 prange
 
-두 파일에는 `@njit`도 prange도 없습니다. `apply_threads`가 다른 모듈 prange 커널의 스레드 수를 정하므로, C#에서는 `Pipeline.ApplyThreads`가 전역 최대 병렬도를 정하고 모든 `Parallel.For`가 그 값을 씁니다. tiny에서 numba 스레드를 1·3·12로 바꿔도 행성 전 필드가 비트 단위로 같았고, 히어로도 1·12에서 같았습니다. 그래서 C# 대조 시험에 '최대 병렬도 1과 기본값의 결과가 같다'는 조건을 넣습니다. 단독 `bake` 명령은 Python에서 `apply_threads`를 부르지 않습니다(의심 버그 B6).
+두 파일에는 `@njit`도 prange도 없습니다. `apply_threads`가 다른 모듈 prange 커널의 스레드 수를 정하므로, C#에서는 `Pipeline.ApplyThreads`가 전역 최대 병렬도를 정하고 모든 `Parallel.For`가 그 값을 씁니다. tiny에서 numba 스레드를 1·3·12로 바꿔도 행성 전 필드가 비트 단위로 같았고, 히어로도 1·12에서 같았습니다. 그래서 C# 대조 테스트에 '최대 병렬도 1과 기본값의 결과가 같다'는 조건을 넣습니다. 단독 `bake` 명령은 Python에서 `apply_threads`를 부르지 않습니다(의심 버그 B6).
 
 #### (e) 의심 버그
 
@@ -3567,7 +3567,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 | `Domain.LocalToUnit`·`HeroGraph`·`DirectionToLocal` | tiny: site(칸 2721)와 히어로 그래프. 손: 무작위 벡터 1000개 | unit(4096×3), (동, 북) | ~110 KB | exact |
 | `Domain.EdgeHit`·`EdgeCells` | 손: 축·대각·−0.0·1e−300·NaN·inf·0 방향, 무작위 2000개 × n{3,15,64,65,256} × 간격{25,50,100}. 모든 가장자리 × 경계 index × count | edge, index, x, y / long[] / 오류 | ~0.7 MB | exact |
 | `Finder.UpliftGradient` | tiny: L0 nbr·dist·U. 손: 평면 32² 선형장, NaN 한 칸 | grad | ~60 KB | exact |
-| `Finder.CarbonateFraction` | tiny: 후보 부분집합. 손: 시험의 PLATFORM 기둥, relief 0·음수·NaN | 비율 | ~70 KB | exact |
+| `Finder.CarbonateFraction` | tiny: 후보 부분집합. 손: 테스트의 PLATFORM 기둥, relief 0·음수·NaN | 비율 | ~70 KB | exact |
 | `Finder.DryFraction`(+`KdTree`) | tiny: pos·is_dry·후보·200 km. 손: 평면 10², 거리 = 반경인 점, 경계에 걸친 구면 쌍 300개, 빈 입력 | 비율, 개수, 최소 여유 | ~200 KB | exact |
 | `Finder.Normalize` | 손: 빈 mask, 모두 0, p99=0, NaN, −0.0, inf, n=1·2·101. tiny: grad·relief | 배열 | <100 KB | exact |
 | `Finder.CandidateMask`·`ScoreCells`·`SiteFromCell`·`FindHero` | tiny 행성. 손: 합성 행성(hot cell, 극 hot cell, 점수가 모두 0 이라 동점, 모두 바다라 오류), 기울어진 축, 범위 밖 칸 | cand, total, parts, site | ~300 KB | exact (lat·lon 은 2ulp) |
@@ -3593,7 +3593,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 - FMA 허용 여부가 정해지기 전에는 Brent·RGI·KdTree 를 비트로 맞출 수 없습니다. RGI 는 landscape.warmstart 와 같이 씁니다.
 - golden 은 이 기계(macOS arm64, numpy 2.5.3, scipy 1.18.1)에서만 만듭니다. Accelerate, NEON tanh, scipy 의 FMA 축약이 플랫폼마다 다르기 때문입니다.
 - CLI 의 평면 히어로 대체는 ValueError 에만 걸립니다. 따라서 C# 예외형 규칙이 Refine 보다 먼저 정해져야 합니다.
-- 메모리 행성과 묶음 왕복 행성은 히어로 결과가 다릅니다. golden 과 C# 시험의 입력 출처(CLI 경로)를 명시합니다.
+- 메모리 행성과 묶음 왕복 행성은 히어로 결과가 다릅니다. golden 과 C# 테스트의 입력 출처(CLI 경로)를 명시합니다.
 - 의심 버그 1 은 고치지 않고 재현합니다. Python 과 같은 수치가 나오는지는 `Refine.RefineHero` golden 의 disp 로 확인합니다.
 
 ### volume — sample·slices
@@ -3755,7 +3755,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 4. **HeroVolume 생성자.** `BuildLakes → BuildRivers → BuildCapsules → BuildBuckets` 순서를 지킵니다. 캡슐 탐색이 동굴 시드와 `CaveDistance`를 쓰기 때문입니다.
 5. **메서드와 단면.** `Columns`, `Evaluate`/`Sample`/`EvaluateGrid`, `SurfaceHeight`, `WaterSurface`, `WaterTable`을 옮긴 뒤 `Slices.VerticalSlice`를 옮깁니다. 그다음 bake로 넘어갑니다.
 6. **위험 메모.**
-   - 가장 큰 위험은 KdTree 순서 재현입니다. scipy 판이나 빌드(libc++)가 바뀌면 `indices`가 바뀔 수 있으므로 uv.lock 버전을 기준으로 두고, golden에 `indices`를 저장합니다.
+   - 가장 큰 위험은 KdTree 순서 재현입니다. scipy 버전이나 빌드(libc++)가 바뀌면 `indices`가 바뀔 수 있으므로 uv.lock 버전을 기준으로 두고, golden에 `indices`를 저장합니다.
    - FMA 세 곳(Hypot, KD 거리, arange)은 지시 원문의 'FMA 금지'와 충돌하므로 승인이 필요합니다.
    - golden 기준 플랫폼은 macOS arm64로 고정해야 합니다.
    - 성능은 `EvaluateGrid`가 굽기에서 가장 큰 계산이라는 점이 핵심입니다(tiny 재질 부피 4.65M 점). 점 단위 Parallel.For를 쓰고, 덩어리는 1e6 점으로 둡니다.
@@ -3771,7 +3771,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 
 - `PyDict` = `OrderedDictionary<string, object?>`(.NET 9+)입니다. JSON 객체, manifest, meta, 반환 dict 에 씁니다.
 - `NdArray` 는 numpy dtype 이름, shape, 평평한 배열을 묶은 필드 그릇입니다.
-- `IHeroVolume` 은 bake 가 쓰는 HeroVolume 멤버를 묶은 인터페이스입니다. 대조 시험에서는 Python 기록값을 돌려주는 가짜로 바꿔 끼웁니다.
+- `IHeroVolume` 은 bake 가 쓰는 HeroVolume 멤버를 묶은 인터페이스입니다. 대조 테스트에서는 Python 기록값을 돌려주는 가짜로 바꿔 끼웁니다.
 
 `bundle.Bundle` 은 모듈 정적 클래스와 이름이 겹칩니다. 형 이름을 그대로 두고 정적 클래스를 복수형 `Bundles` 로 두는 안을 냅니다(`config.Config` → `Configs` 와 같은 규칙).
 
@@ -3929,13 +3929,13 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 2. 순서는 Heightmap(낮음) → Bundles(중간, 형식) → Textures(중간, LUT 생성 스크립트·Percentile·PNG) → Corridor 고르기 부분(BestDonor·MainStem·ChooseCorridor·Grid·SiteFrame) → Mesh(높음, MarchingCubes·Glb·법선 대체 뒤) → BakeStrata·BakeCorridor(volume·detail 포트 뒤)입니다.
 3. bake 함수는 `IHeroVolume` 으로 받아, volume 포트 없이 기록 재생 가짜로 대조할 수 있게 합니다.
 4. 위험이 가장 큰 곳은 mesh.py 입니다(skimage float32 단계, trimesh 병합·각도 가중 법선, glb). 그다음은 bundle 형식입니다(실수 표기·−0.0, npy 헤더, NaN 비트, config 순서와 int/float 구분).
-5. tiny 굽기를 두 번 돌리면 manifest 의 seconds 말고 모든 파일이 바이트 단위로 같았습니다. C# 도 같은 결정성을 시험합니다.
+5. tiny 굽기를 두 번 돌리면 manifest 의 seconds 말고 모든 파일이 바이트 단위로 같았습니다. C# 도 같은 결정성을 테스트합니다.
 6. CLI 경로는 그대로 따릅니다. planet 텍스처는 메모리 값으로 만들고, hero·bake 는 다시 읽은 묶음으로 돌립니다. 지름길을 두면 golden 과 어긋납니다.
 7. 단계 4 엔진 코드에서는 `Gaia.Bake.Mesh` 와 `Godot.Mesh` 이름이 겹치므로 별칭을 씁니다.
 
 ### bake ② — detail·globe·globe_text
 
-범위는 `src/gaia/bake/detail.py`(504줄), `globe.py`(1089줄), `globe_text.py`(213줄)입니다. 계약은 docs/pipeline.md 11절(프랙탈 디테일, bake/globe)과 engine/GLOBE.md 의 '파일 형식 요약'에 있습니다. 시험은 tests/test_detail.py, test_globe.py, test_engine_globe.py 입니다. 아래 '확인'은 macOS 26.6.2 arm64, Python 3.13.15, numpy 2.5.3(Accelerate), scipy 1.18.1, numba 0.68.0 에서 tiny 실행(out/tiny_check)의 실제 입력으로 실험한 결과입니다.
+범위는 `src/gaia/bake/detail.py`(504줄), `globe.py`(1089줄), `globe_text.py`(213줄)입니다. 계약은 docs/pipeline.md 11절(프랙탈 디테일, bake/globe)과 engine/GLOBE.md 의 '파일 형식 요약'에 있습니다. 테스트는 tests/test_detail.py, test_globe.py, test_engine_globe.py 입니다. 아래 '확인'은 macOS 26.6.2 arm64, Python 3.13.15, numpy 2.5.3(Accelerate), scipy 1.18.1, numba 0.68.0 에서 tiny 실행(out/tiny_check)의 실제 입력으로 실험한 결과입니다.
 
 - globe 는 numba 를 쓰지 않고 결정적입니다. 같은 묶음으로 다시 구우면 .bin 이 바이트 단위로 같고, globe.json 도 seconds 와 git_commit 을 빼면 같습니다. 이 기계에서 numpy float64 의 tan·arctan·arctan2·log10·exp·cos·log2·power·hypot 은 Apple libm 과 각 20만 개에서 비트 단위로 같습니다. 그래서 libm 을 부르는 .NET Math.* 로 macOS 에서는 비트 일치를 목표로 합니다.
 - detail 의 연속값은 FFT, BLAS, LAPACK, FMA 때문에 허용 오차로만 맞출 수 있습니다. 대신 이산 출력(웅덩이 칸, n_filled, float32 heightmap_detail, 동굴 입구 칸)은 완전 일치를 목표로 합니다. 근거는 (b) 의 섭동 실험입니다.
@@ -3971,7 +3971,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 |---|---|
 | 상수 FORMAT … MAPPING_TOL_SLACK, 글 상수 FRAME_RULE·FRAME_RULE_ROTATED·MAPPING·MAPPING_INVERSE·LAYOUT | 같은 값의 `const` (`Format`, `FormatVersion`, `GlobeJson`, `CornersFile`, `DefaultFaceRes`, `MaxFaceRes`, `KNearest`, `SeaLevelM`, `MarkerMaxFraction`, `MappingTolSlack`, `WaterTableGapMaxFraction`, `FrameRule` …) |
 | NAN_RGB, PLANET_TO_GODOT, SAMPLING, RIVER_CLASS_EDGES_M3_PER_S, VALLEY_RATIO_RANGE | `static readonly`: `int[] NanRgb`, `double[] PlanetToGodot`(3×3), `(string Key, string Text)[] Sampling`(순서 보존), `double[] RiverClassEdgesM3PerS`, `(double Lo, double Hi) ValleyRatioRange` |
-| 모듈 assert, `_say`, `_num`, `_rgb` | 정적 검사 + 시험, `void Say(Action<string>? log, string msg)`, `double Num(double x)`, `int[] Rgb(...)` |
+| 모듈 assert, `_say`, `_num`, `_rgb` | 정적 검사 + 테스트, `void Say(Action<string>? log, string msg)`, `double Num(double x)`, `int[] Rgb(...)` |
 | `to_godot`, `axis_rotation`, `frame_entry` | `double[] ToGodot(double[] v, double[]? rotation = null)`, `double[] AxisRotation(double[] axis)`, `JsonObject FrameEntry(double[] rotation)` |
 | `face_bases`, `check_bases` | `double[] FaceBases(FaceBasis? faceBasis = null)`(6×3×3, n·u·v), `void CheckBases(double[] bases, double tol = 1e-9)` |
 | `face_directions`, `direction_to_cell` | `double[] FaceDirections(double[] bases, int res, bool corners = false)`, `(int[] F, int[] R, int[] C) DirectionToCell(double[] dirs, double[] bases, int res)` |
@@ -4065,7 +4065,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 #### (d) numba 커널과 prange
 
 - `detail._white_noise_kernel`: `@njit(cache=True, parallel=True)` 이고 prange 는 행 j 하나입니다. 칸마다 한 번 쓰기만 하고 축약 변수가 없으므로 `Parallel.For`(행)로 옮겨도 스레드 수와 무관합니다. 해시는 `unchecked` ulong 연산이고, Box–Muller 는 libm log·cos 입니다.
-- 간접 호출: `hydro.depressions._fill_kernel`(순차 @njit)을 `base_sinks` 와 마지막 채움에서 두 번 부르고, `HeroVolume` 커널(volume)도 씁니다. 각 묶음의 대조 시험이 따로 보장합니다.
+- 간접 호출: `hydro.depressions._fill_kernel`(순차 @njit)을 `base_sinks` 와 마지막 채움에서 두 번 부르고, `HeroVolume` 커널(volume)도 씁니다. 각 묶음의 대조 테스트가 따로 보장합니다.
 - globe 와 globe_text 에는 numba 가 없습니다. `cKDTree.query(workers=-1)` 는 질의 점마다 독립이라 병렬로 옮겨도 됩니다. `ufunc.at` 누적은 순차 반복으로 둡니다.
 
 #### (e) 의심 버그
@@ -4086,7 +4086,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 | `WhiteNoise`, `SubSeed` | tiny 패딩 창 (89,189,0,87,-363)과 2^60·음수·큰 시드 경계 사례 | float64, long | 140 KB | exact(macOS) |
 | `RfftK`, `RfftWeights`, `BandLimits` | (89,189,8), (51,151,8), (51,51,8), (64,64,2), (7,8,1) | k, w, 띠 | 200 KB | exact |
 | `BandFilter` | tiny k + taperTop 거짓·참 | amp, power_law | 150 KB | 0 패턴 exact, 값 exact(macOS) |
-| `FractalField` | tiny 호출 값, 시험 값, pad 0, 예외 2건 | field, diag | 0.7 MB | field abs ≤ 1e-13, diag exact |
+| `FractalField` | tiny 호출 값, 테스트 값, pad 0, 예외 2건 | field, diag | 0.7 MB | field abs ≤ 1e-13, diag exact |
 | `DetrendPlane`, `BandRms`, `PsdSlope`, `CentralWindow` | tiny surf·filled, 사인+평면 신호, NaN 사례 | 배열, anchor, β | 0.3 MB | 허용(1e-9·max, rel 1e-12, abs 1e-9) |
 | `GridNeighbors`, `EdgeOutlets`, `BaseSinks` | tiny surf·wet, 웅덩이 손 사례 128² | nbr, outlet, sink | 0.3 MB | exact |
 | `DetailSettings` | 설정 6가지(기본, gain 0, 절 없음, NaN, hurst 1.5, edge 없음) | 값·null·예외 | 5 KB | exact |
@@ -4097,7 +4097,7 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 | `CheckBundleMapping` | tiny graph, jitter 1.0, 오류 사례 | MappingCheck | 0.2 MB | exact |
 | `Resampler` | tiny 묶음, res 32(커밋)·256(out/golden) | knn, Mean, Pick, InCell, Corners | 0.7 MB / 20 MB | exact |
 | 색표·문장 도움 함수 | Num 동점, Sequential 예외, PlateRgb 0..255, Pct q 6개 | 값·예외 | 50 KB | exact |
-| `HeroEntry`, `LatLonDeg`, `HeroFromRun` | 시험 벡터, 기울인 축, tiny manifest | JSON, (lat, lon) | 10 KB | exact(macOS) |
+| `HeroEntry`, `LatLonDeg`, `HeroFromRun` | 테스트 벡터, 기울인 축, tiny manifest | JSON, (lat, lon) | 10 KB | exact(macOS) |
 | `BakeGlobe` 끝까지 | tiny 묶음 res 32·256, 드문 동굴·호수 주입 | .bin 바이트, globe.json | 0.3 MB / 15.7 MB | exact(seconds·git_commit 제외) |
 | `GlobeText` | 상수 덤프, 함수 4개 동점·'-0' 사례 | JSON, 문자열 | 60 KB | exact |
 
@@ -4106,16 +4106,16 @@ hero 4개 모듈에는 `@njit` 와 `prange` 가 없습니다. 부르는 커널�
 1. `GlobeText` 와 `PyFormat`(f·g·e 형식, 짝수 반올림, '-0', nan, str.format 틀)을 먼저 만듭니다. 모든 문장 비교의 바탕입니다.
 2. `PyJson`(순서 DOM, Python repr 실수, indent 2, ensure_ascii False)과 `.bin` 원자 쓰기를 bundle 쪽과 함께 확정합니다.
 3. globe 의 좌표 함수(`FaceBases` → `FaceDirections` → `DirectionToCell` → `CheckBundleMapping`)를 옮기고, 그다음 `KdTree`(Query, QueryPairs)와 `Resampler` 를 옮깁니다. 이 단계부터 macOS 에서 비트 일치를 요구합니다.
-4. 색표, 필드 목록, 덧그림, `BakeGlobe` 를 옮겨 tiny res 32·256 끝까지 비교합니다. C# 파이프라인이 묶음(float32)을 거쳐 굽는지 확인합니다.
+4. 색상표, 필드 목록, 오버레이, `BakeGlobe` 를 옮겨 tiny res 32·256 끝까지 비교합니다. C# 파이프라인이 묶음(float32)을 거쳐 굽는지 확인합니다.
 5. detail 은 `WhiteNoise`·`SubSeed`(exact) → `PyMath.Hypot`·`RfftK`·`BandFilter` → `Fft` → `FractalField`(허용 오차) 순서입니다.
 6. 그다음 `NdImage`(GaussianFilter, DistanceTransformEdt), `DetrendPlane`·`Periodogram`·`BandRms`·`PsdSlope`·`Polyfit`, `DetailWeight` 를 옮기고, 마지막에 `AddFractalDetail` 을 옮겨 이산 출력의 완전 일치를 확인합니다.
 7. 위험 메모입니다. (가) FFT, gemv, lstsq, gaussian 의 FMA 때문에 detail 연속값은 비트 일치가 불가능합니다. 이산 출력이 갈리면 허용 오차를 넓히지 않고 칸 수·위치·원인을 적습니다. (나) golden 은 macOS arm64 에서 만든 것이 기준입니다. 다른 OS 의 libm 이나 x86 빌드와의 차이는 열린 질문으로 남깁니다. (다) jitter 0 행성은 kNN 동점이 생길 수 있어 별도 사례로 봅니다. (라) 의심 버그 B1·B2 는 같은 예외로 재현해야 하므로, ValueError 와 다른 예외의 C# 형 대응이 필요합니다.
 
 </details>
 
-## 7. golden 자료와 대조 시험 계획
+## 7. golden 자료와 대조 테스트 계획
 
-C# 결과가 Python과 같은지 보는 시험(golden 대조 시험)의 규칙입니다. golden 자료를 어떻게 만들고 어디에 두는지, 사례 파일의 모양, 무엇이 얼마나 같아야 통과인지를 정합니다. 정수·범주·흐름 방향은 완전히 같아야 하고, 사칙연산과 제곱근만 쓴 실수는 비트까지 같아야 합니다. 초월 함수를 거친 실수는 macOS에서만 비트까지 같기를 기대합니다. `tests/Gaia.Tests/Golden.cs`와 `Compare.cs`가 이 장을 따르므로, 대조 시험을 새로 쓰거나 시험이 왜 실패하는지 찾을 때 읽습니다. 이 장에 나오는 만드는 스크립트(`export_golden.py`)는 단계 5에서 지웠고, 지금은 큰 사례가 없으면 그 시험만 건너뜁니다(0장 단계 5).
+C# 결과가 Python과 같은지 보는 테스트(golden 대조 테스트)의 규칙입니다. golden 자료를 어떻게 만들고 어디에 두는지, 사례 파일의 모양, 무엇이 얼마나 같아야 통과인지를 정합니다. 정수·범주·흐름 방향은 완전히 같아야 하고, 사칙연산과 제곱근만 쓴 실수는 비트까지 같아야 합니다. 초월 함수를 거친 실수는 macOS에서만 비트까지 같기를 기대합니다. `tests/Gaia.Tests/Golden.cs`와 `Compare.cs`가 이 장을 따르므로, 대조 테스트를 새로 쓰거나 테스트가 왜 실패하는지 찾을 때 읽습니다. 이 장에 나오는 만드는 스크립트(`export_golden.py`)는 단계 5에서 지웠고, 지금은 큰 사례가 없으면 그 테스트만 건너뜁니다(0장 단계 5).
 
 <details><summary>자세히</summary>
 
@@ -4123,22 +4123,22 @@ C# 결과가 Python과 같은지 보는 시험(golden 대조 시험)의 규칙�
 - **놓는 곳.**
   - 모든 사례: `out/golden/<모듈 경로>/<사례>.npz` + `<사례>.json`. `GAIA_OUT`을 따르고 git에서 빠집니다.
   - 커밋하는 사례: 작은 손 사례(각 1 MB 이하)는 `csharp/golden/data/`에도 씁니다(`.gitignore` 예외). Python 없이도 핵심 대조가 돕니다.
-  - `out/golden/manifest.json`: Python·numpy·numba·scipy 판, 운영체제, git 커밋, 사례 목록.
+  - `out/golden/manifest.json`: Python·numpy·numba·scipy 버전, 운영체제, git 커밋, 사례 목록.
 - **사례 파일.** npz 안의 배열 이름은 입력 `in.<이름>`, 출력 `out.<이름>`입니다. 글자·설정·예외 핵심어처럼 배열이 아닌 값은 같은 이름의 JSON에 둡니다.
-- **시험 구성.** `csharp/Gaia.Tests/<Pkg>/<Mod>Tests.cs`에 Python 모듈 하나당 시험 클래스 하나, 함수·numba 커널마다 시험을 하나 이상 둡니다. 시험은 Python이 받은 입력을 그대로 받아 출력만 비교합니다. golden이 없으면 건너뛰지 않고 실패합니다(만드는 명령을 메시지로 알림).
+- **테스트 구성.** `csharp/Gaia.Tests/<Pkg>/<Mod>Tests.cs`에 Python 모듈 하나당 테스트 클래스 하나, 함수·numba 커널마다 테스트를 하나 이상 둡니다. 테스트는 Python이 받은 입력을 그대로 받아 출력만 비교합니다. golden이 없으면 건너뛰지 않고 실패합니다(만드는 명령을 메시지로 알림).
 - **비교 기준** (`Gaia.Tests.Compare`).
   - 정수·범주·불리언·셀 번호·흐름 방향·정렬 순서: 완전히 같아야 합니다.
   - 사칙연산과 제곱근만 쓰는 실수: 비트 단위로 같아야 합니다(−0.0 포함).
-  - 초월 함수를 거친 실수: macOS에서는 비트 일치를 기대합니다(5장). 다른 OS에서는 시험마다 근거를 주석으로 단 상대 오차(ulp 단위)를 씁니다.
+  - 초월 함수를 거친 실수: macOS에서는 비트 일치를 기대합니다(5장). 다른 OS에서는 테스트마다 근거를 주석으로 단 상대 오차(ulp 단위)를 씁니다.
   - 묶음 전체(단계 3): float32 정밀도입니다(docs/conventions.md 3절).
 - **흐름 방향이 갈릴 때.** 반복 풀이에서 거의 같은 높이 때문에 방향이 갈리면 허용 오차를 넓히지 않습니다. 대신 갈린 칸의 수·위치·원인을 이 기록의 3장 '대조 결과'와 해당 모듈 절에 적습니다.
-- **사례 목록.** 모듈마다 6장 각 절의 '(f) golden 대조 계획' 표를 따릅니다. 단계 1은 core ①·② 표와 `Gaia.IO` 시험 벡터(실수 표기, npy 머리글, TOML 정수 경계)부터 만듭니다.
+- **사례 목록.** 모듈마다 6장 각 절의 '(f) golden 대조 계획' 표를 따릅니다. 단계 1은 core ①·② 표와 `Gaia.IO` 테스트 벡터(실수 표기, npy 머리글, TOML 정수 경계)부터 만듭니다.
 
 </details>
 
 ## 8. 출력 파일과 끝에서 끝 대조 계획 (단계 3)
 
-C# 콘솔이 `planet`·`hero`·`bake`·`all` 명령으로 써야 하는 파일 전부와, 단계 3에서 그 파일을 Python 결과와 하나씩 맞대는 규칙입니다. 파일마다 형식과 모양, 실행마다 달라지는 값(걸린 시간 등)을 가리는 법, 글자 꼴을 맞출 곳, 대조 사례 8가지가 있습니다. 결과 파일의 형식을 바꾸거나, 스튜디오·엔진이 결과 파일을 제대로 읽지 못할 때 엽니다. 끝의 실행 시간 표는 채우지 않았습니다. C# 판의 실행 시간은 [brief.md](brief.md) 4장에 있습니다.
+C# 콘솔이 `planet`·`hero`·`bake`·`all` 명령으로 써야 하는 파일 전부와, 단계 3에서 그 파일을 Python 결과와 하나씩 맞대는 규칙입니다. 파일마다 형식과 모양, 실행마다 달라지는 값(걸린 시간 등)을 가리는 법, 문자열 형식을 맞출 곳, 대조 사례 8가지가 있습니다. 결과 파일의 형식을 바꾸거나, 스튜디오·엔진이 결과 파일을 제대로 읽지 못할 때 엽니다. 끝의 실행 시간 표는 채우지 않았습니다. C# 버전의 실행 시간은 [brief.md](brief.md) 4장에 있습니다.
 
 <details><summary>자세히</summary>
 
@@ -4169,9 +4169,9 @@ N은 칸 수(tiny 행성 6144, 히어로 4096)입니다. 규칙 열의 기호는
 | `corridor/strata.u8`, `corridor/strata.json` | `corridor.bake_strata` | 머리글 없는 uint8 [행][층][열] 101×153×301 + JSON | 재질 0..11, 254 물, 255 공기, counts | B + J |
 | `corridor/caves.glb` | `mesh.export_glb` (trimesh 5.1.0) | glTF 2.0 바이너리: indices u32, POSITION f32, COLOR_0 u8 정규화, NORMAL f32 | 동굴 벽. 삼각형이 없으면 쓰지 않고 남은 파일을 지움(평면 tiny가 이 경우) | G |
 | `corridor/entrances.json`, `corridor/manifest.json` | `bake_corridor` → `write_json` | JSON (entrances는 `max_array=None`) | 입구 캡슐 양 끝(`ndarray.round(3)`) / frame, site, corridor, hero, files, file_meta, caves, seconds | J |
-| `globe/globe.json` | `globe.bake_globe` → `write_json(max_array=None)` | JSON | 면 기저, 사상, 필드 설명·색표, hero, file_bytes | J |
+| `globe/globe.json` | `globe.bake_globe` → `write_json(max_array=None)` | JSON | 면 기저, 사상, 필드 설명·색상표, hero, file_bytes | J |
 | `globe/corners_elevation_m.bin` | `globe._write_bin_atomic` | `<f4` (6, 257, 257) | 꼭짓점 고도 | A |
-| `globe/<필드>.bin` 13개, `globe/{rivers,lakes}.bin` | `_write_bin_atomic` | `<f4` 또는 `u1` (6, 256, 256) | 연속 필드(NaN = 값 없음), 범주 필드(255 = 값 없음), 덧그림 | A·B |
+| `globe/<필드>.bin` 13개, `globe/{rivers,lakes}.bin` | `_write_bin_atomic` | `<f4` 또는 `u1` (6, 256, 256) | 연속 필드(NaN = 값 없음), 범주 필드(255 = 값 없음), 오버레이 | A·B |
 | (`--engine`) `engine/baked/*`, `engine/baked/globe/*` | `shutil.copy2`, `globe.copy_globe` | 위 파일의 복사본 | 단계 3에서는 쓰지 않음 | — |
 
 C#이 함께 지킬 쓰기 규약은 다음과 같습니다.
@@ -4180,7 +4180,7 @@ C#이 함께 지킬 쓰기 규약은 다음과 같습니다.
 - 다시 구울 때의 정리: 디테일을 끄면 `*_detail` 쌍을, 동굴 삼각형이 없으면 `caves.glb`를 지웁니다. 지구본은 지난 globe.json이 가리키던 .bin 가운데 이번에 쓰지 않은 것을 지웁니다(`globe._old_files`). 엔진 폴더에도 같은 정리를 합니다.
 - npy는 numpy 2.5.3의 v1.0 머리글을 바이트까지 따릅니다. 키를 정렬한 `{'descr': '<f4', 'fortran_order': False, 'shape': (6144,), }`(descr은 `<f4`·`<f8`·`|b1`·`|u1`·`|i1`·`<i4`·`<i8`) 뒤에 `21 − len(repr(shape[0]))`칸의 공백이 오고, 전체를 64바이트 경계에 맞추는 공백(1..64칸)과 줄바꿈 한 바이트가 붙습니다. 단계 0에서 본 모양((0,)부터 (10⁹,), 2차원 포함)에서는 머리글이 늘 128바이트였습니다. bool은 0/1 바이트로 씁니다.
 - npz는 무압축(stored) zip이고 구성원 순서는 위 표와 같습니다. Python이 쓰는 zip 머리에는 항목 시각 1980-01-01, 지역 머리의 zip64 확장, 중앙 디렉터리의 `version made by` 0x032d가 들어갑니다. 이 값이 Windows에서는 0x002d가 되므로, 컨테이너 바이트는 계약에 넣지 않습니다.
-- NaN은 양수 quiet NaN(`0x7FC00000`, `0x7FF8000000000000`)으로 써서 Python 출력과 비트까지 같게 합니다. Python 출력의 NaN은 모두 이 꼴이었고, .NET의 `double.NaN`은 부호 비트가 1입니다(`double.IsNegative(double.NaN)`이 참).
+- NaN은 양수 quiet NaN(`0x7FC00000`, `0x7FF8000000000000`)으로 써서 Python 출력과 비트까지 같게 합니다. Python 출력의 NaN은 모두 이 형태였고, .NET의 `double.NaN`은 부호 비트가 1입니다(`double.IsNegative(double.NaN)`이 참).
 - JSON은 UTF-8(BOM 없음)과 줄바꿈 LF로 씁니다. 인자 두 개짜리 `File.WriteAllText(path, text)`는 BOM을 쓰지 않습니다. Python `write_json`은 `Path.write_text`를 써서 Windows에서는 CRLF를 쓰지만, 높이맵 JSON은 늘 LF입니다.
 
 #### 실행마다 달라지는 값과 가리는 법
@@ -4206,21 +4206,21 @@ C#이 함께 지킬 쓰기 규약은 다음과 같습니다.
 |---|---|
 | B | 바이트 같음. 범주 값이라 하나라도 다르면 실패이고, 다른 칸 수·위치·원인을 진행 기록에 적습니다 |
 | A | 배열: dtype·모양 같음. 정수(int8·int32·int64·uint8)와 bool은 완전히 같음. 실수는 먼저 비트 일치 수를 보고, 판정은 'float32 정밀도'로 합니다: NaN·±inf 자리가 같고, 나머지는 두 값을 float32로 바꾼 뒤의 ulp 거리가 1 이하(float32 비트를 크기 순서의 단조 정수로 바꾼 차, −0과 +0은 0). 1을 넘는 칸은 수·최대 ulp·위치를 보고하고 허용 오차를 넓히지 않습니다 |
-| J | JSON: (1) 글자 꼴 — CRLF를 LF로 바꾼 뒤 `text == json.dumps(json.loads(text), ensure_ascii=False, indent=2) + "\n"` 이 참이어야 합니다(Python 출력 17개 모두 참). 이 검사로 수 표기(`1e-05`, `1.335e+18`, `-0.0`, `1.0`), 이스케이프, 들여쓰기를 값과 따로 봅니다. (2) 내용 — 위 표의 값을 가린 뒤 키 순서까지 같은 트리여야 합니다. int·float 형을 구분하고, 문자열·정수·bool·null은 같아야 하며, 실수는 A의 ulp 규칙을 씁니다. 표시용으로 반올림한 값은 그 자리 한 단위(globe `_num`의 유효 6자리, entrances의 0.001)까지 봅니다. 숫자를 넣은 문장(globe 설명, 점수표 note)이 다르면 숫자 부분과 나머지를 나눠 보고합니다 |
+| J | JSON: (1) 문자열 형식 — CRLF를 LF로 바꾼 뒤 `text == json.dumps(json.loads(text), ensure_ascii=False, indent=2) + "\n"` 이 참이어야 합니다(Python 출력 17개 모두 참). 이 검사로 수 표기(`1e-05`, `1.335e+18`, `-0.0`, `1.0`), 이스케이프, 들여쓰기를 값과 따로 봅니다. (2) 내용 — 위 표의 값을 가린 뒤 키 순서까지 같은 트리여야 합니다. int·float 형을 구분하고, 문자열·정수·bool·null은 같아야 하며, 실수는 A의 ulp 규칙을 씁니다. 표시용으로 반올림한 값은 그 자리 한 단위(globe `_num`의 유효 6자리, entrances의 0.001)까지 봅니다. 숫자를 넣은 문장(globe 설명, 점수표 note)이 다르면 숫자 부분과 나머지를 나눠 보고합니다 |
 | P | PNG: RGBA8로 디코드한 픽셀이 모두 같음. 보조 청크와 압축 바이트는 보지 않습니다 |
-| G | glb: 머리(`glTF`, 2)와 JSON·BIN 청크 구조, JSON 청크 트리가 같음(`asset.generator` 제외, accessor min·max는 A 규칙). JSON 청크 글자 꼴은 `json.dumps(tree, separators=(',', ':'))` 뒤에 공백 `4 − (길이 + 20) % 4`칸(1..4)을 붙인 것이고, accessor 순서는 indices, POSITION, COLOR_0, NORMAL입니다. indices·COLOR_0은 완전히 같고 POSITION은 A를 씁니다. NORMAL은 단계 2 mesh 대조 시험에서 정한 허용 오차를 씁니다(trimesh 5.1.0 법선은 arccos를 쓰는 각도 가중이라 libm 차이가 남음) |
+| G | glb: 머리(`glTF`, 2)와 JSON·BIN 청크 구조, JSON 청크 트리가 같음(`asset.generator` 제외, accessor min·max는 A 규칙). JSON 청크 문자열 형식은 `json.dumps(tree, separators=(',', ':'))` 뒤에 공백 `4 − (길이 + 20) % 4`칸(1..4)을 붙인 것이고, accessor 순서는 indices, POSITION, COLOR_0, NORMAL입니다. indices·COLOR_0은 완전히 같고 POSITION은 A를 씁니다. NORMAL은 단계 2 mesh 대조 테스트에서 정한 허용 오차를 씁니다(trimesh 5.1.0 법선은 arccos를 쓰는 각도 가중이라 libm 차이가 남음) |
 | Z | npz: 구성원 이름·순서가 같고 구성원마다 A(정수 구성원은 바이트 같음) |
 
 판정 보고는 이산 결정부터 냅니다. 다음 값이 다르면 그 뒤 파일은 대부분 통째로 달라지기 때문입니다: planet `receiver`·`is_river`·`plate_id`, hero `meta.site.l0_cell`·`receiver`, solver `iterations`·`converged`·`n_frozen`, corridor `corridor.{start_cell,apex_cell,rect}`, `frame.y_offset_m`(= floor(지표 최솟값)), `caves.faces_kept`, 각종 `n_*` 수.
 
-#### 글자 꼴을 맞출 곳
+#### 문자열 형식을 맞출 곳
 
 공통 규칙(실수 표기, 반올림)은 공통 장에 있고, 여기에는 출력에서 쓰이는 곳만 적습니다.
 
-- `write_json`(manifest 둘, scorecard, textures.json, strata.json, entrances.json, corridor manifest, globe.json)은 `json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False) + "\n"` 꼴입니다. 키는 넣은 순서를 따릅니다. 설정은 TOML 문서 순서이고, `with_overrides`가 새로 만든 키와 `bake_config`가 더한 `[detail]`은 끝에 옵니다. 원소 구분은 `,`, 키 구분은 `: `이고, 빈 dict·list는 `{}`·`[]`로 씁니다. 비ASCII(한글, `°C`, `³`)는 그대로 두고 `"`·`\`·제어 문자만 이스케이프합니다. 높이맵 JSON도 같은 꼴입니다.
+- `write_json`(manifest 둘, scorecard, textures.json, strata.json, entrances.json, corridor manifest, globe.json)은 `json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False) + "\n"` 형태입니다. 키는 넣은 순서를 따릅니다. 설정은 TOML 문서 순서이고, `with_overrides`가 새로 만든 키와 `bake_config`가 더한 `[detail]`은 끝에 옵니다. 원소 구분은 `,`, 키 구분은 `: `이고, 빈 dict·list는 `{}`·`[]`로 씁니다. 비ASCII(한글, `°C`, `³`)는 그대로 두고 `"`·`\`·제어 문자만 이스케이프합니다. 높이맵 JSON도 같은 형태입니다.
 - `config_digest`는 `json.dumps(data, sort_keys=True, ensure_ascii=False)`(구분 `, `·`: `, 들여쓰기·끝 줄바꿈 없음)를 UTF-8로 SHA-256 한 16진 앞 12자입니다. 키 정렬은 서수 비교입니다.
-- 실수는 Python `repr`을 따릅니다. 자릿수는 가장 짧은 왕복 자릿수이고, 1e-4 ≤ |x| < 1e16이면 고정 소수점(정수 값도 `.0`), 그 밖은 `1e-05`·`1.335e+18` 꼴입니다. 음의 0은 `-0.0`(entrances.json에 12번)이고, float32 값은 double로 넓혀 같은 규칙으로 씁니다(`217.03558349609375`). NaN·inf는 쓰기 전에 null로 바뀝니다. 정수 토큰은 읽을 때도 정수로 남아야 합니다.
-- 문장 속 수: globe.json의 `description`·`how_to_read`는 `:.0f`, `:.1f`, `:.2f`, `:.2g`, `:g`를, `_num`은 `:.6g` 뒤 다시 float로 바꾸고 `+ 0.0`으로 −0을 없앱니다. 점수표 `note`는 `:.4f`, `:.0f`, `:.3g`, `:g`를 씁니다. Python은 정확한 이진 값에서 반올림하고 동률이면 짝수로 갑니다(`2.5:.0f` → `2`, `0.125:.2f` → `0.12`, `100000.5:.6g` → `100000`). `-0.00`의 부호를 남기고, `g`는 `1.23457e+06`·`4e+10` 꼴입니다. .NET `F`·`G` 서식과 다르므로 공통 `PyFormat`으로 씁니다.
+- 실수는 Python `repr`을 따릅니다. 자릿수는 가장 짧은 왕복 자릿수이고, 1e-4 ≤ |x| < 1e16이면 고정 소수점(정수 값도 `.0`), 그 밖은 `1e-05`·`1.335e+18` 형태입니다. 음의 0은 `-0.0`(entrances.json에 12번)이고, float32 값은 double로 넓혀 같은 규칙으로 씁니다(`217.03558349609375`). NaN·inf는 쓰기 전에 null로 바뀝니다. 정수 토큰은 읽을 때도 정수로 남아야 합니다.
+- 문장 속 수: globe.json의 `description`·`how_to_read`는 `:.0f`, `:.1f`, `:.2f`, `:.2g`, `:g`를, `_num`은 `:.6g` 뒤 다시 float로 바꾸고 `+ 0.0`으로 −0을 없앱니다. 점수표 `note`는 `:.4f`, `:.0f`, `:.3g`, `:g`를 씁니다. Python은 정확한 이진 값에서 반올림하고 동률이면 짝수로 갑니다(`2.5:.0f` → `2`, `0.125:.2f` → `0.12`, `100000.5:.6g` → `100000`). `-0.00`의 부호를 남기고, `g`는 `1.23457e+06`·`4e+10` 형태입니다. .NET `F`·`G` 서식과 다르므로 공통 `PyFormat`으로 씁니다.
 - entrances.json의 `ndarray.round(3)`은 numpy 방식 `rint(x·1000)/1000`이라 Python `round`와 다릅니다(`np.round(0.0005, 3)` = 0.0, `round(0.0005, 3)` = 0.001).
 - 메시지의 `{value!r}`와 dict·list·bool 출력(`{'cave_level_0_m': 0, …}`, `[5763, 234, 147]`, `True`)은 `PyRepr`로 씁니다.
 
@@ -4244,7 +4244,7 @@ C#이 함께 지킬 쓰기 규약은 다음과 같습니다.
 | `bundle.load_planet_state` | `Bundle.LoadPlanetState` | hero, globe | 실수 필드는 double로 넓히고 정수는 그대로 둠, `LayerColumns.from_columns`, info·diag는 JSON 트리(`refine._u_max`가 `diag.geology.u_max_m_per_yr`를 읽음) |
 | `bundle.load_hero_state` | `Bundle.LoadHeroState` | bake | `meta.site` → HeroSite(lat·lon이 null이면 NaN), `fan_apexes`(dict 목록), rivers, diag |
 | `globe.hero_from_run`, `globe._old_files` | `Gaia.Bake.Globe.HeroFromRun`, `OldFiles` | globe | corridor → hero manifest 순서로 찾음, 지난 globe.json의 파일 목록 |
-| `heightmap.read_heightmap` | `Gaia.Bake.Heightmap.ReadHeightmap` | 시험용(CLI는 안 씀) | REQUIRED_KEYS, 크기 = width·height·4 |
+| `heightmap.read_heightmap` | `Gaia.Bake.Heightmap.ReadHeightmap` | 테스트용(CLI는 안 씀) | REQUIRED_KEYS, 크기 = width·height·4 |
 | `np.load`(npy·npz) | `Gaia.IO.Npy`, `Gaia.IO.Npz` | 위 모두 | v1.0~v3.0 머리글, stored·deflate 구성원 모두 읽음 |
 
 `meta`에 넣는 값은 `jsonable` 규칙을 따릅니다. NaN·inf는 null이 되고, 원소가 1024개를 넘는 ndarray는 `{"__array__": [모양], "dtype": "float64"}`, 1024개를 넘는 list는 `{"__list__": 길이}`로 줄어듭니다. tiny에서 요약되는 곳은 planet `meta.info.{bathymetry_m, z_platform_base_m, trench_m}`, `meta.info.plates.{age_provisional_myr, spreading_kinematic_m_per_yr}`, hero `meta.diag.extra_inflow_m3_per_yr`입니다. 같은 JSON을 내려면 C#은 진단 값마다 ndarray인지 list인지와 numpy dtype 이름을 들고 있어야 합니다.
@@ -4272,7 +4272,7 @@ C#이 함께 지킬 쓰기 규약은 다음과 같습니다.
 - C#: Release 빌드로 한 번 돌려 버린 뒤 5번 잰 중앙값을 씁니다. 기본 설정(계층 컴파일) 열과 `DOTNET_TieredCompilation=0` 열을 둡니다. 프로세스마다 JIT를 다시 하므로 그 비용은 '나머지'에 들어갑니다.
 - 스레드: 두 쪽 모두 `profile.compute.numba_threads` = 0이라 12입니다. C#은 `k = want == 0 ? Environment.ProcessorCount : min(want, ProcessorCount)`를 `ParallelOptions.MaxDegreeOfParallelism`으로 씁니다. 스레드를 줄여 잴 때는 설정을 바꾸지 않고 `NUMBA_NUM_THREADS`와 `DOTNET_PROCESSOR_COUNT`(.NET 6부터)로 줄입니다(설정을 바꾸면 digest가 바뀜).
 - 프로필: tiny 표는 스펙이 요구하는 것이지만, 1초 남짓이라 시작 비용이 대부분입니다. 그래서 laptop(Python 62.0 s: planet 18.9, hero 27.6, corridor 12.6, globe 0.8)도 같은 방법으로 재기를 권합니다. 같은 기기에서, 전원을 연결하고, 다른 무거운 일 없이 잽니다.
-- 진행 기록의 표 꼴:
+- 진행 기록의 표 형식:
 
 | 단계 (키) | Python [s] | C# [s] | C# TC=0 [s] | C#/Python | 비고 |
 |---|---:|---:|---:|---:|---|
@@ -4312,13 +4312,13 @@ C#이 함께 지킬 쓰기 규약은 다음과 같습니다.
 
 ## 9. 고칠 규칙·설치 스크립트·CI 목록
 
-C#으로 옮기면서 함께 바꿔야 할 저장소 규칙, 문서, 설치 스크립트, CI(GitHub이 PR마다 돌리는 검사)를 단계별로 적은 목록입니다(2026-10-02 조사). 지시 원문과 저장소 규칙이 부딪히는 곳, 붙여 넣을 설정 파일 내용(`.gitignore`, `.gitattributes`, `.editorconfig` 등), Godot .NET 판 받기, C# 이름과 커밋 범위 규칙도 들어 있습니다. 설치 스크립트나 CI, 저장소 설정 파일을 고칠 때 그 근거를 찾으려고 엽니다. 여러 항목은 그 뒤 단계 5에서 실제로 고쳤으므로(0장 단계 5), 지금 파일과 먼저 견줘 봅니다.
+C#으로 옮기면서 함께 바꿔야 할 저장소 규칙, 문서, 설치 스크립트, CI(GitHub이 PR마다 돌리는 검사)를 단계별로 적은 목록입니다(2026-10-02 조사). 지시 원문과 저장소 규칙이 부딪히는 곳, 붙여 넣을 설정 파일 내용(`.gitignore`, `.gitattributes`, `.editorconfig` 등), Godot .NET 버전 받기, C# 이름과 커밋 범위 규칙도 들어 있습니다. 설치 스크립트나 CI, 저장소 설정 파일을 고칠 때 그 근거를 찾으려고 엽니다. 여러 항목은 그 뒤 단계 5에서 실제로 고쳤으므로(0장 단계 5), 현재 파일과 먼저 비교해 봅니다.
 
 <details><summary>자세히</summary>
 
 ### 고칠 규칙·설치 스크립트·CI 목록
 
-C# 포팅 때문에 바꿔야 하는 저장소 규칙·문서·설치 스크립트·CI 를 단계(0 조사, 1 뼈대·core, 2 묶음별, 3 끝에서 끝, 4 Godot 연결)별로 적습니다. 근거는 2026-10-02 의 저장소 파일, scratchpad 에서 한 실험(저장소는 고치지 않음), Godot 4.7.2-stable 소스와 릴리스 파일, .NET 10 문서입니다. 지시는 설치 스크립트와 CI 를 단계 4에서 고친다고 하지만 단계 1부터 '커밋 전 `dotnet build`·`dotnet test` 통과'를 요구하므로, .NET 점검과 `dotnet` CI 작업은 단계 1로 앞당기고 단계 4에는 Godot .NET 판 전환만 남기기를 제안합니다(충돌 4·5).
+C# 포팅 때문에 바꿔야 하는 저장소 규칙·문서·설치 스크립트·CI 를 단계(0 조사, 1 뼈대·core, 2 묶음별, 3 끝에서 끝, 4 Godot 연결)별로 적습니다. 근거는 2026-10-02 의 저장소 파일, scratchpad 에서 한 실험(저장소는 고치지 않음), Godot 4.7.2-stable 소스와 릴리스 파일, .NET 10 문서입니다. 지시는 설치 스크립트와 CI 를 단계 4에서 고친다고 하지만 단계 1부터 '커밋 전 `dotnet build`·`dotnet test` 통과'를 요구하므로, .NET 점검과 `dotnet` CI 작업은 단계 1로 앞당기고 단계 4에는 Godot .NET 버전 전환만 남기기를 제안합니다(충돌 4·5).
 
 #### 단계별 변경 목록
 
@@ -4340,26 +4340,26 @@ C# 포팅 때문에 바꿔야 하는 저장소 규칙·문서·설치 스크립�
 | 1 | `docs/pipeline.md` | 머리말에 'csharp/Gaia 도 이 계약을 따르고 차이는 docs/csharp_port.md 에 적음' 한 줄 | 구현 기준을 쓰는 코드가 둘이 됨 |
 | 1 | `docs/roadmap.md` | 포팅 단계 0~4 를 따로 적고 단계 4 날짜를 동결일과 함께 정함 | 충돌 3 |
 | 1 | `.vscode/extensions.json`, `.vscode/settings.json` | `ms-dotnettools.csharp` 추천, `[csharp]` 저장 때 서식, `dotnet.defaultSolution` = `csharp/Gaia.slnx`, `files.exclude` 에 `csharp/**/bin`·`obj` | `.gitignore` 는 두 파일만 올리므로 그대로 |
-| 1 | `csharp/README.md`, `csharp/golden/data/README.md`(새) | 빌드·시험 명령(첫 문단 영어), golden 출처·다시 만드는 명령·numpy 판·만든 운영체제 | `tests/fixtures/README.md` 와 같은 출처 규칙 |
+| 1 | `csharp/README.md`, `csharp/golden/data/README.md`(새) | 빌드·테스트 명령(첫 문단 영어), golden 출처·다시 만드는 명령·numpy 버전·만든 운영체제 | `tests/fixtures/README.md` 와 같은 출처 규칙 |
 | 1 | `pyproject.toml`, `uv.lock`, `.claude/launch.json` | 바꾸지 않음 | ruff 0.16.10 이 `csharp/golden/export_golden.py` 를 검사하고 gitignore 된 `bin`·`obj` 는 건너뜀. pytest 는 `testpaths = ["tests"]` 만 모음(실험). launch.json 은 스튜디오 웹 서버 설정 |
 | 2 | `docs/csharp_port.md` | 묶음마다 대응표·대조 결과 갱신, `feat(cs-<묶음>)` 커밋 | 지시 |
 | 2 | `docs/licenses/`, 옮긴 `.cs` 머리 주석 | 원본 라이브러리·판·파일과 라이선스: scipy(KD-tree, ndimage, find_peaks, RGI, brentq)·scikit-image(marching cubes)·numpy 는 BSD-3, trimesh 는 MIT, matplotlib 색표 | BSD-3 은 재배포 때 저작권 표시가 조건 |
 | 2 | `csharp/golden/data/README.md`, `ci.yml` | 커밋 golden 합계 확인, golden 내보내기가 2분을 넘으면 캐시 | |
 | 3 | `.github/workflows/ci.yml` | `dotnet` 작업에 끝에서 끝: `uv run gaia all --profile tiny` 와 `dotnet run --project csharp/Gaia.Cli -c Release -- all --profile tiny` 를 `csharp/golden/compare_runs.py`(ruff 대상)로 비교. JSON 은 파싱해 비교 | Python 은 `write_text` 라 윈도우에서 CRLF 로 씀(bundle.py 113행). tiny 지구본 필드 하나가 1.57 MB 라 기준 결과는 커밋 못 함 |
-| 3 | `pyproject.toml` | Python 쪽 끝에서 끝 시험을 pytest 로 둘 때만 `dotnet` 표시 등록 | `--strict-markers` |
+| 3 | `pyproject.toml` | Python 쪽 끝에서 끝 테스트를 pytest 로 둘 때만 `dotnet` 표시 등록 | `--strict-markers` |
 | 4 | `engine/project.godot` | `[dotnet]` `project/assembly_name="GaiaEngine"` 고정 | 비우면 `config/name` 의 'Gaia' 가 그대로 csproj·어셈블리 이름(path_utils.cpp) |
 | 4 | `engine/GaiaEngine.csproj`·`.sln`(Godot 이 만듦) | `TargetFramework` net8.0 → net10.0, `ProjectReference ../csharp/Gaia/Gaia.csproj`, 둘 다 커밋 | ProjectGenerator 의 기본값이 net8.0 |
 | 4 | `.editorconfig` | `[*.sln]` 에 `indent_style = tab`, `charset = utf-8-bom` | Godot 은 .sln 을 탭·LF·BOM 으로 씀(DotNetSolution.cs) |
 | 4 | `engine/scripts/baked_paths.gd` | 아래 코드. 다른 GDScript 는 그대로 | 지시: user:// 를 읽게 하는 정도만 |
 | 4 | `engine/tests/smoke.gd` | C# 노드 스크립트를 불러오는 검사 | `_check_scripts` 가 `.gd` 만 봄(83·86행) |
-| 4 | `tests/test_engine_smoke.py`, `tests/test_engine_globe.py` | 후보에 .NET 판 경로, 버전 `4.7.2.stable.mono` 요구, 모듈 고정물에서 실제 HOME 으로 `dotnet build engine/GaiaEngine.csproj`, C# 생성 시험 추가 | 아래 '깨지는 시험' |
+| 4 | `tests/test_engine_smoke.py`, `tests/test_engine_globe.py` | 후보에 .NET 버전 경로, 버전 `4.7.2.stable.mono` 요구, 모듈 고정물에서 실제 HOME 으로 `dotnet build engine/GaiaEngine.csproj`, C# 생성 테스트 추가 | 아래 '깨지는 테스트' |
 | 4 | `src/gaia/studio/godot.py`, `tests/test_studio.py`, `docs/studio.md` | Godot 후보·버전, 띄우기 전 `dotnet build` | `--path engine` 실행은 미리 빌드한 어셈블리가 있어야 함(충돌 6) |
-| 4 | `tools/doctor.py` | Godot 은 `.mono` 판만 [ OK ], Godot 이 SDK 를 찾는지(위 세 곳) 점검 | |
-| 4 | `scripts/setup.sh`, `scripts/setup.ps1` | `--godot` 이 .NET 판 zip(아래 표)을 받고 한 겹 폴더를 펼침(`GodotSharp/` 를 실행 파일 옆에), `--godot` 이 `--dotnet` 점검 포함, 크기 문구 | 지금 코드는 .NET 판 zip 에서 setup.sh 366행 `chmod` 가 실패하고 macOS 는 `Godot.app` 을 못 찾음 |
-| 4 | `.github/workflows/ci.yml` | `engine`: setup-dotnet, `use-dotnet: true`, `.mono` 버전 확인, smoke·globe 두 파일. `setup`: setup-dotnet | 지금 `use-dotnet: false`(92행), globe 시험은 CI 에서 안 돎(107행) |
+| 4 | `tools/doctor.py` | Godot 은 `.mono` 버전만 [ OK ], Godot 이 SDK 를 찾는지(위 세 곳) 점검 | |
+| 4 | `scripts/setup.sh`, `scripts/setup.ps1` | `--godot` 이 .NET 버전 zip(아래 표)을 받고 한 겹 폴더를 펼침(`GodotSharp/` 를 실행 파일 옆에), `--godot` 이 `--dotnet` 점검 포함, 크기 문구 | 지금 코드는 .NET 버전 zip 에서 setup.sh 366행 `chmod` 가 실패하고 macOS 는 `Godot.app` 을 못 찾음 |
+| 4 | `.github/workflows/ci.yml` | `engine`: setup-dotnet, `use-dotnet: true`, `.mono` 버전 확인, smoke·globe 두 파일. `setup`: setup-dotnet | 지금 `use-dotnet: false`(92행), globe 테스트는 CI 에서 안 돎(107행) |
 | 4 | `docs/conventions.md` | 1절 트리의 engine 설명, 11절 Godot 행, 12절 역할·C# 스타일·HOME 규칙 | 충돌 1·2·16 |
-| 4 | `engine/README.md`, `engine/GLOBE.md` | 첫 문단, 한눈에 보기 Godot 행, '왜 4.7.2 표준판인가' → '왜 .NET 판인가', 여는 법(`Godot_mono.app`, `…_mono_win64.exe`, 먼저 `dotnet build`), 폴더·커밋 표(`*.cs`, `*.cs.uid`, csproj, sln), 굽기 폴더 `user://baked`. '10/21 복셀 관문'은 그대로 | |
-| 4 | `README.md`, `CONTRIBUTING.md` | 엔진 담당은 .NET SDK 필수, `--godot` 이 .NET 판 | |
+| 4 | `engine/README.md`, `engine/GLOBE.md` | 첫 문단, 한눈에 보기 Godot 행, '왜 4.7.2 표준판인가' → '왜 .NET 버전인가', 여는 법(`Godot_mono.app`, `…_mono_win64.exe`, 먼저 `dotnet build`), 폴더·커밋 표(`*.cs`, `*.cs.uid`, csproj, sln), 굽기 폴더 `user://baked`. '10/21 복셀 관문'은 그대로 | |
+| 4 | `README.md`, `CONTRIBUTING.md` | 엔진 담당은 .NET SDK 필수, `--godot` 이 .NET 버전 | |
 | 4 | `docs/design/blueprint.md`(원본 Claude 문서 먼저), `docs/design/decision_log.md` | 8장 '파이썬에서 구워 Godot 은 보여 주기만'과 결정 기록에 새 결정 | 13절: 원본이 맞음 |
 
 #### 지시와 저장소 규칙의 충돌
@@ -4367,18 +4367,18 @@ C# 포팅 때문에 바꿔야 하는 저장소 규칙·문서·설치 스크립�
 | 충돌 | 지시 | 현재 규칙 | 제안 | 지금 결정 필요 |
 |---|---|---|---|---|
 | 1 엔진이 계산함 | 단계 4: C# 노드가 생성·굽기를 주 스레드 밖에서 부름 | 12절 '지질·물·동굴을 계산하지 않습니다', 1절 트리, engine/README 5행, GLOBE.md 5행, 설계도 24·148·352행, decision_log 371행 'SDF를 파이썬과 엔진에 두 번 만드는 구조는 9주에 안 끝난다' | 'GDScript 장면은 계산하지 않고, 계산은 엔진 밖 csharp/Gaia 만 한다. engine/ 의 C# 노드는 Gaia 를 불러 user://baked 에 쓰는 연결만 한다'로 단계 4에 고치고, 설계도 원본과 결정 기록에 새 결정을 적음 | 예. 결정 기록이 두 구현을 일정 이유로 거절했으므로 포팅 승인을 기록 |
-| 2 Godot 판 | 4.7.2 .NET 판 | 11절 '4.7.2 표준판(.NET 아님)', engine/README '왜 4.7.2 표준판인가'(.NET SDK 를 따로 깔아야 함), setup `--godot`, CI `use-dotnet: false` | 단계 1~3 은 표준판 유지(엔진에 C# 없음), 단계 4에 세 사람·CI·스크립트를 한 번에 .NET 판으로 | 아니요(단계 4 시작 확인 때) |
+| 2 Godot 버전 | 4.7.2 .NET 버전 | 11절 '4.7.2 표준판(.NET 아님)', engine/README '왜 4.7.2 표준판인가'(.NET SDK 를 따로 깔아야 함), setup `--godot`, CI `use-dotnet: false` | 단계 1~3 은 표준판 유지(엔진에 C# 없음), 단계 4에 세 사람·CI·스크립트를 한 번에 .NET 버전으로 | 아니요(단계 4 시작 확인 때) |
 | 3 단계 4 시점 | 단계 4에서 engine/ 전환 | roadmap: 11/11 꼭 할 일 동결, 11/18 데모 동결 뒤 '버그와 화면만' | 단계 4를 11/11 전에 끝내거나 v1.0(12/4) 뒤로. 데모 빌드는 표준판으로 동결 | 예 |
-| 4 설치·점검 시점 | 단계 4에 '설치 스크립트…도 같은 단계에서' | 11절 '설치는 setup 스크립트로', 지시 자신의 '커밋 전 dotnet build·test'(단계 1부터) | 단계 1에 doctor 점검([주의])과 `--dotnet`(점검·안내), 단계 4에는 Godot .NET 판 받기만 | 예 |
+| 4 설치·점검 시점 | 단계 4에 '설치 스크립트…도 같은 단계에서' | 11절 '설치는 setup 스크립트로', 지시 자신의 '커밋 전 dotnet build·test'(단계 1부터) | 단계 1에 doctor 점검([주의])과 `--dotnet`(점검·안내), 단계 4에는 Godot .NET 버전 받기만 | 예 |
 | 5 CI 시점 | 단계 4에 'CI의 use-dotnet 설정과 dotnet test 실행' | 10절 'CI 통과 후 합침', CONTRIBUTING 필수 검사 `lint`·`test` | 단계 1에 `dotnet` 작업과 `lint` 의 `dotnet format`, 단계 4에는 `engine` 작업만 .NET 으로 | 예 |
 | 6 Python 고정 범위 | 'Python 코드는 포팅 기간 내내 고치지 않고' | 단계 1 `tools/doctor.py`, 단계 4 `tests/test_engine_*.py`·`src/gaia/studio/godot.py` 를 고쳐야 함 | 고정 대상을 `src/gaia` 의 생성 코드(studio 제외)로 한정하고 tools/·tests/·studio 의 도구 수정은 허용 | 예 |
 | 7 이름 짓기 | 모듈 함수 → PascalCase 정적 메서드, dataclass → class·record | 2절 snake_case 함수, UPPER_SNAKE 상수, `is_`·`has_`, 한 글자 이름은 수식 기호만 | 2절에 아래 'C# 이름·범위' 를 더함 | 예(단계 1 core 가 본보기) |
 | 8 500줄 | 모듈 하나 = C# 파일 하나 | 1절 '500줄을 넘으면 나누는 것을 검토'. 넘는 모듈 10개: globe 1,089, sample 1,044, pipeline 735, plates 691, scorecard 631, solver 588, drainage 576, model 556, corridor 551, detail 504 | 1:1 파일은 예외. 나눠야 하면 `partial class` 로 `<Mod>.<부분>.cs` 를 대응표에 적음. Numerics·IO 는 500줄 규칙 그대로 | 아니요(단계 1 검토) |
-| 9 계산 함수와 파일 | .npy·.npz·TOML·PNG·glb 직접 구현(Gaia.IO) | 1절 '읽기는 earth/, 쓰기는 bake/에서만'. 실제로는 core/config.py 가 TOML, bake/bundle.py 가 묶음을 읽음 | Gaia.IO 는 바이트와 배열 사이의 변환만 하고 경로를 정하지 않음. 부르는 곳은 Core.Config·Bake·Pipeline·Cli 로 한정하고 구조 시험으로 막음. 문구도 현실에 맞춤 | 아니요(단계 1) |
-| 10 바이너리·시험 자료 | 커밋 golden 은 1 MB 이하, gitignore 예외 | 8절 '각 1 MB 이하', 7절 '시험 자료는 tests/fixtures/ 에, 출처는 그 README' | `csharp/golden/data/` 를 두 번째 시험 자료 위치로, 출처는 그 README, 각 1 MB·합계 상한을 CI 가 검사. 끝에서 끝 기준 결과는 커밋하지 않고 CI 에서 다시 만듦 | 예(위치와 합계 상한) |
+| 9 계산 함수와 파일 | .npy·.npz·TOML·PNG·glb 직접 구현(Gaia.IO) | 1절 '읽기는 earth/, 쓰기는 bake/에서만'. 실제로는 core/config.py 가 TOML, bake/bundle.py 가 묶음을 읽음 | Gaia.IO 는 바이트와 배열 사이의 변환만 하고 경로를 정하지 않음. 부르는 곳은 Core.Config·Bake·Pipeline·Cli 로 한정하고 구조 테스트로 막음. 문구도 현실에 맞춤 | 아니요(단계 1) |
+| 10 바이너리·테스트 자료 | 커밋 golden 은 1 MB 이하, gitignore 예외 | 8절 '각 1 MB 이하', 7절 '테스트 자료는 tests/fixtures/ 에, 출처는 그 README' | `csharp/golden/data/` 를 두 번째 테스트 자료 위치로, 출처는 그 README, 각 1 MB·합계 상한을 CI 가 검사. 끝에서 끝 기준 결과는 커밋하지 않고 CI 에서 다시 만듦 | 예(위치와 합계 상한) |
 | 11 테스트 도구 | xUnit `csharp/Gaia.Tests` | 7절 'pytest, tests/test_<모듈>.py', 표시 slow·data·godot | 7절에 C# 행: `<Pkg>/<Mod>Tests.cs`, `[Trait("Category", "Slow")]` 를 CI 에서 뺌, golden 이 없으면 건너뛰지 않고 실패 | 아니요(단계 1) |
 | 12 커밋 범위 | '종류(범위): 한국어 요약' | 10절 '범위는 패키지 이름(core, hydro, engine 등)' | 아래 'C# 이름·범위' | 예(첫 커밋 전) |
-| 13 PR 크기·합치기 | feat/csharp-port 한 브랜치, push·PR 은 확인 뒤 | 10절 'PR 은 바뀐 줄 400줄 안팎', squash, 리뷰 하루 | 단계·묶음 단위 PR 로 main 에 합치고 합친 뒤 브랜치를 main 에서 다시 시작. 1:1 포팅 PR 은 400줄 예외(대조 시험이 리뷰 근거) | 예 |
+| 13 PR 크기·합치기 | feat/csharp-port 한 브랜치, push·PR 은 확인 뒤 | 10절 'PR 은 바뀐 줄 400줄 안팎', squash, 리뷰 하루 | 단계·묶음 단위 PR 로 main 에 합치고 합친 뒤 브랜치를 main 에서 다시 시작. 1:1 포팅 PR 은 400줄 예외(대조 테스트가 리뷰 근거) | 예 |
 | 14 패키지 관리 | NuGet 은 MIT·BSD·Apache-2.0 만, 이유·라이선스를 진행 기록에 | 11절 'uv 만', `uv.lock` 커밋, `uv add --group`, PR 에 이유 | 11절에 NuGet 행: 중앙 버전 관리 + `packages.lock.json` 커밋 + CI `restore --locked-mode`, SDK 는 global.json, 전역 `dotnet tool` 금지, GPL 코드는 C# 으로도 옮기지 않음 | 아니요(첫 패키지 전) |
 | 15 문서 언어·위치 | 주석·문서·커밋 언어는 conventions 를 따름 | 한눈에 보기 '주석·docstring 한국어 합니다체, README 첫 문단만 영어', 13절 '문서는 docs/' | `///` 는 한국어 합니다체(`<`·`&` 는 `&lt;`·`&amp;`, 문서 파일 생성 + 경고=오류라 CS1570 이 빌드를 멈춤), `csharp/README.md` 는 engine/README 처럼 첫 문단 영어 | 아니요 |
 | 16 HOME 임시 폴더 | 단계 4 Godot .NET | 12절 '스크립트로 실행할 때 HOME 을 임시 폴더로' | Godot 은 HOME 으로 SDK 를 찾지 않지만 `dotnet build` 는 `~/.nuget/packages` 를 씀 → C# 빌드는 실제 HOME 으로 먼저, Godot 실행만 임시 HOME | 아니요(단계 4) |
@@ -4493,7 +4493,7 @@ indent_size = 2
 }
 ```
 
-`csharp/Directory.Build.props` 에는 `TargetFramework` net10.0, `Nullable` enable, `ImplicitUsings` disable, `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `GenerateDocumentationFile` + `NoWarn` CS1591, `RestorePackagesWithLockFile` 을 둡니다. `GenerateDocumentationFile` 은 IDE0005 를 빌드에서 켜는 조건이고, `ImplicitUsings` 를 끄면 파일마다 `using System.IO;` 가 보여 IO 규칙(충돌 9)을 구조 시험으로 확인하기 쉽습니다. lock 파일과 `latestFeature` 를 함께 쓰므로 `PublishTrimmed`·`IsAotCompatible` 처럼 SDK 가 패키지를 넣는 속성은 켜지 않습니다(SDK 판이 바뀌면 NU1004, dotnet/sdk#48795).
+`csharp/Directory.Build.props` 에는 `TargetFramework` net10.0, `Nullable` enable, `ImplicitUsings` disable, `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `GenerateDocumentationFile` + `NoWarn` CS1591, `RestorePackagesWithLockFile` 을 둡니다. `GenerateDocumentationFile` 은 IDE0005 를 빌드에서 켜는 조건이고, `ImplicitUsings` 를 끄면 파일마다 `using System.IO;` 가 보여 IO 규칙(충돌 9)을 구조 테스트로 확인하기 쉽습니다. lock 파일과 `latestFeature` 를 함께 쓰므로 `PublishTrimmed`·`IsAotCompatible` 처럼 SDK 가 패키지를 넣는 속성은 켜지 않습니다(SDK 버전이 바뀌면 NU1004, dotnet/sdk#48795).
 
 #### CI
 
@@ -4541,11 +4541,11 @@ indent_size = 2
           test -z "$big" || { echo "::error::1 MB 를 넘는 golden 파일: $big"; exit 1; }
 ```
 
-단계 4의 `engine` 작업은 `chickensoft-games/setup-godot@v2` 앞에 같은 setup-dotnet 단계를 두고 `use-dotnet: true` 로 바꿉니다(이 액션은 .NET 판 zip 만 받고 SDK 는 설치하지 않으며, `GODOT`·`GODOT4` 를 실행 파일과 `GodotSharp` 를 나란히 둔 링크로 줌). 버전 확인 무늬는 `"$GODOT_VERSION".stable.mono*` 로, 시험은 `tests/test_engine_smoke.py tests/test_engine_globe.py` 두 파일로 바꿉니다. 필수 상태 검사(CONTRIBUTING 끝 절)에 `dotnet` 세 개를 더하는 일은 관리자가 합니다.
+단계 4의 `engine` 작업은 `chickensoft-games/setup-godot@v2` 앞에 같은 setup-dotnet 단계를 두고 `use-dotnet: true` 로 바꿉니다(이 액션은 .NET 버전 zip 만 받고 SDK 는 설치하지 않으며, `GODOT`·`GODOT4` 를 실행 파일과 `GodotSharp` 를 나란히 둔 링크로 줌). 버전 확인 무늬는 `"$GODOT_VERSION".stable.mono*` 로, 테스트는 `tests/test_engine_smoke.py tests/test_engine_globe.py` 두 파일로 바꿉니다. 필수 상태 검사(CONTRIBUTING 끝 절)에 `dotnet` 세 개를 더하는 일은 관리자가 합니다.
 
 #### BakedPaths (단계 4)
 
-순서는 명령줄(시험) → 이번 실행에서 C# 이 구운 폴더 → 내보낸 게임의 지난 `user://baked` → `res://baked`(Python `bake --engine`·스튜디오) 입니다. 편집기에서는 `res://baked` 를 그대로 읽으므로 스튜디오가 복사한 실행이 지난 `user://baked` 에 가려지지 않습니다(스튜디오의 `shutil.copy2` 는 원래 수정 시각을 남겨서 시각 비교는 쓰지 않음).
+순서는 명령줄(테스트) → 이번 실행에서 C# 이 구운 폴더 → 내보낸 게임의 지난 `user://baked` → `res://baked`(Python `bake --engine`·스튜디오) 입니다. 편집기에서는 `res://baked` 를 그대로 읽으므로 스튜디오가 복사한 실행이 지난 `user://baked` 에 가려지지 않습니다(스튜디오의 `shutil.copy2` 는 원래 수정 시각을 남겨서 시각 비교는 쓰지 않음).
 
 ```gdscript
 const DEFAULT_DIR := "res://baked"   # 파이썬 굽기(gaia bake --engine)·스튜디오가 쓰는 곳
@@ -4569,7 +4569,7 @@ static func dir() -> String:
 
 `resolve()` 는 그대로입니다. 읽는 쪽(terrain.gd 10·42행, baked_layers.gd 42·112행, globe_data.gd 92행)은 모두 `BakedPaths` 를 거치고, `caves.glb` 는 `res://` 가 아닌 경로를 이미 실행 중 glTF 로 읽습니다(baked_layers.gd 485행). C# 노드는 `ProjectSettings.GlobalizePath("user://baked")` 의 운영체제 경로로 임시 폴더에 쓴 뒤 `manifest.json`·`globe.json` 을 맨 끝에 두고(Python 의 bake_corridor·copy_globe 와 같은 순서), 주 스레드에서 `ProjectSettings.SetSetting(...)` 후 장면을 다시 엽니다.
 
-#### Godot 4.7.2 .NET 판 받기 (단계 4)
+#### Godot 4.7.2 .NET 버전 받기 (단계 4)
 
 | 운영체제 | zip | 크기(표준판) | zip 안 실행 파일 |
 |---|---|---|---|
@@ -4579,7 +4579,7 @@ static func dir() -> String:
 | Windows x64 | `Godot_v4.7.2-stable_mono_win64.zip` | 116.6 MB (86.0) | `Godot_v4.7.2-stable_mono_win64/…_mono_win64.exe`, `…_console.exe` + `GodotSharp/` |
 | Windows arm64 | `Godot_v4.7.2-stable_mono_windows_arm64.zip` | 114.9 MB | 같은 구조, `…_mono_windows_arm64(_console).exe` |
 
-Godot 은 `GodotSharp/` 를 실행 파일 폴더(macOS 는 `Contents/Resources`)에서 찾으므로(godotsharp_dirs.cpp), 펼칠 때 둘을 함께 `.tools/godot/` 로 옮기고 Linux 실행 파일만 `godot` 으로 이름을 바꿉니다. 버전 문자열은 `4.7.2.stable.mono.official.<hash>` 꼴입니다(version.h, 표준판은 이 맥에서 `4.7.2.stable.official.ed1daf0bf`). SHA-512 (SHA512-SUMS.txt, 표준판 값은 지금 스크립트와 일치 확인):
+Godot 은 `GodotSharp/` 를 실행 파일 폴더(macOS 는 `Contents/Resources`)에서 찾으므로(godotsharp_dirs.cpp), 펼칠 때 둘을 함께 `.tools/godot/` 로 옮기고 Linux 실행 파일만 `godot` 으로 이름을 바꿉니다. 버전 문자열은 `4.7.2.stable.mono.official.<hash>` 형태입니다(version.h, 표준판은 이 맥에서 `4.7.2.stable.official.ed1daf0bf`). SHA-512 (SHA512-SUMS.txt, 표준판 값은 지금 스크립트와 일치 확인):
 
 ```text
 0862c53d7158c7a67f745e2e46f90b68cf5343cbe8b95d6d4333c469e42ca104af9c121d1746a50e5d221a99d09d82ef7016495f8e0d09255842884ed0502795  Godot_v4.7.2-stable_mono_macos.universal.zip
@@ -4589,14 +4589,14 @@ Godot 은 `GodotSharp/` 를 실행 파일 폴더(macOS 는 `Contents/Resources`)
 b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7010051f67b928caefb9378fdaac00559e57167b9cf0466d1  Godot_v4.7.2-stable_mono_windows_arm64.zip
 ```
 
-#### engine/ 이 .NET 프로젝트가 되면 깨지는 시험
+#### engine/ 이 .NET 프로젝트가 되면 깨지는 테스트
 
-- `tests/test_engine_smoke.py`: `_candidates()`(38–52행)에 .NET 판 경로가 없어 로컬에서는 `.tools/godot/Godot.app`(표준판)을 고르고, `version.startswith("4.7.2")`(99행)도 표준판을 통과시킵니다. 표준판은 장면에 붙은 C# 스크립트를 읽지 못하므로 'SCRIPT ERROR 없음' 단언이 깨질 것으로 봅니다(Godot 로 돌려 보지는 못함). C# 어셈블리를 빌드하는 단계도 없습니다.
+- `tests/test_engine_smoke.py`: `_candidates()`(38–52행)에 .NET 버전 경로가 없어 로컬에서는 `.tools/godot/Godot.app`(표준판)을 고르고, `version.startswith("4.7.2")`(99행)도 표준판을 통과시킵니다. 표준판은 장면에 붙은 C# 스크립트를 읽지 못하므로 'SCRIPT ERROR 없음' 단언이 깨질 것으로 봅니다(Godot 로 돌려 보지는 못함). C# 어셈블리를 빌드하는 단계도 없습니다.
 - `tests/test_engine_globe.py`: 위 `godot_env` 를 가져다 써서 같은 문제이고, CI 는 지금 이 파일을 돌리지 않습니다.
 - 쓰레기 파일 검사(`_engine_files`, 125–133·151–164행): Godot.NET.Sdk 가 bin·obj 를 `engine/.godot/mono/temp/` 로 보내므로(Sdk.props) 통과할 것으로 봅니다. 새 `.cs` 마다 `.cs.uid` 가 생기며 커밋합니다.
 - `tests/test_studio.py`: 가짜 후보만 써서 통과하지만, 실제 'Godot로 보기'(studio/godot.py 52–67·353–357행)는 표준판을 찾고 빌드 없이 `--path engine` 으로 띄웁니다.
 - `engine/tests/smoke.gd`: `.gd` 만 읽어 C# 오류를 잡지 못합니다.
-- `tools/doctor.py`, `scripts/setup.*`: 표준판을 [ OK ] 로 보고, .NET 판 zip 은 위 구조 때문에 설치가 멈춥니다. `tests/test_cli.py` 는 영향이 없습니다(Python CLI).
+- `tools/doctor.py`, `scripts/setup.*`: 표준판을 [ OK ] 로 보고, .NET 버전 zip 은 위 구조 때문에 설치가 멈춥니다. `tests/test_cli.py` 는 영향이 없습니다(Python CLI).
 
 #### C# 이름·범위 (conventions 1·2·10절에 더할 문장)
 
@@ -4606,21 +4606,21 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 ├── csharp/              C# 포팅 (docs/csharp_port.md). src/gaia 와 같은 계산, Godot 에 기대지 않음
 │   ├── Gaia/            계산 라이브러리. <Pkg>/<Mod>.cs = src/gaia/<pkg>/<mod>.py, Numerics/, IO/
 │   ├── Gaia.Cli/        콘솔 프로그램 (planet, hero, bake, all)
-│   ├── Gaia.Tests/      xUnit 대조 시험. <Pkg>/<Mod>Tests.cs
+│   ├── Gaia.Tests/      xUnit 대조 테스트. <Pkg>/<Mod>Tests.cs
 │   └── golden/          export_golden.py (out/golden/ 에 씀), data/ (커밋하는 golden, 각 1 MB 이하)
 ```
 
 - `src/gaia/<pkg>/<mod>.py` → `csharp/Gaia/<Pkg>/<Mod>.cs`, `namespace Gaia.<Pkg>;`, `public static class <Mod>`. 함수 `topo_order` → `TopoOrder`, 비공개 `_helper` → `private static Helper`, 상수 `FACE_U` → `FaceU`, 참거짓 멤버 `IsOcean`.
 - 모듈과 같은 이름의 클래스는 둘뿐입니다(`core/config.py` 의 `Config`, `bake/bundle.py` 의 `Bundle`, AST 로 확인). C# 은 한 namespace 에 같은 이름의 형식을 두 개 둘 수 없으므로, 따로 정적 클래스를 두지 않고 그 클래스에 모듈 함수를 `public static` 으로 둡니다(`Gaia.Core.Config.LoadConfig(...)`).
 - 지역 변수·매개변수는 Python 이름을 그대로 씁니다(`n_cells`, `Q`, `k_s`). numba 커널과 C# 반복문을 줄 단위로 맞대어 보기 위함입니다. 파일·manifest 에 나타나는 문자열은 Python 철자를 지킵니다.
-- Python `assert`(4곳)는 늘 도는 검사(`InvalidOperationException`)로, `ValueError`(353곳)는 같은 한국어 메시지의 `ArgumentException` 으로 옮깁니다. 숫자·문자열 바꿈은 `CultureInfo.InvariantCulture` 로 하고, 시험은 de-DE 문화권에서도 돌립니다.
-- 커밋 범위: 묶음 포팅은 `cs-<묶음>`(`feat(cs-hydro): routing 포팅, 대조 시험 통과`), 공통 코드는 `cs-numerics`·`cs-io`·`cs-cli`·`cs-tests`, golden 스크립트는 `golden`, 뼈대·CI·진행 기록은 `csharp`, 단계 4의 엔진 작업은 `engine`.
+- Python `assert`(4곳)는 늘 도는 검사(`InvalidOperationException`)로, `ValueError`(353곳)는 같은 한국어 메시지의 `ArgumentException` 으로 옮깁니다. 숫자·문자열 바꿈은 `CultureInfo.InvariantCulture` 로 하고, 테스트는 de-DE 문화권에서도 돌립니다.
+- 커밋 범위: 묶음 포팅은 `cs-<묶음>`(`feat(cs-hydro): routing 포팅, 대조 테스트 통과`), 공통 코드는 `cs-numerics`·`cs-io`·`cs-cli`·`cs-tests`, golden 스크립트는 `golden`, 뼈대·CI·진행 기록은 `csharp`, 단계 4의 엔진 작업은 `engine`.
 
 </details>
 
 ## 10. 결정한 사항과 이유
 
-포팅 중에 내린 결정을 번호(D1~D13), 날짜, 이유와 함께 적은 표입니다. P1~P5는 제안으로 남은 것입니다(P1~P3은 단계 1의 기본값). 다른 문서와 C# 코드 주석이 '10장 D11'처럼 이 번호를 가리킵니다. '왜 이렇게 했지?' 싶은 선택을 만나면 여기서 찾습니다. 예를 들어 TOML 읽기를 패키지 대신 직접 옮긴 이유는 D9, 시험 실행기를 Microsoft.Testing.Platform으로 정한 이유는 D11에 있습니다.
+포팅 중에 내린 결정을 번호(D1~D13), 날짜, 이유와 함께 적은 표입니다. P1~P5는 제안으로 남은 것입니다(P1~P3은 단계 1의 기본값). 다른 문서와 C# 코드 주석이 '10장 D11'처럼 이 번호를 가리킵니다. '왜 이렇게 했지?' 싶은 선택을 만나면 여기서 찾습니다. 예를 들어 TOML 읽기를 패키지 대신 직접 옮긴 이유는 D9, 테스트 실행기를 Microsoft.Testing.Platform으로 정한 이유는 D11에 있습니다.
 
 <details><summary>자세히</summary>
 
@@ -4634,14 +4634,14 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 | D6 | 2026-10-02 | .NET SDK는 사용자가 `brew install --cask dotnet-sdk`로 시스템에 설치합니다 | 관리자 암호가 필요하고, 단계 4의 Godot .NET이 기본 위치의 SDK를 찾음(1장) | 확정 |
 | D7 | 2026-10-02 | 'numpy·numba 공통 규칙'과 'numpy 선형대수·FFT·polyfit' 분석은 결과 없이 멈췄습니다. 단계 1·2에서 채웁니다 | 12:17 이후 실행 중 에이전트가 '사용자 중단'으로 여러 번 끊겨 처음부터 다시 돌기를 되풀이함 | 확정 |
 | D8 | 2026-10-02 | 커밋하는 golden은 `csharp/golden/data/`에 두고 `.gitignore`에 예외를 더했습니다 | 지시(1 MB 이하, 예외 규칙) | 확정 |
-| D9 | 2026-10-02 | TOML 읽기는 Tomlyn 대신 Python 3.13 `tomllib`(MIT, 약 800줄)을 `Gaia.IO.Toml` 로 옮겼습니다. 그래서 NuGet 은 시험용 xunit.v3·xunit.runner.visualstudio·Microsoft.NET.Test.Sdk 만 씁니다(P3 를 바꿈) | 6장 core ① 이 찾은 Tomlyn 의 차이(2⁶³ 이상 정수를 조용히 음수로 감음, TOML 1.1 문법을 받음, BOM 을 조용히 뗌) 없이 `--set` 값까지 Python 과 같은 규칙(BareText 판정 포함)으로 읽기 위해. Python 과 다른 점은 int64 밖 정수를 오류로 두는 것 하나(의도한 차이) | 확정 |
+| D9 | 2026-10-02 | TOML 읽기는 Tomlyn 대신 Python 3.13 `tomllib`(MIT, 약 800줄)을 `Gaia.IO.Toml` 로 옮겼습니다. 그래서 NuGet 은 테스트용 xunit.v3·xunit.runner.visualstudio·Microsoft.NET.Test.Sdk 만 씁니다(P3 를 바꿈) | 6장 core ① 이 찾은 Tomlyn 의 차이(2⁶³ 이상 정수를 조용히 음수로 감음, TOML 1.1 문법을 받음, BOM 을 조용히 뗌) 없이 `--set` 값까지 Python 과 같은 규칙(BareText 판정 포함)으로 읽기 위해. Python 과 다른 점은 int64 밖 정수를 오류로 두는 것 하나(의도한 차이) | 확정 |
 | D10 | 2026-10-02 | numpy 합의 결합 순서를 `0.0 + pairwise` (블록 128, 누적기 8개)로 확정하고 `Gaia.Numerics.NpReduce` 로 옮겼습니다 | 5장의 실험에서 비트 단위로 같음 | 확정 |
-| D11 | 2026-10-02 | 시험 실행기는 Microsoft.Testing.Platform 입니다(`global.json` 의 `test.runner`). NuGet 은 `xunit.v3` 4.0.1(Apache-2.0) 하나만 씁니다(xunit.runner.visualstudio·Microsoft.NET.Test.Sdk 는 뺌, P3 를 바꿈) | .NET 10 SDK 에서 xunit.v3(MTP 2.4)는 VSTest 경로로 `dotnet test` 를 돌릴 수 없음(빌드 오류). 실행은 `dotnet test --solution csharp/Gaia.slnx` | 확정 |
+| D11 | 2026-10-02 | 테스트 실행기는 Microsoft.Testing.Platform 입니다(`global.json` 의 `test.runner`). NuGet 은 `xunit.v3` 4.0.1(Apache-2.0) 하나만 씁니다(xunit.runner.visualstudio·Microsoft.NET.Test.Sdk 는 뺌, P3 를 바꿈) | .NET 10 SDK 에서 xunit.v3(MTP 2.4)는 VSTest 경로로 `dotnet test` 를 돌릴 수 없음(빌드 오류). 실행은 `dotnet test --solution csharp/Gaia.slnx` | 확정 |
 | D12 | 2026-10-02 | golden 스크립트는 Python 정수 리스트를 배열로 만들 때 dtype 을 늘 적습니다 | `hash3` golden 이 float64 를 거쳐 끝자리가 잘린 것을 C# 대조가 잡음(2⁶³ 미만·이상이 섞인 정수 리스트를 numpy 가 float64 로 만듦). 고친 뒤 통과 | 확정 |
 | D13 | 2026-10-03 | core 코드 검토를 따로 받지 않고 단계 2 를 순서대로 진행합니다. 0장 쟁점의 기본값(이름 규칙, 원소형, 예외 형 등)을 그대로 씁니다 | 사용자 결정('순서대로 계속 진행해') | 확정 |
 | P1 | 2026-10-02 | 네임스페이스 `Gaia.Numerics`(numpy·scipy 대체), `Gaia.IO`(파일 형식) | Python 모듈과 1:1이 아닌 코드를 한곳에 모음 | 제안 (단계 1 기본값) |
 | P2 | 2026-10-02 | FIELDS의 bool·int8은 `bool[]`·`sbyte[]` | npy `\|b1`·`\|i1`와 1:1 | 제안 (단계 1 기본값) |
-| P3 | 2026-10-02 | NuGet은 시험용 xunit.v3(Apache-2.0)·xunit.runner.visualstudio(Apache-2.0)·Microsoft.NET.Test.Sdk(MIT)만 씁니다(Tomlyn 은 D9 로 뺌) | 1장. 나머지(TOML, CRC32, CLI 인자, zip, SHA-256)는 직접 구현하거나 .NET 에 들어 있음 | 제안 (단계 1 기본값) |
+| P3 | 2026-10-02 | NuGet은 테스트용 xunit.v3(Apache-2.0)·xunit.runner.visualstudio(Apache-2.0)·Microsoft.NET.Test.Sdk(MIT)만 씁니다(Tomlyn 은 D9 로 뺌) | 1장. 나머지(TOML, CRC32, CLI 인자, zip, SHA-256)는 직접 구현하거나 .NET 에 들어 있음 | 제안 (단계 1 기본값) |
 | P4 | 2026-10-02 | 'CI의 use-dotnet 설정'은 GitHub Actions의 `actions/setup-dotnet`(build·test 작업)과 `chickensoft-games/setup-godot`의 `use-dotnet: true`(엔진 작업)로 읽습니다 | 지금 CI가 GitHub Actions이고 setup-godot에 `use-dotnet` 입력이 있음 | 제안 |
 | P5 | 2026-10-02 | C# 콘솔의 진행 로그 줄을 Python `cli`와 똑같이 냅니다 | 스튜디오가 그 줄로 진행률을 계산하므로 계산 엔진을 바꿔 끼울 수 있음(2장) | 제안 |
 
@@ -4659,12 +4659,12 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 |---|---|---|---|---|
 | 1 | core-a | src/gaia/core/config.py:182-183 (+ src/gaia/cli.py:316, 339 --seed type=int) | 정수 자리 덮어쓰기에 int64 범위 검사가 없습니다. 그래서 범위 밖 값이 checked_overrides를 통과한 뒤 파이프라인 안에서 실패합니다. | 정상 입력에는 영향이 없습니다. 잘못된 입력이 검사를 통과한 뒤 불분명한 오류로 멈춥니다. C#은 Coerce에서 거부할 예정이며, 이 차이를 의도한 차이로 기록합니다. |
 | 2 | core-a | configs/learned/README.md ↔ src/gaia/core/config.py:115 | learned 파일의 이름과 키 규칙이 문서와 코드에서 다릅니다. | README대로 파일을 만들면 값이 조용히 무시되거나 새 최상위 키로 붙어 실제 설정을 덮어쓰지 못합니다. 지금은 learned 파일이 없어 영향이 없습니다. C#은 코드 동작을 그대로 옮깁니다. |
-| 3 | core-a | tests/test_studio.py:139-140 | '비슷한 키를 알려 줌' 시험이 실제로는 힌트를 검사하지 않습니다. | Python 쪽 힌트가 회귀해도 잡지 못합니다. C# 시험은 힌트 목록을 golden과 따로 비교해야 합니다. |
+| 3 | core-a | tests/test_studio.py:139-140 | '비슷한 키를 알려 줌' 테스트가 실제로는 힌트를 검사하지 않습니다. | Python 쪽 힌트가 회귀해도 잡지 못합니다. C# 테스트는 힌트 목록을 golden과 따로 비교해야 합니다. |
 | 4 | core-a (비평) | src/gaia/core/config.py:186 (+ src/gaia/cli.py:61-64, 169-172) | 실수 자리 덮어쓰기에서 float(new)는 \|int\| ≥ 2^1024이면 OverflowError를 냅니다. 리스트 원소도 같습니다. checked_overrides가 약속한 ValueError가 아니므로, CLI의 except ValueError가 잡지 못합니다. | 잘못된 입력이 '--set:' 오류 대신 traceback으로 끝납니다. 결과 파일에는 영향이 없습니다. C#은 그런 정수를 TOML 층에서 오류(BareText)로 두어 '읽지 못했습니다'로 멈추며, 이 차이를 의도한 차이로 적습니다. |
 | 5 | core-a (비평) | src/gaia/core/config.py:79-82 ↔ src/gaia/bake/bundle.py:77-109, 234, 288-293 | digest와 manifest config의 직렬화가 다릅니다. - digest: json.dumps(allow_nan=True)로 NaN·Infinity와 리스트 전체를 씀 - manifest config: jsonable이 NaN·inf를 null로, 1,024개 넘는 리스트를 {'__list__': n}으로 바꿈 그래서 manifest에서 되읽은 설정(hero --from, bake, globe)의 config_digest가 planet의 digest와 달라집니다. | 지금 설정 파일과 --set 경로(nan·inf 거부)에서는 생기지 않습니다. 설정 파일에 nan·inf를 적거나 with_overrides로 넣으면, test_cli가 확인하는 planet·hero·corridor·globe digest 일치가 깨집니다. C#은 두 표현을 그대로 재현해야 Python과 같은 digest를 냅니다. |
 | 6 | core-a (비평) | src/gaia/core/noise.py:3-4, 62-67 | '맥·윈도우·리눅스에서 같은 값' 주장은 \|좌표\| ≥ 2^63에서 성립하지 않을 수 있습니다. _check_points는 유한성만 봅니다. - arm64 numba: frintm·fcvtms로 격자 번호를 포화시킴 - x86 numba: cvttsd2si로 INT64_MIN을 낼 것 | 포팅 호출부의 좌표(단위 구, 미터를 파장으로 나눈 값)는 이 범위에 오지 않으므로 실제 영향은 없습니다. C#(.NET 9 이상의 포화 변환)은 arm64 결과와 같습니다. 문서 주장의 한계로만 진행 기록에 적습니다. |
 | 7 | core-b | src/gaia/core/resample.py:162-163 | (경미) add_ghost_layers 는 정수 dtype 도 받아 float64 로 바꾸는데, 오류 문구는 'faces 는 실수 배열이어야 합니다' 입니다. | 동작에는 영향이 없고 문구만 다릅니다. C# 은 int[] 오버로드로 같은 동작을 유지합니다. |
-| 8 | core-b | configs/planets/earth.toml:88 (landscape.jitter = 1.0) → src/gaia/core/graph.py:114-120 | (설계 확인) 흔들기 1.0 이면 흔든 대표점이 제 칸 밖으로 나가고 이웃 두 점이 거의 겹칠 수 있습니다. tests/test_neighbors.py 의 '흔든 대표점은 여전히 제 칸 안 (jitter < 1)' 불변식은 0.4 에서만 시험합니다. | 설계 의도일 수 있습니다(earth.toml 주석: 격자 정렬 지수 1.12~1.2). 다만 짧은 변에서는 경사 Δz/d 가 수십~수백 배 커질 수 있고, 다른 시드·해상도에서는 bake/globe 사상 검사가 허용치를 넘을 수 있습니다. 포팅은 그대로 따릅니다. |
+| 8 | core-b | configs/planets/earth.toml:88 (landscape.jitter = 1.0) → src/gaia/core/graph.py:114-120 | (설계 확인) 흔들기 1.0 이면 흔든 대표점이 제 칸 밖으로 나가고 이웃 두 점이 거의 겹칠 수 있습니다. tests/test_neighbors.py 의 '흔든 대표점은 여전히 제 칸 안 (jitter < 1)' 불변식은 0.4 에서만 테스트합니다. | 설계 의도일 수 있습니다(earth.toml 주석: 격자 정렬 지수 1.12~1.2). 다만 짧은 변에서는 경사 Δz/d 가 수십~수백 배 커질 수 있고, 다른 시드·해상도에서는 bake/globe 사상 검사가 허용치를 넘을 수 있습니다. 포팅은 그대로 따릅니다. |
 | 9 | hydro | docs/pipeline.md:239 ↔ src/gaia/hydro/network.py:62-70 | 문서 계약은 outlet_of가 int32를 돌려준다고 하지만, 코드는 int64를 돌려줍니다. | 출력에는 영향이 없습니다. C#은 코드를 따라 long[]을 쓰고, 문서 불일치는 진행 기록에 적습니다. |
 | 10 | hydro | src/gaia/hydro/network.py:93-96 | river_segments는 '순환이 있는지 확인하세요'라는 메시지로 순환을 잡는다고 안내합니다. 실제로는 강 칸 수만 비교하므로, 합류점이 낀 순환은 오류 없이 통과하고 순환을 담은 구간을 돌려줍니다. | 파이프라인에서는 같은 rcv로 topo_order가 먼저 성공하므로(순환이 있으면 ValueError) 영향이 없습니다. 앞으로 다른 호출자가 생길 때만 문제가 됩니다. |
 | 11 | hydro | src/gaia/hydro/network.py:14-21, 62-70 / accumulate.py:34-57 | outlet_of와 accumulate는 order가 같은 rcv의 위상 순서(순열)인지 검사하지 않습니다. 맞지 않으면 _outlet_kernel이 초기화되지 않은 np.empty 메모리를 조용히 돌려주고, accumulate는 틀린 합을 냅니다. | 지금 호출자는 모두 같은 rcv의 topo_order 결과를 넘기므로 영향이 없습니다. C#은 0으로 초기화하므로, 잘못된 입력에서는 Python과 값이 다릅니다. |
@@ -4735,7 +4735,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 ### 단계 1: 뼈대와 core
 
 - [x] .NET 10 SDK 설치 확인(`dotnet --info`: SDK 10.0.401, 런타임 10.0.12, osx-arm64)
-- [ ] Godot 4.7.2 .NET 판의 net10.0 확인(1장 절차, Godot .NET 판을 받은 뒤. 단계 4 전에)
+- [ ] Godot 4.7.2 .NET 버전의 net10.0 확인(1장 절차, Godot .NET 버전을 받은 뒤. 단계 4 전에)
 - [x] `dotnet build`·`dotnet test`(99개 통과)·`dotnet format --verify-no-changes` 통과, 대조 결과를 3장에 기록
 - [x] `global.json`, `csharp/Directory.Build.props`, `csharp/Gaia.slnx`, 프로젝트 3개
 - [x] `.gitignore`(golden 예외, C# 빌드 출력), `.gitattributes`, `.editorconfig`(`[*.cs]`)
@@ -4747,9 +4747,9 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - [x] 진행 기록 갱신, 커밋
 - [x] core 코드 검토 (사용자가 생략하고 계속하기로 함, D13)
 
-### 단계 2: 묶음별 포팅 (묶음마다 golden 사례 → C# → 대조 시험 → 기록 → 커밋)
+### 단계 2: 묶음별 포팅 (묶음마다 golden 사례 → C# → 대조 테스트 → 기록 → 커밋)
 
-- [x] hydro (2026-10-03, 대조 시험 20개, 모두 비트 일치)
+- [x] hydro (2026-10-03, 대조 테스트 20개, 모두 비트 일치)
 - [ ] planet
 - [ ] geology
 - [ ] landscape
@@ -4768,8 +4768,8 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 ### 단계 4: Godot 연결 (시작 전에 확인을 받음)
 
 - [x] 0장 쟁점 1(목표) 정하기: Godot 안에서 계산, GDScript 도 C# 으로 (2026-10-03). 9(엔진 계산 규칙 문서)는 아직
-- [x] .NET 판 프로젝트를 `csharp/Gaia.Engine/` 에 새로 만들고 `csharp/Gaia`를 ProjectReference로 참조 (engine/ 은 아직 그대로)
-- [x] C# 처음 화면이 생성·굽기를 주 스레드 밖에서 부르고 `user://runs`에 씀, `BakedPaths`가 그 폴더를 읽음
+- [x] .NET 버전 프로젝트를 `csharp/Gaia.Engine/` 에 새로 만들고 `csharp/Gaia`를 ProjectReference로 참조 (engine/ 은 아직 그대로)
+- [x] C# 시작 화면이 생성·굽기를 주 스레드 밖에서 부르고 `user://runs`에 씀, `BakedPaths`가 그 폴더를 읽음
 - [ ] 설치 스크립트, CI(`setup-dotnet`, `use-dotnet: true`, `dotnet test`), docs/conventions.md·engine/README.md의 '표준판' 규칙(9장 목록)
 
 </details>
@@ -4789,7 +4789,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - 단계 4의 설정 원천을 정해야 합니다. - (가) configs/**/*.toml을 Gaia.dll에 EmbeddedResource로 넣고, 파일이 없을 때 씁니다. - (나) Godot 쪽이 res://에서 읽은 글자를 IConfigSource로 넘깁니다. - (다) 첫 실행 때 user://로 복사합니다. 제안은 (가)와 Paths.Configure입니다. Python에 없는 환경 변수(GAIA_ROOT 등)를 C#에만 둘지도 정해야 합니다.
 - TOML 패키지로 Tomlyn 2.x(BSD-2-Clause, TOML 1.1 전용, 2.10.1 고정 제안)를 써도 될지 결정이 필요합니다. tomllib은 TOML 1.0이지만, 지금 설정 파일에는 차이가 없고 --set의 일부 오류 종류만 달라집니다.
 - int64 밖 정수 덮어쓰기의 차이를 받아들일지 결정이 필요합니다. Python은 checked_overrides를 통과한 뒤 파이프라인에서 OverflowError로 멈추고, C#은 Coerce에서 거부합니다.
-- 예외 대응을 정해야 합니다. Python ValueError를 C#에서 ArgumentException으로 할지, 공통 예외(GaiaValueException 등)로 할지입니다. 메시지를 Python과 글자까지 같게 할지도 정해야 합니다. 제안은 시험이 보는 핵심어만 같게 하고, difflib 힌트 목록은 정확히 맞추는 것입니다.
+- 예외 대응을 정해야 합니다. Python ValueError를 C#에서 ArgumentException으로 할지, 공통 예외(GaiaValueException 등)로 할지입니다. 메시지를 Python과 글자까지 같게 할지도 정해야 합니다. 제안은 테스트가 보는 핵심어만 같게 하고, difflib 힌트 목록은 정확히 맞추는 것입니다.
 - C#이 쓴 manifest의 gaia_version을 '0.1.0' 그대로 둘지, 구현을 구분하는 필드를 더할지 정해야 합니다. 필드를 더하면 끝에서 끝 비교가 그 필드를 빼야 합니다.
 - manifest JSON을 바이트 단위로 같게 할지(키 순서, 실수 표기, 들여쓰기 포함), 파싱한 값으로 같게 할지 정해야 합니다. config_digest는 어느 쪽이든 글자 단위로 같아야 합니다.
 - PyJson의 실수 표기를 .NET "R"의 최단 자릿수에 기댈지, 처음부터 Ryu나 CPython dtoa를 옮길지 정해야 합니다. golden(실수 repr 2만 건) 결과를 보고 결정하기를 제안합니다.
@@ -4822,7 +4822,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - CS0542 규칙을 정해야 합니다. accumulate.py의 함수 accumulate를 정적 클래스 Accumulate에 넣으면 컴파일 오류가 납니다. 모듈 정적 클래스가 그 멤버나 같은 모듈의 클래스와 이름이 겹치면, 정적 클래스에 Module 접미사를 붙이자고 제안합니다(AccumulateModule, config.py의 ConfigModule 옆에 sealed class Config). 공통 장에서 한 번에 정할 일입니다.
 - (N, K) 배열을 C#에서 어떻게 표현할지 정해야 합니다. (int[] nbr, int nSlot) 인자 쌍과 Gaia.Numerics의 2차원 래퍼 형(예: Array2D<T>(T[] Data, int Rows, int Cols)) 가운데 하나를 고르고, core의 CellGraph(Nbr, Dist) 표현과 맞춰야 합니다. hydro는 bake/detail이 만든 격자 nbr도 받으므로 CellGraph가 아니라 배열을 받아야 합니다.
 - 예외 대응을 정해야 합니다. ValueError를 ArgumentException과 전용 형 가운데 무엇으로 옮길지, numba ZeroDivisionError를 명시 검사와 DivideByZeroException으로 재현할지(재현을 제안), 한국어 메시지 문자열까지 같게 할지를 정합니다.
-- 커널 가시성을 정해야 합니다. 커널 단위 대조 시험을 하려면 커널과 힙 도우미를 internal로 두고 InternalsVisibleTo("Gaia.Tests")를 써야 합니다. 이 방식을 허용할지 정합니다.
+- 커널 가시성을 정해야 합니다. 커널 단위 대조 테스트를 하려면 커널과 힙 도우미를 internal로 두고 InternalsVisibleTo("Gaia.Tests")를 써야 합니다. 이 방식을 허용할지 정합니다.
 - golden 캡처 방식을 정해야 합니다. 기록 래퍼로 모듈 속성을 바꿔치기하는 방식은 src를 고치지 않고 반복 중간 상태까지 얻습니다. 이 방식이 'src 함수를 부르기만 한다'는 규칙에 맞는지 판단해야 하며, 맞지 않으면 SolverResult로 다시 만든 입력만 써야 합니다.
 - RiverSegments 반환형을 정해야 합니다. Python과 1:1인 List<long[]>에 더해, bake/bundle이 그대로 쓰는 CSR(cells, offsets) 함수를 internal로 따로 내놓을지 정합니다.
 - pipeline.md 6절의 outlet_of int32 표기를 문서에서도 고칠지, 진행 기록에만 적을지 정해야 합니다. Python 코드는 고치지 않는 원칙과는 별개 문제입니다.
@@ -4830,7 +4830,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - Python 동작이 정의되지 않은 잘못된 입력에서 C#이 어떻게 동작할지 정해야 합니다. 위상 순서가 아닌 order는 Python에서 초기화 안 된 메모리를 읽고, 머리가 중복된 order는 범위 밖에 씁니다. C#이 0 초기화 결과와 IndexOutOfRangeException을 그대로 내도 되는지, 아니면 명시적 ArgumentException 검사를 더할지(Python보다 엄격해짐) 결정이 필요합니다. 검사를 더하지 않고 진행 기록에 적기를 제안합니다.
 - Gaia.Tests.Compare의 exact 비교에서 NaN을 비트로 볼지 IsNaN 동등으로 볼지 공통 장에서 정해야 합니다. hydro는 입력 NaN 전파만 있어 비트 비교로 충분하지만, 새로 생긴 NaN은 x64와 arm64의 부호 비트가 다를 수 있습니다.
 - CS0542 해결 방식을 공통 장에서 config.py의 Config와 함께 정해야 합니다. 제안은 정적 클래스를 AccumulateModule로 하는 것이고, 대안은 클래스 이름 Accumulate를 지키고 메서드 이름을 바꾸는 것(예: Accumulate.Run)입니다. 함수 이름 1:1을 지키는 Module 접미사를 제안합니다.
-- 1 MB를 넘는 golden(시험 지형 3종, 로페 512²)은 out/golden에만 둡니다. 그 파일이 없을 때 C# 시험을 건너뛸지(Skip) 실패로 볼지 정해야 합니다.
+- 1 MB를 넘는 golden(테스트 지형 3종, 로페 512²)은 out/golden에만 둡니다. 그 파일이 없을 때 C# 테스트를 건너뛸지(Skip) 실패로 볼지 정해야 합니다.
 
 ### planet-a
 
@@ -4838,7 +4838,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - golden 스크립트가 호출 지점 인자를 잡으려고 모듈 속성을 감싸는 방식(예: plates._argmax_dot_kernel, classify_boundaries를 기록 래퍼로 바꿔치기)이 'src/gaia의 함수를 부르기만 한다'는 규칙에 맞는지 정해야 합니다. 맞지 않으면 q와 회차별 ω 같은 중간값은 공개 함수의 입출력으로만 대조합니다.
 - Python ValueError를 C#에서 어떤 예외로 옮길지(ArgumentException 계열 또는 공용 GaiaValueException) 공통으로 정해야 합니다. check_bool_mask의 bool dtype 검사와 정수 dtype 변환은 C# 형이 대신하므로 사라집니다.
 - generate_plates의 info를 형 있는 클래스(PlatesInfo + ToJsonable)로 둘지, 순서 있는 사전으로 둘지 정해야 합니다. manifest meta.info.plates의 키 이름·삽입 순서(seeds, omegas, omegas_initial, flips, ocean_fraction, plate_area_m2, plates_without_divergent, n_boundary, age_provisional_myr, spreading_kinematic_m_per_yr, spreading_floor_m_per_yr)와 flips 항목의 키 순서(round, plate, neighbor, method)가 Python과 같아야 합니다.
-- margin guard 시험을 도입할지 정해야 합니다. 범주 결정 여유가 상대 1e-10 아래로 줄면 실패하는 시험입니다. tiny만 할지, laptop 거친 격자(n=128, 약 0.1 s)까지 할지도 정해야 합니다.
+- margin guard 테스트를 도입할지 정해야 합니다. 범주 결정 여유가 상대 1e-10 아래로 줄면 실패하는 테스트입니다. tiny만 할지, laptop 거친 격자(n=128, 약 0.1 s)까지 할지도 정해야 합니다.
 - 내부 칸 목록(np.flatnonzero(...).astype(int64))을 C#에서 int[]로 둘지 long[]로 둘지 정해야 합니다. 공용 규칙(intp → long)에 맞추면 long[]입니다. 제안은 파일·대조로 나가지 않는 내부 배열에는 int[]를 허용하고, nearest_source의 src처럼 대조하는 값만 long[]로 두는 것입니다.
 - Python 자체도 OS마다 비트 단위로 같은 값을 내지 않을 수 있습니다. macOS libm은 올바른 반올림이 아니고, 1-D norm은 BLAS ddot을 탑니다(리눅스 OpenBLAS는 미검증). conventions.md 6절의 '맥·연구실 PC가 같은 행성'을 '범주는 같고 실수는 1e-15 수준'으로 고쳐 적을지 정해야 합니다.
 - 삼중 접합 오염(의심 버그)을 나중에 Python에서 고칠지는 팀이 결정합니다. 포팅 기간에는 규칙대로 그대로 옮깁니다.
@@ -4847,12 +4847,12 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - 작은 반지름 그래프 sphere_graph(16, 1_000_000.0)를 '손으로 만든 작은 입력'으로 golden에 넣어도 되는지 확인이 필요합니다. tiny 프로필만으로는 대륙 가장자리 얇아짐·±50 km 전이 분기가 한 번도 돌지 않습니다.
 - FieldSet이 FIELDS dtype(float32)이 아니라 실제 numpy dtype(float64)으로 배열을 들도록 core·bake 담당과 합의해야 합니다. plates → crust → uplift → materials가 float64 값을 그대로 넘깁니다.
 - NpSort.LexSort의 NaN 정책을 정해야 합니다. numpy처럼 'NaN 끝'으로 통일할지, 입력 검사 예외로 바꿀지 공통으로 결정해야 합니다(Python은 예외를 내지 않음).
-- 단계 4에서 Godot 프로세스 안 C# 작업 스레드의 FTZ·DAZ 상태를 확인하는 시험을 둘지 정해야 합니다. 해구 값에 비정규수가 생깁니다(tiny 3칸, laptop 217칸).
+- 단계 4에서 Godot 프로세스 안 C# 작업 스레드의 FTZ·DAZ 상태를 확인하는 테스트를 둘지 정해야 합니다. 해구 값에 비정규수가 생깁니다(tiny 3칸, laptop 217칸).
 
 ### planet-b
 
 - NpUfunc.Tanh의 비트를 맞추려면 Math.FusedMultiplyAdd가 필요합니다. numpy가 FMA를 쓰고, FMA 없는 Horner는 1.7%가 다릅니다. 지시문의 'FusedMultiplyAdd 금지'에 'numpy SIMD 구현을 복제할 때는 예외'를 둘지 정해 주십시오. 대안은 Math.Tanh와 허용 오차인데, 그러면 L0 칸의 3.7%에서 runoff_eff가 달라져 솔버 대조가 흔들립니다.
-- golden 허용 오차의 플랫폼 정책을 정해야 합니다. golden을 만든 macOS에서는 libm이 같아 exact가 기대되지만, CI(Linux glibc)나 연구실 PC(Windows UCRT)에서는 exp·sin·asin·tan·atan이 1 ulp 다를 수 있습니다. 시험을 플랫폼별로 나눌지(macOS exact, 그 밖은 ulp 허용), 처음부터 ulp 허용으로 둘지 결정이 필요합니다.
+- golden 허용 오차의 플랫폼 정책을 정해야 합니다. golden을 만든 macOS에서는 libm이 같아 exact가 기대되지만, CI(Linux glibc)나 연구실 PC(Windows UCRT)에서는 exp·sin·asin·tan·atan이 1 ulp 다를 수 있습니다. 테스트를 플랫폼별로 나눌지(macOS exact, 그 밖은 ulp 허용), 처음부터 ulp 허용으로 둘지 결정이 필요합니다.
 - NaN 비트 규칙을 정해야 합니다. Python 묶음은 양의 quiet NaN(float32 0x7FC00000)을 씁니다. C#이 쓰는 NaN을 모두 PyMath.NaN(0x7FF8000000000000)으로 통일하는 규칙을 공용 장에 넣을지, 대조에서 NaN 페이로드를 무시할지 정해 주십시오. .NET double.NaN의 실제 비트는 SDK를 설치한 뒤 확인합니다.
 - 필드 묶음 형을 정해야 합니다. OrderedDictionary<string, Array>(제안)와 core가 정할 전용 FieldSet 형 중에서 고릅니다. info도 sealed class(MaterialsInfo·TransferInfo)와 명시한 직렬화 순서(제안), 또는 순서 있는 dict 중에서 정해야 합니다.
 - LabelComponents의 labels 형을 정해야 합니다. int[](제안, 내부 전용)와 long[](numpy int64 그대로) 중에서 고릅니다. cell_of 결과 idx는 규칙대로 long[]로 두었습니다.
@@ -4881,13 +4881,13 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 ### landscape
 
 - FMA 예외 여부: scipy arm64 휠의 cKDTree 거리와 RegularGridInterpolator 빠른 경로는 FMA로 컴파일되어 있습니다(검증). 지시문은 Math.FusedMultiplyAdd를 금지합니다. Gaia.Numerics의 KdTree와 RegularGridInterpolator에서만 FMA를 허용할지 정해야 합니다. 허용하지 않으면 warm start z_init의 26% 칸이 1 ulp 다르고(tiny 히어로의 최종 결과는 같았음), 대조를 tolerance로 바꿔야 합니다. x86-64 scipy 휠은 FMA 없이 빌드되었을 것으로 보이며(추정, 미검증), 그렇다면 Python 결과 자체도 플랫폼마다 다릅니다.
-- golden 플랫폼과 비교 모드: golden은 macOS arm64에서 만들므로, C# 대조 시험이 exact를 기대할 수 있는 것은 같은 OS·아키텍처·libm에서 돌 때뿐입니다. CI를 macOS arm64 러너에서 돌릴지, Linux에서는 libm 탐침 결과에 따라 tolerance 모드로 돌릴지 정해야 합니다.
+- golden 플랫폼과 비교 모드: golden은 macOS arm64에서 만들므로, C# 대조 테스트가 exact를 기대할 수 있는 것은 같은 OS·아키텍처·libm에서 돌 때뿐입니다. CI를 macOS arm64 러너에서 돌릴지, Linux에서는 libm 탐침 결과에 따라 tolerance 모드로 돌릴지 정해야 합니다.
 - .NET Math.Exp/Log/Pow/Sin/Asin이 macOS에서 libSystem의 libm을 그대로 부르는지는 SDK가 없어 확인하지 못했습니다(가정). 단계 1에서 libm 탐침 표로 확인해야 합니다. pow(x,0.5)를 sqrt로 바꾸는 JIT 최적화가 없는지도 같이 봅니다.
 - 수신 셀·순서·꼭짓점 배열의 원소 형을 정해야 합니다. Python은 int64이고 FIELDS의 receiver는 int32입니다. hydro 예시(TopoOrder(int[]))에 맞춰 int[]로 두는 안을 제안합니다(N < 2^31).
 - 히어로 golden은 CLI all 경로(행성 묶음을 float32로 쓰고 다시 읽기, config_from_manifest)에서 잡아야 C#의 끝에서 끝 결과와 맞습니다. C# CLI도 같은 파일 왕복을 하는지 pipeline·cli 담당과 맞춰야 합니다.
 - coarse_warm_start의 factor < 2를 어떻게 처리할지 정해야 합니다. Python은 RecursionError나 ZeroDivisionError를 냅니다. C#에서 같은 재귀를 두면 StackOverflow로 프로세스가 죽습니다. ArgumentException으로 막는 안(오류 경로만 달라짐)을 제안합니다.
-- fans.reroute는 파이프라인이 쓰지 않습니다(pipeline.reroute_after_fans를 씀). Python 시험만 이 함수를 씁니다. 공개 API로 함께 옮길지, 건너뛸지 정해야 합니다.
-- 교사 강요 대조를 위한 시험 이음새를 열어도 되는지 정해야 합니다. 대상은 Solver.Step(internal), 반복 관찰 콜백, Warmstart.InterpolateFromCoarse이며, InternalsVisibleTo(Gaia.Tests)로 엽니다.
+- fans.reroute는 파이프라인이 쓰지 않습니다(pipeline.reroute_after_fans를 씀). Python 테스트만 이 함수를 씁니다. 공개 API로 함께 옮길지, 건너뛸지 정해야 합니다.
+- 교사 강요 대조를 위한 테스트 이음새를 열어도 되는지 정해야 합니다. 대상은 Solver.Step(internal), 반복 관찰 콜백, Warmstart.InterpolateFromCoarse이며, InternalsVisibleTo(Gaia.Tests)로 엽니다.
 - 파일·클래스 이름을 정해야 합니다. 모듈 이름 규칙을 그대로 따르면 Warmstart.cs와 Warmstart이고, 읽기 쉬운 WarmStart를 쓸 수도 있습니다.
 - stop_dz_m이 효과가 없는 점(의심 버그 1)을 진행 기록에만 적고 동작을 그대로 옮기는 것이 맞는지 확인이 필요합니다.
 - ValueError를 어떤 C# 예외로 옮길지(ArgumentException 계열을 제안), 한국어 메시지를 원문 그대로 둘지 공통 규칙이 필요합니다.
@@ -4899,19 +4899,19 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - NaN 비트 규칙을 정해야 합니다. 양의 quiet NaN 상수(예: PyMath.NaN = 0x7FF8000000000000)를 전역 규칙으로 할지, Compare.Exact가 NaN 부호를 무시할지 결정이 필요합니다. 단계 3에서 .npy 바이트 비교를 하려면 앞쪽이 필요합니다.
 - libm 의존 값(Q^0.4, 10^x, exp, log, 구면 sin·atan2)의 golden 비교 정책을 정해야 합니다. macOS arm64에서는 비트 일치가 기대되지만 CI(Linux·Windows)에서는 ulp 허용으로 돌릴지, 비교를 macOS로 한정할지 결정이 필요합니다.
 - PyMath에 Python 내장 max 규칙의 PyMax(a, b) = b > a ? b : a와 NaN 상수를 더하는 것을 공용 장 담당과 합의해야 합니다.
-- Python ValueError를 C# ArgumentException(같은 한국어 문구, 같은 검사 순서)으로 옮길지, 시험에서 문구까지 비교할지 정해야 합니다.
+- Python ValueError를 C# ArgumentException(같은 한국어 문구, 같은 검사 순서)으로 옮길지, 테스트에서 문구까지 비교할지 정해야 합니다.
 - _window_max_kernel은 묶음마다 N 길이 stamp를 둡니다(numba int64: 5000² 히어로·12스레드면 2.4 GB). C#에서 int[] stamp를 유지할지, 출발 칸별 방문 목록 초기화로 바꿀지 정해야 합니다(결과 동일, 메모리 절약). '같은 순서의 반복문' 원칙의 해석 문제입니다.
 - L0에서는 water_bodies 안의 valley_depth(z) 결과를 pipeline이 곧바로 valley_depth(z + relief_m)로 덮어씁니다. C#도 두 번 계산할지(충실, 비용 작음) 정해야 합니다. 이 보고서는 두 번 계산하는 안입니다.
 - 의심 버그 5건을 기록만 하고 고치지 않는 데 동의가 필요합니다. 특히 L0 충적층이 deposition_g_l0 = 0에 묶인 것이 의도인지, pipeline.md 8.1·8.4 문구를 코드에 맞춰 고칠지 확인이 필요합니다.
 - config 형 변환 규칙을 core/config 담당이 정해야 합니다. int(cv.levels)는 TOML 실수 2.0을 받고 소수는 버리며, float(...)는 TOML 정수를 받습니다.
-- 커널 가시성 규칙을 정해야 합니다. 커널 단위 대조 시험을 하려면 커널을 internal static으로 두고 Gaia에 InternalsVisibleTo("Gaia.Tests")를 둬야 합니다. 이를 모든 묶음의 공통 규칙으로 할지 정해야 합니다.
+- 커널 가시성 규칙을 정해야 합니다. 커널 단위 대조 테스트를 하려면 커널을 internal static으로 두고 Gaia에 InternalsVisibleTo("Gaia.Tests")를 둬야 합니다. 이를 모든 묶음의 공통 규칙으로 할지 정해야 합니다.
 - golden 추출 방식을 정해야 합니다. 기록용 감싸개(모듈 전역 교체)가 명세의 'src/gaia의 함수를 부르기만'에 맞는지 판단이 필요합니다. 감싸개를 쓰지 않으면 export 스크립트가 run_stages_2_to_4의 순서를 다시 짜야 하는데, soil의 fan_raise는 솔버 고도가 있어야 만들 수 있어 흐름이 어긋날 위험이 있습니다.
 - golden을 macOS arm64에서만 만들고 CPU 기능 목록을 메타에 남길지 정해야 합니다. numpy는 x86 AVX512에서 exp·log·pow를 자체 SIMD로 계산합니다. 그래서 CI(Linux·Windows)에서는 golden을 다시 만들지 않고 저장된 golden을 읽기만 하는 안을 제안합니다.
 - diag 표현을 정해야 합니다. WaterTableDiag 같은 형 있는 record로 둘지, pipeline diag 전체와 같은 순서 있는 JSON 노드(System.Text.Json.Nodes.JsonObject 등)로 둘지는 pipeline·bake 담당과 함께 정해야 합니다.
 - pipeline.md 8.2의 bare_rock 문구(가파르면 맨 암반)를 코드(흙과 충적층이 모두 0이면 맨 암반)에 맞춰 고칠지 정해야 합니다. 8.1(두 번 훑기, 강에서 호수 제외, 골짜기 깊이 0 하한)과 8.4(덮개 이웃 조건, 벽 규칙) 문구도 함께 정해야 합니다.
 - 오류 문구를 어디까지 비교할지 정해야 합니다. Python repr 서식(1e-07, nan, (4096,), 목록 repr)까지 재현할지, 예외 형과 한국어 앞부분만 비교할지입니다.
 - Config 형 이름을 정해야 합니다. core/config.py의 class Config와 모듈 정적 클래스가 이름이 겹치는 문제를 어떻게 푸느냐에 따라 이 묶음 시그니처의 Config 형 이름이 바뀝니다.
-- 동굴의 NaN 이웃 벽 규칙과 band&covered 분기는 Python 시험이 없습니다. golden 손 사례(계단)만으로 충분한지, Python 시험을 더할지 정해야 합니다. Python 시험을 더하는 것이 포팅 기간 동안 Python을 고치지 않는다는 원칙과 충돌하는지도 판단해야 합니다.
+- 동굴의 NaN 이웃 벽 규칙과 band&covered 분기는 Python 테스트가 없습니다. golden 손 사례(계단)만으로 충분한지, Python 테스트를 더할지 정해야 합니다. Python 테스트를 더하는 것이 포팅 기간 동안 Python을 고치지 않는다는 원칙과 충돌하는지도 판단해야 합니다.
 
 ### metrics
 
@@ -4952,20 +4952,20 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - KdTree 범위: scipy 와 모든 경우에 같게 하려면 트리 구성(leafsize 16, balanced median)과 추적기(비FMA 직사각형 거리, 증분 갱신)까지 옮겨야 합니다. 대안은 잎 식(FMA)만 맞추고, |d²−r²| ≤ 4ulp 인 쌍을 검출해 진행 기록에 남기는 것입니다. tiny 의 최소 여유는 5e-4 라 대안도 안전합니다. 어느 쪽인지 Numerics 담당과 함께 정해 주십시오.
 - np.tanh 처리: arm64 numpy 의 tanh 는 자체 NEON 구현이라 libm 과 21% 의 입력에서 1ulp 다릅니다. NpMath.Tanh 로 numpy 알고리즘을 비트 단위로 옮길지(행성 기후의 budyko_runoff 도 영향), Math.Tanh 와 허용 오차로 둘지 정해야 합니다. 평면 히어로 강수는 libm tanh 로도 현재 비트 일치합니다.
 - 의심 버그(refine 습곡 변위의 U·U_max 기준 섞임)를 C# 에서도 그대로 재현한다는 데 동의하시는지 확인 부탁드립니다. 포팅 규칙상 고치지 않습니다.
-- 메모리 경로 golden: Python 시험(test_pipeline)은 generate_hero(cfg, planet) 를 메모리 행성(float64)으로 부릅니다. CLI 는 float32 로 저장한 묶음을 다시 읽은 값을 쓰고, 두 경로는 z_outlet 부터 다릅니다. C# Pipeline.GenerateHero 의 golden 을 CLI 경로(묶음 왕복) 하나로 할지, 두 경로 모두 만들지 정해야 합니다.
+- 메모리 경로 golden: Python 테스트(test_pipeline)는 generate_hero(cfg, planet) 를 메모리 행성(float64)으로 부릅니다. CLI 는 float32 로 저장한 묶음을 다시 읽은 값을 쓰고, 두 경로는 z_outlet 부터 다릅니다. C# Pipeline.GenerateHero 의 golden 을 CLI 경로(묶음 왕복) 하나로 할지, 두 경로 모두 만들지 정해야 합니다.
 - 정수 형: 셀 번호 스칼라(HeroSite.L0Cell, inflow_cell, l0_receiver, l0_donor, EdgeHit.Index)는 int 로, 번호 배열(edge_cells, flatnonzero)은 numpy intp 를 따라 long[] 로 두는 안을 제안합니다. receiver 는 메모리에서 long[](int64)이고 저장할 때 int32 입니다. 승인 여부를 알려 주십시오.
 
 ### volume
 
 - golden 기준 플랫폼을 정해야 합니다. 이 묶음의 Python 결과는 macOS arm64 빌드의 libm hypot, scipy(clang FMA 축약과 libc++ 정렬), numpy(실수 arange의 FMA)에 묶여 있습니다. golden을 이 기계(macOS arm64, uv.lock 버전)에서만 만들고 C#은 그 값과 exact로 맞춘다고 정할지 결정이 필요합니다. 리눅스·윈도우에서 golden을 다시 만들면 hypot, arange, KD 승자가 달라질 수 있습니다(확인하지 않음).
 - Math.FusedMultiplyAdd 사용을 승인받아야 합니다. 지시 원문은 FMA를 쓰지 않는다고 하지만, PyMath.Hypot, KdTree 점 거리, NpArange 세 곳은 FMA 없이는 Python 빌드 동작을 비트 단위로 재현할 수 없습니다. 이 세 곳은 계산 순서를 바꾸는 최적화가 아니라 재현입니다.
-- KdTree의 범위를 정해야 합니다. 합류점 승자가 같으려면 KdTree가 scipy 1.18.1의 트리 순서(build.cxx와 libc++ nth_element·partition)를 그대로 따라야 합니다. libc++(Apache-2.0 WITH LLVM-exception) 알고리즘을 옮겨 쓰는 것과, scipy 판을 올릴 때 golden을 다시 만드는 절차를 승인받아야 합니다.
+- KdTree의 범위를 정해야 합니다. 합류점 승자가 같으려면 KdTree가 scipy 1.18.1의 트리 순서(build.cxx와 libc++ nth_element·partition)를 그대로 따라야 합니다. libc++(Apache-2.0 WITH LLVM-exception) 알고리즘을 옮겨 쓰는 것과, scipy 버전을 올릴 때 golden을 다시 만드는 절차를 승인받아야 합니다.
 - HeroState 형의 위치를 정해야 합니다. Python은 duck typing이라 volume이 pipeline을 import하지 않습니다. C#에서 Gaia.Volume이 Pipeline.cs의 HeroState를 참조하면 의존 방향(core → … → volume → bake)이 뒤집힙니다. HeroState를 다른 이름공간으로 옮길지, HeroVolume이 (CellGraph, fields, LayerColumns, rivers)를 따로 받을지 골라야 합니다.
 - 이름 충돌을 풀어야 합니다. HeroVolume.Sample 메서드가 정적 클래스 Sample을 가려 HeroVolume 안의 Sample.X 접근이 컴파일 오류(CS0119)가 됩니다. Sample.cs 맨 위에 using static Gaia.Volume.Sample;을 두는 것을 제안합니다. 또 HeroVolume을 규칙대로 Sample.cs에 둘지(약 1,200줄), partial 파일로 나눌지도 정해야 합니다.
 - evaluate_grid(C = 0)를 어떻게 할지 정해야 합니다. Python은 빈 dict를 돌려 호출자가 KeyError를 냅니다. C#은 요청 키마다 길이 0 배열을 돌려주고 이 차이를 진행 기록에 적는 것을 제안합니다.
 - nx 또는 ny = 1일 때의 음수 색인 감기를 C#에서 재현할지(Wrap 도우미), 생성자에서 거부할지 정해야 합니다. 파이프라인은 n ≥ 3이라 결과에는 영향이 없습니다.
 - NaN 비트 정책을 정해야 합니다. C#이 쓰는 파일의 NaN을 0x7FF8000000000000으로 정규화할지는 IO 층 공통 규칙으로 정하는 것이 좋습니다.
-- VerticalSlice는 C# 호출자가 없어 대조 시험 용도뿐입니다. 그래도 옮길지(약 60줄, golden 1개)와, 디버그용으로 축 없는 원시 RGB PNG(Gaia.IO.Png) 저장 인자를 둘지 정해야 합니다.
+- VerticalSlice는 C# 호출자가 없어 대조 테스트 용도뿐입니다. 그래도 옮길지(약 60줄, golden 1개)와, 디버그용으로 축 없는 원시 RGB PNG(Gaia.IO.Png) 저장 인자를 둘지 정해야 합니다.
 - VolumeEval·EvalKeys 형태를 bake 담당과 맞춰야 합니다. dict 대신 형이 있는 클래스를 쓰고, 키는 d, d1, d_cave, material, solid_material, water를 씁니다.
 
 ### bake-a
@@ -4976,7 +4976,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - Python 예외 대응: ValueError, FileNotFoundError, TypeError 를 어느 C# 예외 형으로 옮길지 정해야 합니다. corridor 의 except ValueError(add_fractal_detail)와 pytest 의 거부 사례 대조가 이 결정에 기댑니다.
 - npz 바이트 동일 여부: CPython zipfile 과 같은 작은 ZIP writer(force_zip64, 1980-01-01 고정 시각, 0o600 속성, version 45)를 직접 만들지, System.IO.Compression 으로 쓰고 내용만 비교할지 정해야 합니다.
 - PNG writer: NuGet(ImageSharp 는 Six Labors Split License 라 MIT/BSD/Apache 가 아님) 대신 ZLibStream 과 CRC32 로 만든 자체 encoder 를 제안합니다. tEXt Software 에 'Matplotlib version3.11.2' 를 흉내 낼지(사실과 다름), 'Gaia <버전>' 으로 쓸지 뺄지, pHYs(3937/m)를 쓸지 정해야 합니다. 대조는 픽셀로 합니다.
-- 볼륨 주입: bake 함수가 IHeroVolume 인터페이스를 받게 하고 대조 시험에서 Python 기록값을 돌려주는 가짜를 끼우는 설계를 volume 담당과 합의해야 합니다. 그래야 bake_strata·cave_surface·build_mesh 를 volume 포트와 떼어 대조할 수 있습니다.
+- 볼륨 주입: bake 함수가 IHeroVolume 인터페이스를 받게 하고 대조 테스트에서 Python 기록값을 돌려주는 가짜를 끼우는 설계를 volume 담당과 합의해야 합니다. 그래야 bake_strata·cave_surface·build_mesh 를 volume 포트와 떼어 대조할 수 있습니다.
 - 단계 4 엔진 코드에서 Gaia.Bake.Mesh(정적 클래스)와 Godot.Mesh 가 'using Godot; using Gaia.Bake;' 아래에서 모호해집니다(CS0104). 정적 클래스 이름을 지키고 엔진 쪽에서 별칭을 쓸지 정해야 합니다.
 - docs/pipeline.md 13절은 pipeline.py 에 bake(hero, cfg, out_dir, engine_dir) 가 있다고 하지만 코드에는 없습니다(굽기는 cli.run_bake → bake_corridor). C# Pipeline.cs 에 새로 만들지 않고 Cli 가 Corridor.BakeCorridor 를 직접 부르는 안을 제안하며, 문서 불일치는 진행 기록에 적습니다.
 - 대조에서 뺄 키 목록을 확정해야 합니다. 후보는 git_commit, 모든 seconds·stages_detail 시간, diag.threads(numba 스레드 수), 그리고 C# 쪽에 같은 뜻이 없는 진단값입니다.
@@ -4993,7 +4993,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - python -m gaia.bake.globe(Globe.Main)를 Gaia.Cli 의 globe 하위 명령으로 옮길지 정해야 합니다. 지시 원문은 cli.py 의 네 명령만 요구하지만, engine/GLOBE.md 가 이 명령을 굽기 방법으로 안내합니다.
 - bake 의 2차원 격자 표현: (double[] 행 우선, int ny, int nx)로 넘길지, bake ①(corridor·heightmap)과 함께 Grid2D<T> 같은 record struct 를 둘지 정해야 합니다.
 - 예외 형 대응: Python ValueError(회랑이 except ValueError 로 잡아 디테일을 건너뜀)를 C# 의 어떤 형으로 둘지 정해야 합니다. ZeroDivisionError 처럼 잡히면 안 되는 예외와 구분해야 합니다(공용 결정).
-- Detail.DetailWeight 가 HeroVolume.evaluate_grid 를 부르므로, 시험에서 가짜 볼륨을 넣을 인터페이스(예: IHeroVolumeGrid.EvaluateGrid(x, y, up, keys))를 volume 포팅과 함께 둘지 정해야 합니다. Python 시험의 _StubVolume 과 같은 역할입니다.
+- Detail.DetailWeight 가 HeroVolume.evaluate_grid 를 부르므로, 테스트에서 가짜 볼륨을 넣을 인터페이스(예: IHeroVolumeGrid.EvaluateGrid(x, y, up, keys))를 volume 포팅과 함께 둘지 정해야 합니다. Python 테스트의 _StubVolume 과 같은 역할입니다.
 - PyJson 의 순서 DOM(정수·실수·null 구분)과 Python 형식 지정기 PyFormat(format-spec 'f'·'g'·'e', 짝수 반올림, '-0', 'nan', str.format 틀)을 어느 namespace(Gaia.IO 또는 Gaia.Numerics)에 둘지, 공용 장에서 함께 맡을지 정해야 합니다.
 - 의심 버그 B1(_sequential 의 좁은 범위 예외)을 포팅에서도 그대로 재현하는 것으로 확정할지 확인이 필요합니다(지시 원문은 고치지 않고 기록).
 - 이름 규칙: 함수 detail_settings → Detail.DetailSettings 와 겹치지 않도록 설정 record 를 Detail.Settings 로 두는 것이 괜찮은지, 비공개 클래스 _Resampler 를 Globe 안의 internal 중첩 클래스 Resampler 로 두는 것이 괜찮은지 확인이 필요합니다.
@@ -5001,13 +5001,13 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 ### env
 
 - SDK 설치 방식: 추천안 (가)처럼 시스템 설치를 필수로 하고 스크립트는 안내만 할지, 관리자 권한이 없는 경우를 위해 ~/.dotnet에 설치하는 --dotnet 선택 옵션도 둘지 정해야 합니다.
-- 단계 4에서 engine/을 .NET 판으로 바꾸면, GDScript만 만지는 사람도 .NET 판 Godot과 SDK 10이 필요합니다. 편집기가 늘 .NET을 초기화하고 project.godot에 'C#' 특징이 붙기 때문입니다. 팀이 이에 동의하는지와, conventions 11절과 engine/README의 '표준판을 쓰는 이유'를 언제 고칠지 정해야 합니다.
-- 지시 원문은 CI의 dotnet test를 단계 4로 미뤘습니다. 그러면 단계 1~3의 C# 커밋을 CI가 검증하지 않습니다. C# 빌드·시험 작업만 단계 1부터 더할지 정해야 합니다.
+- 단계 4에서 engine/을 .NET 버전으로 바꾸면, GDScript만 만지는 사람도 .NET 버전 Godot과 SDK 10이 필요합니다. 편집기가 늘 .NET을 초기화하고 project.godot에 'C#' 특징이 붙기 때문입니다. 팀이 이에 동의하는지와, conventions 11절과 engine/README의 '표준판을 쓰는 이유'를 언제 고칠지 정해야 합니다.
+- 지시 원문은 CI의 dotnet test를 단계 4로 미뤘습니다. 그러면 단계 1~3의 C# 커밋을 CI가 검증하지 않습니다. C# 빌드·테스트 작업만 단계 1부터 더할지 정해야 합니다.
 - TOML 라이브러리로 Tomlyn(TOML 1.1, 순서 보존 문서화, int64 밖 정수를 조용히 감음)을 쓸지, Tomlet(TOML 1.0으로 Python과 같은 판, Dictionary 순서는 보장 문서 없음)을 쓸지, TOML 1.0 일부만 직접 구현할지 정해야 합니다.
-- 시험 실행을 MTP 모드(global.json test.runner)만으로 할지, VSTest만 아는 IDE를 위해 xunit.runner.visualstudio와 Microsoft.NET.Test.Sdk도 둘지 정해야 합니다. 팀이 쓰는 IDE(Rider, VS Code C# Dev Kit, Visual Studio)를 확인해야 합니다.
+- 테스트 실행을 MTP 모드(global.json test.runner)만으로 할지, VSTest만 아는 IDE를 위해 xunit.runner.visualstudio와 Microsoft.NET.Test.Sdk도 둘지 정해야 합니다. 팀이 쓰는 IDE(Rider, VS Code C# Dev Kit, Visual Studio)를 확인해야 합니다.
 - uv.lock처럼 NuGet lock 파일(packages.lock.json)을 커밋하고 CI에서 --locked-mode를 강제할지 정해야 합니다.
 - Godot 4.8 정식판이 나오면 올릴지 정해야 합니다(4.8은 net10.0이 최소이고 지금은 dev.7). conventions 11절의 버전 고정 규칙과 함께 정합니다.
-- 실제 내보내기 시험 범위를 정해야 합니다. mono 템플릿 1.2 GB와 macOS 서명 설정이 필요합니다. 로컬 한 번으로 충분한지, CI에도 넣을지 정합니다.
+- 실제 내보내기 테스트 범위를 정해야 합니다. mono 템플릿 1.2 GB와 macOS 서명 설정이 필요합니다. 로컬 한 번으로 충분한지, CI에도 넣을지 정합니다.
 - 공통 관례 문제입니다. Python 클래스 이름과 모듈 정적 클래스 이름이 겹치는 경우(config.py의 class Config) 해결안으로, 모듈 함수를 같은 이름 클래스의 static 메서드로 합치는 안(Gaia.Core.Config.Load, Config.ParseAssignment)을 제안합니다. 관례 담당과 맞춰야 합니다.
 
 ### lib-kdtree
@@ -5027,12 +5027,12 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - Apple clang의 -ffp-contract=on 때문에 macOS arm64의 numpy·scipy·scikit-image 컴파일 코드 전반에서 a*b+c가 FMA로 축약될 수 있습니다(np.interp로 확인). 공통 장에 '라이브러리 대체마다 디스어셈블로 FMA 정책을 확인한다'는 규칙을 더하고 담당을 정해 주십시오(cKDTree, find_peaks, RegularGridInterpolator, brentq, marching cubes).
 - macOS가 아닌 플랫폼에서 무게까지 비트 일치가 필요합니까? 그렇다면 플랫폼 libm에 기대는 Math.Exp 대신 CORE-MATH cr_exp(MIT)를 무게 계산에 옮겨 쓰는 안이 있습니다.
 - golden npz를 np.savez_compressed(deflate)로 써도 Gaia.IO.Npz가 읽을 수 있게 할지 정해 주십시오. 커밋 상한이 1 MB라 이 항목의 golden(약 0.6~0.9 MB)에 영향이 있습니다.
-- ScipyFmaProfile을 공개 열거형과 선택 인자로 둘지, internal로 숨기고 시험에서만 InternalsVisibleTo로 바꿀지 정해 주십시오. 제안 이름(NdImage, NdBoundaryMode, ScipyFmaProfile, GaussianFilter2D)에도 이견이 있으면 알려 주십시오.
+- ScipyFmaProfile을 공개 열거형과 선택 인자로 둘지, internal로 숨기고 테스트에서만 InternalsVisibleTo로 바꿀지 정해 주십시오. 제안 이름(NdImage, NdBoundaryMode, ScipyFmaProfile, GaussianFilter2D)에도 이견이 있으면 알려 주십시오.
 
 ### lib-signal-interp-brent
 
 - 지시 원문은 Math.FusedMultiplyAdd를 금지하지만 기준 Python(macOS arm64 scipy 휠)은 보간 3곳(길이 1 가지 1곳 더)과 brentq 3곳에서 FMA로 계산합니다. WheelFma 한 곳에 모은 예외를 허용할까요, 아니면 FMA 없이 옮기고 이 두 대체만 ulp 허용 대조로 낮출까요?
-- golden 자료를 macOS arm64에서만 만들도록 고정할까요? 그러면 Windows x64 팀원은 golden을 다시 만들 수 없고 C# 시험만 돌립니다. x86-64 휠에 축약이 없는지 Windows 팀원이 dumpbin 등으로 확인해 둘까요?
+- golden 자료를 macOS arm64에서만 만들도록 고정할까요? 그러면 Windows x64 팀원은 golden을 다시 만들 수 없고 C# 테스트만 돌립니다. x86-64 휠에 축약이 없는지 Windows 팀원이 dumpbin 등으로 확인해 둘까요?
 - budyko_runoff의 np.tanh(numpy 자체 NEON SIMD 구현) 호환 함수를 공통 장에서 만들까요? climate 필드와 precip_for_runoff 근의 비트 일치가 여기에 달려 있습니다.
 - export_golden.py가 scipy 객체를 기록용 래퍼로 바꿔 끼워 실제 입력을 붙잡는 방식이 'src의 함수를 부르기만 한다'는 지시에 맞나요?
 - scipy 예외(ValueError, RuntimeError)를 C#에서 어떤 예외 형으로 옮기고, 메시지를 한국어로 바꿀지 scipy 영어 글을 둘지 공통 장에서 정해 주세요.
@@ -5047,7 +5047,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - 부피 질의 기록·재생 golden을 위해 HeroVolume 질의를 인터페이스로 받게 할지 정해 주십시오(volume 담당과 합의 필요). golden 스크립트가 monkeypatch로 호출을 기록하는 방식이 'src/gaia 함수를 부르기만' 규칙에 맞는지도 확인이 필요합니다.
 - 라이브러리 대체 golden(손으로 만든 MC 볼륨, FMA 갈림 볼륨, trimesh 무작위 메시)에서 export_golden.py가 skimage·trimesh를 직접 불러도 되는지 정해 주십시오.
 - 조각·띠 반복을 순차로 둘지 정해 주십시오(스펙은 prange만 병렬화). 나중에 조각별 결과를 순서대로 잇는 병렬화를 허용할지도 함께 정해 주십시오.
-- uv.lock의 scikit-image·trimesh·scipy 판이 바뀌면 golden과 C# 포트를 다시 맞춰야 합니다. 판을 고정할지, 판을 바꿀 때 어떤 절차를 따를지 정해 주십시오.
+- uv.lock의 scikit-image·trimesh·scipy 버전이 바뀌면 golden과 C# 포트를 다시 맞춰야 합니다. 버전을 고정할지, 버전을 바꿀 때 어떤 절차를 따를지 정해 주십시오.
 - 조각 경계 꼭짓점이 합쳐지지 않는 Python 의심 버그를 포팅 뒤 Python과 C#에서 함께 고칠 계획이 있는지 정해 주십시오. 지금은 기록만 합니다.
 
 ### io-formats
@@ -5073,7 +5073,7 @@ b458d0d9fd1b1f36081980dd07e402d71e667f042ab93c337d074ff03fbf3b2eccb3016f964155b7
 - 단계 3 시간 표에 laptop 프로필(Python 62 s, 출력 1.1 GB)도 넣을까요? 넣는다면 laptop의 정확도 대조는 보고만 할까요(히어로 고정 칸이 49만 개라 흐름 방향이 갈리기 쉬움)?
 - Windows에서 C#은 LF, Python write_json은 CRLF를 쓰는 차이를 받아들일까요?
 - 오류 문구에 쓰는 difflib.get_close_matches와 argparse의 고유 접두어 줄임까지 그대로 옮길까요?
-- 끝에서 끝 대조 도구를 Python(csharp/golden/compare_e2e.py)으로 두는 데 동의하나요? C# xUnit 끝에서 끝 시험도 함께 둘까요?
+- 끝에서 끝 대조 도구를 Python(csharp/golden/compare_e2e.py)으로 두는 데 동의하나요? C# xUnit 끝에서 끝 테스트도 함께 둘까요?
 - C# 실행 파일 이름을 uv가 PATH에 까는 Python gaia와 겹치지 않게 할까요(예: gaia-cs)? usage의 prog는 gaia로 둘까요?
 - 제안된 규칙에는 Gaia.IO.PyJson이 쓰기만 적혀 있습니다. 읽기(정수·실수 구분, 키 순서)도 같은 모듈에 두면 될까요?
 - float32 ulp 1 이하 판정에서, 0 근처의 뺄셈 값처럼 상대 오차가 커지는 필드에 근거를 단 절대 하한을 둘까요, 넘는 칸을 진행 기록에 적는 것으로 끝낼까요?

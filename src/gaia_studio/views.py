@@ -367,7 +367,7 @@ class LevelData:
         stats: dict[str, Any] = {
             "n": int(v.size),
             "finite_fraction": float(fin.size / v.size) if v.size else 0.0,
-            # 로그 눈금의 아래 끝 후보 (양수가 없으면 None). 모든 필드에 넣어 로그 단추에 씀
+            # 로그 눈금의 아래 끝 후보 (양수가 없으면 None). 모든 필드에 넣어 로그 버튼에 씀
             "positive_min": float(pos.min()) if pos.size else None,
         }
         if meta["kind"] == "categorical":

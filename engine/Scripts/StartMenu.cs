@@ -11,17 +11,17 @@ using Godot;
 namespace Gaia.Engine;
 
 /// <summary>
-/// 처음 화면 (scenes/start.tscn). 행성 설정·프로필·시드를 골라 행성을 만들고, 지난 결과를 엽니다.
+/// 시작 화면 (scenes/start.tscn). 행성 설정·프로필·시드를 골라 행성을 만들고, 지난 결과를 엽니다.
 /// </summary>
 /// <remarks>
 /// '만들기'를 누르면 Gaia 라이브러리의 <see cref="Runs.All"/> (행성 → 히어로 → 회랑 굽기 → 지구본)을 주 스레드 밖에서
 /// 돌려 user://runs/&lt;날짜-시각&gt;-&lt;프로필&gt;-s&lt;시드&gt;/ 에 씁니다. 기록 줄은 화면 아래에 쌓이고, 단계 표
 /// (<see cref="StageProgress"/>)로 진행률을 셉니다. 끝나면 <see cref="BakedPaths.RuntimeDir"/> 를 그 실행의 회랑 폴더로 두고
 /// 회랑 장면으로 갑니다. 명령줄에 <c>-- --baked-dir=&lt;폴더&gt;</c> 를 주면 처음 한 번만 이 화면을 건너뛰고 바로 회랑 장면을
-/// 엽니다. 명령줄 옵션(건너뛰기, --generate 등)은 이 실행에서 처음 화면이 처음 열릴 때만 따르므로, 회랑에서 N 으로
+/// 엽니다. 명령줄 옵션(건너뛰기, --generate 등)은 이 실행에서 시작 화면이 처음 열릴 때만 따르므로, 회랑에서 N 으로
 /// 돌아오면 이 화면이 그대로 뜹니다 (<see cref="TakeCommandLine"/>).
 /// '만드는 방법'을 '노이즈 비교본'으로 고르면 같은 행성 설정·프로필·시드로 <see cref="NoiseRuns.All"/> 을 돌려
-/// &lt;날짜-시각&gt;-&lt;프로필&gt;-s&lt;시드&gt;-noise/ 에 씁니다. Gaia 와 같은 파일 꼴이라 회랑·지구본 장면이 그대로 엽니다.
+/// &lt;날짜-시각&gt;-&lt;프로필&gt;-s&lt;시드&gt;-noise/ 에 씁니다. Gaia 와 같은 파일 형식이라 회랑·지구본 장면이 그대로 엽니다.
 /// </remarks>
 public partial class StartMenu : Control
 {
@@ -64,9 +64,9 @@ public partial class StartMenu : Control
     public static bool CommandLineUsed { get; private set; }
 
     /// <summary>
-    /// 명령줄 옵션을 아직 따르지 않았으면 true 를 돌려주고, 따른 것으로 표시합니다. 처음 화면은 처음 열릴 때만 명령줄을
+    /// 명령줄 옵션을 아직 따르지 않았으면 true 를 돌려주고, 따른 것으로 표시합니다. 시작 화면은 처음 열릴 때만 명령줄을
     /// 따릅니다. 그러지 않으면 --baked-dir 로 띄운 회랑에서 N 을 눌러도 곧바로 회랑으로 돌아가고, --generate 로 띄운
-    /// 실행은 처음 화면에 올 때마다 생성을 다시 시작합니다.
+    /// 실행은 시작 화면에 올 때마다 생성을 다시 시작합니다.
     /// </summary>
     public static bool TakeCommandLine()
     {
@@ -103,7 +103,7 @@ public partial class StartMenu : Control
     }
 
     /// <summary>
-    /// 명령줄로 화면을 몹니다 (시험·자동 실행): <c>-- --generate [--planet=earth] [--profile=tiny] [--seed=0] [--flat]
+    /// 명령줄로 화면을 몹니다 (테스트·자동 실행): <c>-- --generate [--planet=earth] [--profile=tiny] [--seed=0] [--flat]
     /// [--noise] [--quit-when-done]</c>. --noise 는 '만드는 방법'을 노이즈 비교본으로 고릅니다. --quit-when-done 이면 끝나고 'GAIA_GENERATE_OK &lt;실행 폴더&gt;' 또는
     /// 'GAIA_GENERATE_FAIL: &lt;까닭&gt;' 을 찍고 종료 코드 0/1 로 끝냅니다.
     /// </summary>
@@ -440,7 +440,7 @@ public partial class StartMenu : Control
         {
             FocusMode = FocusModeEnum.None,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TooltipText = "행성의 크기와 칸 수 묶음입니다. tiny 는 몇 초 만에 끝나는 시험용, laptop 은 노트북 기본입니다",
+            TooltipText = "행성의 크기와 칸 수 프리셋입니다. tiny 는 몇 초 만에 끝나는 테스트용, laptop 은 노트북 기본입니다",
         };
         _profile.ItemSelected += OnProfileSelected;
         grid.AddChild(_profile);
