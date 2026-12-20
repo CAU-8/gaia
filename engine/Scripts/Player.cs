@@ -107,7 +107,7 @@ public partial class Player : CharacterBody3D
         }
         else if (@event is InputEventPanGesture pan && Noclip)
         {
-            // 맥의 트랙패드와 매직 마우스는 두 손가락 스크롤을 휠 단추가 아니라 이 사건으로 보냅니다 (지구본 카메라와 같음).
+            // 맥의 트랙패드와 매직 마우스는 두 손가락 스크롤을 휠 버튼이 아니라 이 사건으로 보냅니다 (지구본 카메라와 같음).
             // 휠을 위로 한 칸 돌린 것이 Delta.Y = −1 에 해당합니다. 사건이 잘게 여러 번 오므로 그만큼씩 곱합니다.
             FlySpeedMS = Math.Clamp(FlySpeedMS * MathF.Pow(FlySpeedStep, -pan.Delta.Y), FlySpeedMinMS, FlySpeedMaxMS);
         }

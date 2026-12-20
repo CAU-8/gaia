@@ -1,87 +1,90 @@
-# 다른 프로젝트에서 가져온 코드와 자료의 라이선스
+# 외부 코드 및 데이터 라이선스 고지 (Third-Party Notices)
 
-> 이 저장소의 코드와 문서는 누구나 고쳐 쓰고 다시 나눠 줄 수 있습니다. 다만 다른 프로젝트에서 옮겨 온 함수와 색 목록, 진짜 지구 자료에서 잘라 온 파일은 원래 조건을 따릅니다. 이 문서는 그런 파일이 어디 있고, 어떤 조건을 지켜야 하는지 적습니다. 새 코드나 자료를 넣을 때 지킬 규칙은 [docs/conventions.md](docs/conventions.md) 9절에 있습니다.
+> 이 저장소의 자체 코드와 문서는 MIT 라이선스로 자유롭게 사용·수정·재배포할 수 있습니다. 다만 외부 오픈소스 프로젝트에서 이식한 일부 수치 함수·색상표와 실제 지구 데이터셋에서 추출한 파일은 각 원본의 라이선스 조건을 따릅니다. 새로운 외부 코드나 데이터를 추가할 때의 규칙은 [docs/conventions.md](docs/conventions.md) 9절을 참고하세요.
 
-## 1. 이 저장소의 라이선스
+## 1. 이 저장소의 기본 라이선스
 
-라이선스 글이 없는 코드는 GitHub에 공개되어 있어도, 남이 복사하거나 고쳐 쓸 수 없습니다. 저작권법은 따로 허락하지 않은 권리를 모두 저작자에게 남겨 두기 때문입니다. 그래서 맨 위의 [LICENSE](LICENSE)에 허락하는 범위를 적었습니다.
+- **라이선스:** MIT 라이선스 ([LICENSE](LICENSE)) — 저작권 고지와 라이선스 전문을 함께 유지하면 누구나 복제·수정·재배포·상업적 이용을 할 수 있으며, 작성자는 별도의 보증 책임을 지지 않습니다.
+- **적용 범위:** 저장소의 자체 C#·Python 코드, 문서, 다이어그램·그림, 스튜디오 로고(`src/gaia_studio/static/logo.gif`). 단, 아래 3절에 명시된 외부 유래 데이터 파일은 각 원자료의 조건을 따릅니다.
+- **저작권자:** `Gaia contributors` (Git 커밋 기록에 등록된 모든 기여자).
 
-- **라이선스.** MIT 라이선스(저작권 문구와 라이선스 글을 함께 남기면 누구나 쓰고, 고치고, 다시 나눠 주고, 팔 수 있게 허락하는 라이선스)입니다. 만든 사람은 아무것도 보증하지 않습니다.
-- **덮는 범위.** 코드, 문서, 그림, 스튜디오 로고(`src/gaia_studio/static/logo.gif`)입니다. 3절의 자료 파일은 빠집니다.
-- **저작권자.** `Gaia contributors`입니다. 이 저장소에 코드와 문서를 쓴 모든 사람을 가리킵니다. 누가 무엇을 썼는지는 git 기록에 있습니다.
+아래 2절에 나열된 허용형 오픈소스 라이선스(BSD-3-Clause, PSF-2.0, Apache-2.0, CC0 등) 코드는 원저작권 고지와 라이선스 전문([docs/licenses/](docs/licenses/))을 보존하는 조건으로 MIT 저장소에 함께 포함할 수 있습니다.
 
-그럼 MIT 저장소에 다른 라이선스의 코드를 섞어도 될까요? 2절의 라이선스는 모두 섞을 수 있습니다. 조건은 원래 저작권 문구와 라이선스 글을 함께 남기는 일입니다. 몇몇 라이선스는 원본에서 바꾼 점의 요약도 요구합니다(2절 끝). 그래서 원문을 [docs/licenses/](docs/licenses/)에 둡니다.
+---
 
-## 2. 다른 프로젝트에서 옮겨 온 코드와 색표
+## 2. 외부 오픈소스에서 이식한 코드와 색상표
 
-C# 생성기는 golden 파일(옛 파이썬 생성기의 결과를 정답으로 저장해 두고, 새 결과가 비트까지 같은지 비교하는 시험 자료)과 비트까지 같은 값을 내야 합니다. 그래서 몇몇 함수는 numpy·scipy·CPython(파이썬 표준 구현)의 계산 순서와 상수표를 그대로 옮겼습니다. 그림과 지형 텍스처의 색은 matplotlib 색표(값을 색으로 바꾸는 표)의 값을 그대로 옮겼습니다.
+C# 생성기는 초기 Python 생성기가 남긴 골든 파일(`tests/golden/data/`)과 비트 단위까지 일치하는 결과를 내야 하므로, 일부 수치 연산과 파서는 `numpy`, `scipy`, `CPython` 표준 라이브러리의 연산 순서와 상수표를 그대로 C#으로 이식했습니다. 시각화와 지형 텍스처에 쓰는 색상표는 `matplotlib`의 색상 배열을 옮겨 왔습니다.
 
-| 파일 | 옮겨 온 원본 | 라이선스 | 원문 |
+| 저장소 파일 | 이식 원본 | 라이선스 및 저작권자 | 라이선스 원문 |
 |---|---|---|---|
-| `src/Gaia/IO/Toml.cs` | CPython 3.13 `Lib/tomllib`(설정 파일 TOML을 읽는 코드). 원래 tomli 프로젝트의 코드입니다 | MIT, Taneli Hukkinen | 파일 머리 주석 |
-| `src/Gaia/Numerics/NpUfunc.cs` | numpy 2.5.3의 tanh 계산(`loops_hyperbolic.dispatch.cpp.src`)이 쓰는 16구간 표와 다항식. numpy가 Intel SVML에서 바꿔 온 코드입니다 | BSD-3-Clause, NumPy Developers | [numpy_license.txt](docs/licenses/numpy_license.txt) |
-| `src/Gaia/Numerics/NpReduce.cs` | numpy가 배열을 반씩 나눠 더하는 순서(`loops_utils.h.src`의 pairwise 합) | BSD-3-Clause, NumPy Developers | [numpy_license.txt](docs/licenses/numpy_license.txt) |
-| `src/Gaia/Numerics/Interp.cs`의 `Brentq` | scipy의 근 찾기 코드 `optimize/Zeros/brentq.c` | BSD-3-Clause, SciPy Developers | [scipy_license.txt](docs/licenses/scipy_license.txt) |
-| `src/Gaia/Numerics/SciPy.cs`의 가우시안 필터 | scipy.ndimage의 1차원 필터 계산(`NI_Correlate1D`)과 가우시안 커널 | BSD-3-Clause, SciPy Developers | [scipy_license.txt](docs/licenses/scipy_license.txt) |
-| `src/Gaia/Core/Config.cs`의 `DiffLib` | CPython 3.13 `Lib/difflib.py`의 `SequenceMatcher`와 `get_close_matches`. 설정 키를 틀리게 적으면 비슷한 키를 알려 줄 때 씁니다 | PSF 라이선스 2판 | [python_license.txt](docs/licenses/python_license.txt) |
-| `src/Gaia.Figures/Raster.cs`, `src/Gaia/Compare/CompareRender.cs` | matplotlib의 값 범위 맞추기(`Normalize`, `TwoSlopeNorm`)와 언덕 그림자(`LightSource`의 hillshade와 soft 섞기) 식 | matplotlib 라이선스 | [matplotlib_license.txt](docs/licenses/matplotlib_license.txt) |
-| `src/Gaia/Bake/ColormapData.cs`, `src/Gaia.Figures/FigureColormapData.cs` | matplotlib 3.11.2 색표의 값. 색표마다 라이선스가 다릅니다(아래 표) | 아래 표 | 아래 표 |
+| `src/Gaia/IO/Toml.cs` | CPython 3.13 `Lib/tomllib` (`tomli` 기반 TOML 파서) | MIT, Taneli Hukkinen | 파일 상단 주석 |
+| `src/Gaia/Numerics/NpUfunc.cs` | NumPy 2.5.3 `tanh` 다항식·16구간 상수표 (`loops_hyperbolic.dispatch.cpp.src`, Intel SVML 유래) | BSD-3-Clause, NumPy Developers | [numpy_license.txt](docs/licenses/numpy_license.txt) |
+| `src/Gaia/Numerics/NpReduce.cs` | NumPy 쌍별 합산(pairwise sum) 루틴 (`loops_utils.h.src`) | BSD-3-Clause, NumPy Developers | [numpy_license.txt](docs/licenses/numpy_license.txt) |
+| `src/Gaia/Numerics/Interp.cs` (`Brentq`) | SciPy 근 탐색 알고리즘 `optimize/Zeros/brentq.c` | BSD-3-Clause, SciPy Developers | [scipy_license.txt](docs/licenses/scipy_license.txt) |
+| `src/Gaia/Numerics/SciPy.cs` (가우시안 필터) | `scipy.ndimage` 1차원 상관 필터(`NI_Correlate1D`) 및 가우시안 커널 | BSD-3-Clause, SciPy Developers | [scipy_license.txt](docs/licenses/scipy_license.txt) |
+| `src/Gaia/Core/Config.cs` (`DiffLib`) | CPython 3.13 `Lib/difflib.py`의 `SequenceMatcher`, `get_close_matches` (오타 설정 키 유사 후보 안내용) | PSF License Version 2 | [python_license.txt](docs/licenses/python_license.txt) |
+| `src/Gaia.Figures/Raster.cs`, `src/Gaia/Compare/CompareRender.cs` | Matplotlib 정규화(`Normalize`, `TwoSlopeNorm`) 및 음영 기복(`LightSource` hillshade·soft blend) 수식 | Matplotlib License | [matplotlib_license.txt](docs/licenses/matplotlib_license.txt) |
+| `src/Gaia/Bake/ColormapData.cs`, `src/Gaia.Figures/FigureColormapData.cs` | Matplotlib 3.11.2 색상표 조회 배열 (색상표별 세부 라이선스는 아래 표 참고) | 아래 표 참고 | 아래 표 참고 |
 
-라이선스마다 지킬 조건은 이렇습니다.
+**주요 라이선스 준수 사항:**
+- **BSD-3-Clause:** 원저작권 문구, 3개 조항, 면책 조항을 보존하며 원작자 이름을 허가 없이 홍보에 사용하지 않습니다.
+- **PSF-2.0 및 Matplotlib 라이선스:** 원저작권 문구를 보존하고 원본 대비 변경 사항을 요약해 밝힙니다.
 
-- **BSD-3-Clause.** 원래 저작권 문구, 조건 세 줄, 면책 글을 남기면 고쳐 쓰고 나눠 줄 수 있습니다. 원작자의 허락 없이 그 이름을 우리 결과물 홍보에 쓰지 못합니다.
-- **PSF 라이선스.** 파이썬 소프트웨어 재단의 라이선스입니다. 저작권 문구를 남기고, 원본에서 무엇을 바꿨는지 짧게 적어야 합니다.
-- **matplotlib 라이선스.** PSF 라이선스를 바탕으로 쓴 라이선스라 조건이 같습니다.
+**색상표별 출처와 라이선스** (`GaiaOcean`, `GaiaLand`는 이 저장소에서 자체 정의한 색상표이므로 MIT 적용):
 
-색표마다 만든 곳과 라이선스는 이렇습니다. `GaiaOcean`, `GaiaLand`(구운 지형 텍스처의 바다·육지 색)는 이 저장소가 정한 색이라 MIT입니다.
-
-| 색표 | 쓰는 파일 | 만든 곳 | 라이선스 | 원문 |
+| 색상표 이름 | 사용 위치 | 원작자 / 출처 | 라이선스 | 라이선스 원문 |
 |---|---|---|---|---|
-| viridis, magma | 두 파일 모두 (magma는 `FigureColormapData.cs`만) | Nathaniel J. Smith, Stéfan van der Walt, Eric Firing | CC0 1.0(저작권을 포기한다는 선언. 출처 표시만 부탁함) | 없음 |
-| Blues, YlGnBu | 두 파일 모두 (Blues는 `FigureColormapData.cs`만. 지형 색표 `Terrain`의 앞쪽 128색도 Blues) | Cynthia Brewer, Mark Harrower, 펜실베이니아 주립대(ColorBrewer) | Apache-2.0(라이선스 글 사본을 함께 줘야 함) | [matplotlib_license_colorbrewer.txt](docs/licenses/matplotlib_license_colorbrewer.txt), [apache_license_2.0.txt](docs/licenses/apache_license_2.0.txt) |
-| gist_earth | `FigureColormapData.cs` (지형 색표 `Terrain`의 뒤쪽 128색도 gist_earth) | David H. Munro(Yorick·Gist), 캘리포니아 대학교 | Yorick 라이선스(BSD와 비슷하게 저작권 문구를 남기면 쓸 수 있음) | [matplotlib_license_yorick.txt](docs/licenses/matplotlib_license_yorick.txt) |
-| copper, tab20 | copper는 `FigureColormapData.cs`, tab20은 두 파일 모두 | matplotlib 개발팀. tab20 값은 Vega의 category20 팔레트에서 왔다고 matplotlib가 적어 둡니다 | matplotlib 라이선스 | [matplotlib_license.txt](docs/licenses/matplotlib_license.txt) |
+| `viridis`, `magma` | 두 파일 모두 (`magma`는 `FigureColormapData.cs` 전용) | Nathaniel J. Smith, Stéfan van der Walt, Eric Firing | CC0 1.0 (퍼블릭 도메인 기증) | — |
+| `Blues`, `YlGnBu` | 두 파일 모두 (`Blues`는 `FigureColormapData.cs` 및 `Terrain` 하위 128색에 사용) | Cynthia Brewer, Mark Harrower, Penn State Univ. (ColorBrewer) | Apache-2.0 | [matplotlib_license_colorbrewer.txt](docs/licenses/matplotlib_license_colorbrewer.txt), [apache_license_2.0.txt](docs/licenses/apache_license_2.0.txt) |
+| `gist_earth` | `FigureColormapData.cs` (`Terrain` 상위 128색 포함) | David H. Munro (Yorick · Gist), Univ. of California | Yorick License (BSD 유사 허용형) | [matplotlib_license_yorick.txt](docs/licenses/matplotlib_license_yorick.txt) |
+| `copper`, `tab20` | `copper`는 `FigureColormapData.cs`, `tab20`은 두 파일 모두 | Matplotlib Development Team (`tab20`은 Vega `category20` 유래) | Matplotlib License | [matplotlib_license.txt](docs/licenses/matplotlib_license.txt) |
 
-**원본에서 바꾼 점.** PSF 라이선스와 matplotlib 라이선스는 원본을 바탕으로 만든 코드에 무엇을 바꿨는지 짧게 적으라고 합니다.
+**원본 대비 변경 요약 (PSF / Matplotlib 라이선스 고지 의무):**
+- **Matplotlib:** Matplotlib 3.11.2에서 추출한 룩업 테이블 수치 자체는 변경하지 않고 C# 정적 배열로 옮겼으며, 정규화 및 음영 기복 수식은 C#으로 재작성했습니다.
+- **CPython `difflib`:** Python 함수를 C#으로 이식하면서, UTF-16 코드 유닛 기반인 C# 문자열을 유니코드 코드 포인트(`Rune`) 배열로 변환해 Python과 동일한 문자 단위로 비교하도록 조정했습니다.
 
-- **matplotlib.** 색표는 matplotlib 3.11.2가 계산한 조회표 값을 C# 배열로 옮겼고, 값은 고치지 않았습니다. 값 범위 맞추기와 언덕 그림자 식은 C#으로 다시 썼습니다. 이 식으로 그린 그림은 matplotlib 그림과 눈으로 보아 같은 수준까지만 맞춥니다.
-- **CPython `difflib`.** 두 함수를 C#으로 옮겼습니다. C# 문자열은 UTF-16 단위로 글자를 세므로, 파이썬과 같게 유니코드 코드 포인트(글자 하나마다 붙은 번호) 단위로 바꿔 비교합니다.
+---
 
-## 3. 진짜 지구 자료에서 잘라 온 파일
+## 3. 실제 지구 데이터셋에서 추출해 저장소에 커밋한 파일
 
-이 파일들은 이 저장소가 만든 자료가 아니라서 MIT가 덮지 않습니다. 원자료의 조건을 따릅니다. 원자료 전체를 받는 법은 [data/README.md](data/README.md)에 있습니다.
+아래 파일들은 자체 저작물이 아니므로 원자료의 이용 조건과 출처 표기 의무를 따릅니다. 원자료 전체 다운로드 및 상세 주의사항은 [data/README.md](data/README.md)에 있습니다.
 
-| 파일 | 원자료 | 조건 | 인용 |
+| 저장소 경로 | 원자료 출처 | 이용 조건 | 인용 문헌 |
 |---|---|---|---|
-| `tests/fixtures/lope_tile512_30m.npz`, `tests/fixtures/rabi_tile512_30m.npz` | AfriSAR(NASA가 가봉 숲을 항공 레이더로 찍은 자료) 안의 지형 높이. 높이는 SRTM(2000년에 우주왕복선 레이더로 잰 높이 지도)에서 왔습니다 | NASA 자료라 쓰는 데 제한이 없고, 인용을 요청합니다 | Hawkins 외 2018, doi:10.3334/ORNLDAAC/1577 |
-| `analysis/afrisar/results/*.npz`, `analysis/veg/results/lope_exemplar_profiles.npz`, `docs/figures/afrisar_overview.png` | AfriSAR에서 계산한 결과와 그림 | 위와 같음 | 위와 같음 |
-| `configs/pilot_basins.csv` | OCTOPUS v2(강 모래로 잰 유역의 침식 속도 모음)에서 고른 유역 40개의 행 | 라이선스를 아직 확인하지 못해, 더 엄격한 CC BY-NC-SA 4.0으로 다룹니다. 출처를 밝히고, 상업적으로 쓰지 않고, 다시 나눠 줄 때 같은 조건을 붙입니다 | Codilean 외 2022, doi:10.5194/essd-14-3695-2022 |
-| `docs/licenses/copernicus_dem_licence_cdse_2025-02-21.pdf` | Copernicus DEM(유럽 연합과 유럽 우주국 ESA의 높이 지도)의 라이선스 문서 | 문서를 낸 곳의 저작물입니다. 참고용으로 둡니다 | — |
-| `docs/licenses/*.txt` | 2절 라이선스의 원문 | 원문을 낸 곳의 저작물입니다 | — |
+| `tests/fixtures/lope_tile512_30m.npz`, `tests/fixtures/rabi_tile512_30m.npz` | NASA AfriSAR(가봉 열대우림 항공 레이더 자료) 내 SRTM 기반 지형 고도 타일 | NASA 공개 과학 데이터 (이용 제한 없음, 학술 인용 권장) | Hawkins 외 2018, `doi:10.3334/ORNLDAAC/1577` |
+| `analysis/afrisar/results/*.npz`, `analysis/veg/results/lope_exemplar_profiles.npz`, `docs/figures/afrisar_overview.png` | AfriSAR 원자료로부터 산출한 요약 통계와 그림 | 위와 같음 | 위와 같음 |
+| `configs/pilot_basins.csv` | OCTOPUS v2($^{10}\text{Be}$ 유역 침식률 데이터베이스)에서 추출한 파일럿 유역 40개 메타데이터 | 라이선스 표기 혼재로 보수적으로 **CC BY-NC-SA 4.0**(출처 표시·비상업·동일조건변경허락) 적용 | Codilean 외 2022, `doi:10.5194/essd-14-3695-2022` |
+| `configs/reference/earth.json` | ETOPO 2022, CHELSA, Global Aridity v3.1, RiverATLAS v1.0, Copernicus GLO-90, OCTOPUS v2, AfriSAR에서 집계한 분포·곡선 요약표(43 kB) | 각 원자료의 출처 표기 및 비상업 조건(Copernicus 고지문, OCTOPUS CC BY-NC-SA 4.0, Global Aridity 비상업 조건 등) 준수 ([configs/reference/README.md](configs/reference/README.md)) | 파일 내 `sources` 필드 및 [data/README.md](data/README.md) |
+| `docs/licenses/copernicus_dem_licence_cdse_2025-02-21.pdf`, `docs/licenses/*.txt` | Copernicus DEM 및 오픈소스 라이선스 원문 문서 | 각 발행 기관의 원문 저작물(참고 및 고지용 보관) | — |
 
-## 4. 설치해서 쓰는 패키지
+---
 
-아래 패키지는 저장소에 들어 있지 않고, 각자 컴퓨터에 설치할 때 받습니다. 그래서 저장소에 원문을 둘 의무는 없고, 라이선스만 적어 둡니다. 판은 잠금 파일(`packages.lock.json`, `uv.lock`)을 따릅니다.
+## 4. 설치해서 사용하는 외부 패키지 의존성
 
-| 쓰는 곳 | 패키지 | 라이선스 |
+아래 패키지들은 저장소에 포함되지 않고 각 개발 환경에서 설치 시 내려받습니다(정확한 버전은 `packages.lock.json` 및 `uv.lock` 참고).
+
+| 사용 영역 | 패키지 | 라이선스 |
 |---|---|---|
-| 생성기 본체 `src/Gaia` | 없음 | — |
-| 결과 그림 `src/Gaia.Figures` (명령줄 `src/Gaia.Cli`와 C# 시험도 이 프로젝트를 거쳐 씀) | ScottPlot, SkiaSharp, HarfBuzzSharp, PureHDF | MIT |
-| 엔진 `engine/` | GodotSharp, GodotSharpEditor, Godot.SourceGenerators | MIT |
-| C# 시험 `tests/Gaia.Tests` | xunit.v3과 그 하위 패키지 / 함께 딸려 오는 Microsoft.Testing.Platform 등 | Apache-2.0 / MIT |
-| 계산 속도 비교 도구 `tools/ComputeBench` | ILGPU 1.5.3 | University of Illinois/NCSA(MIT와 거의 같은 조건) |
-| 파이썬 기본 묶음 (스튜디오는 numpy와 scipy만 부름) | numpy, scipy, numba | BSD |
-| 파이썬 `dev` 묶음 | pytest, ruff / hypothesis / matplotlib | MIT / MPL-2.0 / matplotlib 라이선스 |
-| 파이썬 `data` 묶음 | h5py, h5netcdf, rasterio, geopandas / xarray, pyarrow / pyogrio | BSD / Apache-2.0 / MIT |
-| 파이썬 `mesh` 묶음 | scikit-image / trimesh | BSD / MIT |
-| 파이썬 `analysis` 묶음 | pyflwdir, landlab | MIT |
-| 파이썬 `gpl` 묶음 | fastscapelib, topotoolbox | GPL-3.0. `analysis/`에서만 부릅니다 |
-| 파이썬 `notebook` 묶음 | jupyterlab, ipykernel | BSD |
+| 생성기 핵심 `src/Gaia` | 외부 NuGet 패키지 없음 | — |
+| 결과 그림 `src/Gaia.Figures` (`Gaia.Cli`, `Gaia.Tests`에서 참조) | `ScottPlot`, `SkiaSharp`, `HarfBuzzSharp`, `PureHDF` | MIT |
+| Godot 뷰어 `engine/` | `GodotSharp`, `GodotSharpEditor`, `Godot.SourceGenerators` | MIT |
+| C# 테스트 `tests/Gaia.Tests` | `xunit.v3` 및 하위 패키지 / `Microsoft.Testing.Platform` 등 | Apache-2.0 / MIT |
+| 커널 벤치마크 `tools/ComputeBench` | `ILGPU` 1.5.3 | University of Illinois/NCSA (MIT 유사 허용형) |
+| Python 기본 의존성 (`gaia_studio` 실행용) | `numpy`, `scipy` | BSD-3-Clause |
+| Python `dev` 그룹 | `pytest`, `ruff`, `pillow` / `hypothesis` / `matplotlib` | MIT·HPND / MPL-2.0 / Matplotlib License |
+| Python `data` 그룹 (`gaia earth-ref` 등 원자료 읽기용) | `h5py`, `h5netcdf`, `rasterio`, `geopandas` / `xarray`, `pyarrow` / `pyogrio` | BSD / Apache-2.0 / MIT |
+| Python `analysis` 그룹 | `pyflwdir`, `landlab` / `numba`, `h5py` | MIT / BSD |
+| Python `gpl` 그룹 (`analysis/` 전용) | `fastscapelib`, `topotoolbox` | GPL-3.0 (`analysis/` 외부 import 금지) |
+| Python `notebook` 그룹 | `jupyterlab`, `ipykernel` | BSD-3-Clause |
 
-빌드한 프로그램을 나눠 줄 때는 조건이 하나 더 생깁니다. Godot로 내보낸 게임이나 `dotnet publish` 결과에는 위 패키지와 Godot 엔진이 들어갑니다. 이 실행 파일을 나눠 주려면 그 라이선스 글도 함께 넣어야 합니다. Godot는 크레딧 화면이나 함께 내는 파일에 Godot 라이선스 글과 Godot가 쓰는 제3자 라이선스 목록을 넣으라고 안내합니다([Godot 문서 'Complying with licenses'](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)).
+**실행 바이너리 배포 시 유의사항:** Godot 내보내기 앱(`.app`, `.exe`)이나 `dotnet publish` 결과물에는 위 런타임 라이브러리와 Godot 엔진 바이너리가 함께 패키징됩니다. 바이너리를 외부에 배포할 때는 포함된 패키지와 Godot 엔진의 제3자 라이선스 고지문을 함께 동봉해야 합니다([Godot 공식 라이선스 준수 안내](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)).
+
+---
 
 ## 더 볼 곳
 
-- 새 코드나 자료를 넣을 때 지킬 규칙: [docs/conventions.md](docs/conventions.md) 9절
-- 받는 자료의 출처와 꼭 붙여야 하는 문구: [data/README.md](data/README.md)
-- 시험용 지형 조각을 다시 만드는 법: [tests/fixtures/README.md](tests/fixtures/README.md)
+- 외부 코드·데이터 도입 및 라이선스 격리 규칙: [docs/conventions.md](docs/conventions.md) 9절
+- 지구 원자료별 의무 출처 표기 문구: [data/README.md](data/README.md)
+- 지구 비교 기준 요약 파일 안내: [configs/reference/README.md](configs/reference/README.md)
+- 테스트 픽스처 재생성 방법: [tests/fixtures/README.md](tests/fixtures/README.md)

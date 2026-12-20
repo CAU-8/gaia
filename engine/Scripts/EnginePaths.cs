@@ -96,7 +96,7 @@ public static class EnginePaths
     }
 
     /// <summary>
-    /// 지난 실행 하나 (회랑 manifest 가 있는 실행 폴더). Generator 는 회랑 목차의 generator: Gaia 실행은 빈 글, 노이즈 비교본은 "noise".
+    /// 지난 실행 하나 (회랑 manifest 가 있는 실행 폴더). Generator 는 회랑 매니페스트의 generator: Gaia 실행은 빈 글, 노이즈 비교본은 "noise".
     /// </summary>
     public sealed record RunEntry(string Name, string Dir, string Profile, string Seed, bool HasGlobe, DateTime Time, string Generator = "")
     {

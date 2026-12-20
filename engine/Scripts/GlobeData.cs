@@ -174,7 +174,7 @@ public sealed class GlobeData
             (float)(Math.Cos(lat) * Math.Cos(lon)), (float)Math.Sin(lat), (float)(-Math.Cos(lat) * Math.Sin(lon)));
     }
 
-    /// <summary>"북위 37.52°, 동경 127.03°" 꼴의 글.</summary>
+    /// <summary>"북위 37.52°, 동경 127.03°" 형식의 글.</summary>
     public static string FormatLatLon(Vector2 ll, int digits = 2)
     {
         string fmt = "F" + digits.ToString(CultureInfo.InvariantCulture);
@@ -352,7 +352,7 @@ public sealed class GlobeData
         return double.NaN;
     }
 
-    /// <summary>범주 넓이 몫의 잣대를 설명하는 글 (globe.json 의 area_fraction_note, 없으면 빈 글).</summary>
+    /// <summary>범주 넓이 몫의 기준을 설명하는 글 (globe.json 의 area_fraction_note, 없으면 빈 글).</summary>
     public string AreaFractionNote(string name) => Json.Str(Field(name), "area_fraction_note", "");
 
     /// <summary>범주 필드의 범주 [{"id", "label", "rgb"}] (globe.json 순서).</summary>

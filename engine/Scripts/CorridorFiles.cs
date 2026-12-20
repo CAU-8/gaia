@@ -12,7 +12,7 @@ namespace Gaia.Engine;
 /// 회랑을 불러올 때 읽을 경로와 회랑 지형 설정. 주 스레드에서 만들어 다른 스레드로 넘깁니다.
 /// </summary>
 /// <remarks>
-/// <see cref="BakedPaths"/> 는 명령줄과 처음 화면의 선택을 보므로 주 스레드에서만 읽습니다.
+/// <see cref="BakedPaths"/>는 명령줄 인자와 시작 화면의 선택을 참조하므로 메인 스레드에서만 읽습니다.
 /// </remarks>
 public sealed record CorridorRequest(string Dir, string BaseStem, string DetailStem, string FallbackStem, float SkirtM, Rect2 Hole)
 {
@@ -42,14 +42,14 @@ public sealed class LoadProgress
 /// 동굴 메시는 편집기가 가져온(import) 사본을 쓰지 않고 늘 파일에서 읽습니다. 다시 구운 뒤 가져오기를 돌리지 않으면
 /// 가져온 사본이 옛 동굴일 수 있기 때문입니다.
 /// 파일이 없거나 읽지 못해도 멈추지 않고 <see cref="Problems"/> 에 한 줄을 더합니다. 회랑 화면의 '불러오기 문제' 상자가
-/// 이 줄을 보여 줍니다. 목차(manifest.json)의 files 에 있는데 없는 파일도 문제로 셉니다.
+/// 이 줄을 보여 줍니다. 매니페스트(manifest.json)의 files 에 있는데 없는 파일도 문제로 셉니다.
 /// </remarks>
 public sealed class CorridorFiles
 {
     /// <summary>읽는 단계의 화면 이름. <see cref="Read"/> 가 이 순서로 지나갑니다.</summary>
     public static readonly string[] Stages =
     [
-        "목차 파일(manifest.json) 읽는 중",
+        "매니페스트 파일(manifest.json) 읽는 중",
         "회랑 지형(걷는 땅) 읽고 메시 계산하는 중",
         "땅속 암석 부피(strata.u8) 읽는 중",
         "주변 지형(유역 전체) 읽고 메시 계산하는 중",
@@ -68,7 +68,7 @@ public sealed class CorridorFiles
     /// <summary>읽은 굽기 폴더 (끝에 / 없음).</summary>
     public string Dir { get; }
 
-    /// <summary>회랑 목차. 없거나 읽지 못하면 null 이고, 그때는 회랑 지형(또는 표본)만 만듭니다.</summary>
+    /// <summary>회랑 매니페스트. 없거나 읽지 못하면 null 이고, 그때는 회랑 지형(또는 표본)만 만듭니다.</summary>
     public OrderedDictionary<string, object?>? Manifest { get; private set; }
 
     /// <summary>엔진 Y + YOffsetM = 해발 고도 (m).</summary>
@@ -229,24 +229,24 @@ public sealed class CorridorFiles
         Lap("entrances", ref t);
     }
 
-    /// <summary>목차를 읽습니다. 쓸 수 있으면 null, 아니면 문제 글 ({without} 자리에 '무엇만 보여 주는지'를 넣음).</summary>
+    /// <summary>매니페스트를 읽습니다. 쓸 수 있으면 null, 아니면 문제 글 ({without} 자리에 '무엇만 보여 주는지'를 넣음).</summary>
     private string? ReadManifest()
     {
         string path = Dir.PathJoin("manifest.json");
         if (!Files.Exists(path))
         {
             return $"구운 회랑의 목차 파일이 없어 {{without}} (찾은 곳: {path}). "
-                + "N으로 처음 화면에 가서 행성을 만들거나, --baked-dir 에 실행 폴더 안의 corridor 폴더를 절대 경로로 주세요";
+                + "N으로 시작 화면에 가서 행성을 만들거나, --baked-dir 에 실행 폴더 안의 corridor 폴더를 절대 경로로 주세요";
         }
         OrderedDictionary<string, object?>? parsed = Json.ReadObject(path);
         if (parsed is null)
         {
-            return $"회랑 목차 파일을 JSON 객체로 읽지 못해 {{without}}: {path}. {RebakeHint()}";
+            return $"회랑 매니페스트(manifest.json)를 JSON 객체로 읽지 못해 {{without}}: {path}. {RebakeHint()}";
         }
         string format = Json.S(Json.Get(parsed, "format"));
         if (format != CorridorFormat)
         {
-            return $"회랑 목차 파일의 format 이 {CorridorFormat} 가 아니라서 {{without}} (받은 값: {format}): {path}. "
+            return $"회랑 매니페스트의 format 이 {CorridorFormat} 가 아니라서 {{without}} (받은 값: {format}): {path}. "
                 + "실행 폴더 안의 corridor 폴더를 골랐는지 확인하세요";
         }
         try
@@ -259,7 +259,7 @@ public sealed class CorridorFiles
         }
         catch (Exception e) when (e is KeyNotFoundException or NullReferenceException or InvalidCastException or FormatException)
         {
-            return $"회랑 목차 파일에 frame.y_offset_m 이나 corridor.rect_engine_m 이 없어 {{without}} (예전 굽기?): {path}. {RebakeHint()}";
+            return $"회랑 매니페스트에 frame.y_offset_m 이나 corridor.rect_engine_m 이 없어 {{without}} (예전 굽기?): {path}. {RebakeHint()}";
         }
         Manifest = parsed;
         _listed = (Json.Arr(Json.Get(parsed, "files")) ?? []).Select(Json.S).ToHashSet();
@@ -267,7 +267,7 @@ public sealed class CorridorFiles
     }
 
     /// <summary>
-    /// 회랑 지형을 하나만 고릅니다: 목차가 있고 프랙탈 디테일 높이맵이 있으면 디테일, 아니면 기본 높이맵,
+    /// 회랑 지형을 하나만 고릅니다: 매니페스트가 있고 프랙탈 디테일 높이맵이 있으면 디테일, 아니면 기본 높이맵,
     /// 기본 높이맵이 없으면 표본. 디테일을 쓰면 기본 높이맵은 높이만 읽고 메시는 만들지 않습니다.
     /// </summary>
     private void ReadTerrain(CorridorRequest request, bool baked)
@@ -315,7 +315,7 @@ public sealed class CorridorFiles
     }
 
     /// <summary>
-    /// 있으면 읽는 높이맵 레이어. 파일이 없으면 null 이고, 목차에 있는데 없거나 읽지 못하면 문제 한 줄을 남깁니다.
+    /// 있으면 읽는 높이맵 레이어. 파일이 없으면 null 이고, 매니페스트에 있는데 없거나 읽지 못하면 문제 한 줄을 남깁니다.
     /// </summary>
     private HeightmapLoader? ReadOptional(string name, string label)
     {
@@ -324,7 +324,7 @@ public sealed class CorridorFiles
         {
             if (Listed(name + ".json") || Listed(name + ".bin"))
             {
-                Problem($"{label} 파일이 없어 이 레이어 없이 엽니다: {stem}.json·.bin (목차 manifest.json 에는 있음). {RebakeHint()}");
+                Problem($"{label} 파일이 없어 이 레이어 없이 엽니다: {stem}.json·.bin (매니페스트 manifest.json 에는 있음). {RebakeHint()}");
             }
             return null;
         }
@@ -344,7 +344,7 @@ public sealed class CorridorFiles
         {
             if (Listed("caves.glb"))
             {
-                Problem($"동굴 메시 파일이 없어 동굴 레이어 없이 엽니다: {CavePath} (목차 manifest.json 에는 있음). {RebakeHint()}");
+                Problem($"동굴 메시 파일이 없어 동굴 레이어 없이 엽니다: {CavePath} (매니페스트 manifest.json 에는 있음). {RebakeHint()}");
             }
             return;
         }
@@ -367,7 +367,7 @@ public sealed class CorridorFiles
         {
             if (Listed("entrances.json"))
             {
-                Problem($"동굴 입구 목록 파일이 없어 T 키로 입구에 갈 수 없습니다: {path} (목차 manifest.json 에는 있음). {RebakeHint()}");
+                Problem($"동굴 입구 목록 파일이 없어 T 키로 입구에 갈 수 없습니다: {path} (매니페스트 manifest.json 에는 있음). {RebakeHint()}");
             }
             return;
         }

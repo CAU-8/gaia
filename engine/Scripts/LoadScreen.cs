@@ -9,8 +9,8 @@ namespace Gaia.Engine;
 /// </summary>
 /// <remarks>
 /// <see cref="Hud"/> 가 자식으로 하나 둡니다. 불러오는 동안에는 반투명한 막이 화면을 덮어 3D 화면 클릭(마우스 잡기)을
-/// 막습니다. 문제 상자는 왼쪽 위 상태 글이나 오른쪽 레이어 패널과 겹치지 않게 가운데에 두고, '닫기' 단추를 누를 때까지
-/// 남습니다 (단추를 누르려면 Esc 로 마우스를 놓습니다).
+/// 막습니다. 문제 상자는 왼쪽 위 상태 글이나 오른쪽 레이어 패널과 겹치지 않게 가운데에 두고, '닫기' 버튼을 누를 때까지
+/// 남습니다 (버튼을 누르려면 Esc 로 마우스를 놓습니다).
 /// </remarks>
 public partial class LoadScreen : Control
 {
@@ -69,7 +69,7 @@ public partial class LoadScreen : Control
         box.AddChild(_stage);
         Label hint = Ui.Label(Ui.FontSize - 2);
         hint.Modulate = GlobeHud.DimColor;
-        hint.Text = "기다리지 않고 처음 화면으로 가려면 N을 누르세요";
+        hint.Text = "기다리지 않고 시작 화면으로 가려면 N을 누르세요";
         box.AddChild(hint);
 
         var problemsCenter = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -95,7 +95,7 @@ public partial class LoadScreen : Control
         row.AddChild(close);
         Label closeHint = Ui.Label(Ui.FontSize - 2);
         closeHint.Modulate = GlobeHud.DimColor;
-        closeHint.Text = "단추를 누르려면 Esc로 마우스를 놓습니다. 같은 글이 콘솔에도 나옵니다";
+        closeHint.Text = "버튼을 누르려면 Esc로 마우스를 놓습니다. 같은 글이 콘솔에도 나옵니다";
         row.AddChild(closeHint);
         pbox.AddChild(row);
     }

@@ -80,7 +80,7 @@ class Config(Section):
         return Config(data)
 
     def digest(self) -> str:
-        """설정 해시: 목차(manifest.json)의 config_digest 와 같은 값 (C# Config.Digest).
+        """설정 해시: 매니페스트(manifest.json)의 config_digest와 같은 값 (C# Config.Digest).
 
         결과 파일을 바꾸지 않는 키(DIGEST_IGNORED_KEYS)를 빼고, 그래서 비게 된 절도 뺀 뒤
         키를 정렬한 JSON 의 SHA-256 앞 12자를 씁니다.

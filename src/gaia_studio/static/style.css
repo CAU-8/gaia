@@ -163,7 +163,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .welcome p { max-width: 62ch; color: var(--muted); }
 .welcome ol { text-align: left; color: var(--fg); max-width: 62ch; margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
 
-/* ---------------------------------------------------------------- 단추·입력 */
+/* ---------------------------------------------------------------- 버튼·입력 */
 .btn {
   border: 1px solid var(--line); background: var(--card); color: var(--fg);
   padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.9rem;

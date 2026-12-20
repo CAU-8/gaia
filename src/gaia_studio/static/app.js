@@ -138,7 +138,7 @@ const S = {
   errors: {}, // key → 오류 글 (화면에서 읽다가 난 오류, 실행 요청이 돌려준 오류)
   serverErrors: {}, // key → POST /api/validate 가 돌려준 오류 글
   validateGen: 0,
-  starting: false, // POST /api/jobs 를 보내는 중 (실행 단추를 막음)
+  starting: false, // POST /api/jobs 를 보내는 중 (실행 버튼을 막음)
   runs: [],
   skippedRuns: [], // 이름 때문에 열 수 없는 out/ 폴더 (서버가 알려 주면)
   runsSig: "",
@@ -541,7 +541,7 @@ function updateRunButton() {
 }
 
 async function startRun() {
-  if (S.starting) return; // 두 번 누름 막기 (요청이 가는 동안 단추도 꺼 둠)
+  if (S.starting) return; // 두 번 누름 막기 (요청이 가는 동안 버튼도 꺼 둠)
   S.starting = true;
   updateRunButton();
   const msg = $("#run-msg");
@@ -1390,7 +1390,7 @@ function renderFigures() {
   for (const f of s.figures) {
     const src = `/api/figure?${q({ run: S.run, name: f.file })}`;
     const img = h("img", { src, alt: f.title, loading: "lazy" });
-    // 키보드로도 크게 볼 수 있게 그림을 단추로 감쌉니다.
+    // 키보드로도 크게 볼 수 있게 그림을 버튼으로 감쌉니다.
     const open = h("button", { type: "button", class: "fig-btn", "aria-label": `${f.title} 크게 보기` }, img);
     open.addEventListener("click", () => {
       const dlg = $("#lightbox");
@@ -2582,7 +2582,7 @@ class MapView {
         for (const it of g.items) {
           const pick = it.name !== "receiver";
           const label = [it.label, it.derived ? h("span", { class: "hint" }, " (계산)") : null];
-          // 이름 칸을 단추로 두어 키보드(Tab·Enter)로도 그 필드를 지도에 그릴 수 있게 합니다.
+          // 이름 칸을 버튼으로 두어 키보드(Tab·Enter)로도 그 필드를 지도에 그릴 수 있게 합니다.
           const nameCell = pick ? h("button", { type: "button", class: "row-btn" }, label) : label;
           const tr = h(
             "tr",

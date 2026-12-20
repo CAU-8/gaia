@@ -1,38 +1,40 @@
-# 함께 일하는 방법
+# 함께 일하는 방법 (Contributing)
 
-> 세 사람이 같은 저장소를 고치면, 남의 작업을 덮어쓰거나 깨진 코드를 `main`에 올리기 쉽습니다. 그래서 일은 모두 자기 브랜치에서 하고, 시험을 통과한 뒤 다른 팀원 한 명이 읽어 본 코드만 `main`에 합칩니다. 이 파일은 그 하루 순서를 적습니다. 규칙의 전체 목록은 [docs/conventions.md](docs/conventions.md)에 있습니다.
+> 여러 팀원이 같은 저장소를 수정할 때 작업이 충돌하거나 깨진 코드가 `main` 브랜치에 들어가는 일을 막기 위한 협업 절차입니다. 모든 작업은 기능 브랜치에서 진행하고, 자동 테스트와 코드 리뷰 1명 승인을 거친 뒤 `main`에 병합합니다. 세부 코딩·설계 규칙은 [docs/conventions.md](docs/conventions.md)를 참고하세요.
 
-## 처음 한 번
+## 처음 한 번: 개발 환경 구성
 
 ```bash
 git clone https://github.com/CAU-8/gaia.git
 cd gaia
-./scripts/setup.sh            # 맥·리눅스. 엔진을 맡았으면 ./scripts/setup.sh --godot
+./scripts/setup.sh            # macOS · Linux (엔진 작업 시 ./scripts/setup.sh --godot)
 ```
 
-윈도우에서는 PowerShell에서 돌립니다.
+Windows에서는 PowerShell에서 실행합니다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
-- 생성기와 엔진은 C#이라 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)가 먼저 있어야 합니다(맥은 `brew install --cask dotnet-sdk`).
-- 스크립트가 파이썬 쪽(uv(파이썬 버전과 패키지를 한 번에 맞춰 설치하는 도구), 파이썬 3.13, 패키지)을 설치하고 `tools/doctor.py`로 점검합니다. 마지막 줄이 `필수 실패 0개` 면 됩니다.
-- 진짜 지구 자료(약 4.5 GB)가 필요하면 `--data`(윈도우는 `-Data`)를 붙입니다.
+- 생성기와 Godot 뷰어는 C#으로 작성되어 있으므로 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)가 먼저 설치되어 있어야 합니다(macOS: `brew install --cask dotnet-sdk`).
+- 설치 스크립트가 패키지 관리 도구인 `uv`와 Python 3.13, 기본 의존성을 설치한 뒤 `tools/doctor.py`로 환경을 점검합니다. 마지막 줄에 `필수 실패 0개`가 나오면 준비가 끝난 상태입니다.
+- 실제 지구 원자료(약 4.5 GB)까지 내려받으려면 `--data`(Windows는 `-Data`) 옵션을 추가합니다.
 
-## 매번 하는 순서
+---
 
-### 1. 최신 `main`에서 브랜치 만들기
+## 일상 작업 순서
+
+### 1. 최신 `main`에서 작업 브랜치 만들기
 
 ```bash
 git switch main && git pull
 git switch -c feat/priority-flood
 ```
 
-- 왜: 남이 어제 합친 코드를 받은 뒤 시작해야, 나중에 합칠 때 부딪히는 곳이 줄어듭니다.
-- 브랜치 이름은 `종류/짧은-설명` 입니다. 종류는 아래 '커밋 종류' 표와 같습니다.
+- 다른 팀원이 병합한 최신 코드를 먼저 받아야 나중에 충돌이 줄어듭니다.
+- 브랜치 이름은 `종류/짧은-영어-설명` 형식을 씁니다(종류는 아래 '커밋 종류' 표 참고).
 
-### 2. 고치고 검사하기
+### 2. 수정 후 로컬 검증 실행하기
 
 ```bash
 dotnet build Gaia.slnx && dotnet test --solution Gaia.slnx
@@ -41,93 +43,101 @@ uv run pytest -m "not slow"
 uv run ruff format . && uv run ruff check .
 ```
 
-| 명령 | 무엇을 보나 | 걸리는 시간 (맥북 에어 M3) |
+| 실행 명령 | 검증 내용 | 소요 시간 (MacBook Air M3) |
 |---|---|---|
-| `dotnet build` + `dotnet test` | C#이 경고 없이 빌드되는지, C# 시험(옛 Python 판과 비트까지 같은지 포함) | 빌드가 끝난 뒤 시험 약 7초 |
-| `dotnet format … --verify-no-changes` | C# 코드 모양(띄어쓰기, 중괄호)이 규칙대로인지 | 약 12초 |
-| `uv run pytest -m "not slow"` | C# 명령줄이 쓴 결과 파일, 스튜디오(매개변수를 바꿔 행성을 다시 만들고 결과를 지도로 보는 브라우저 도구) | 약 40초 |
-| `ruff` | 파이썬 코드 모양과 흔한 실수 | 몇 초 |
+| `dotnet build` + `dotnet test` | C# 경고 없는 컴파일, 단위·골든 대조·출력 해시 테스트 통과 여부 | 빌드 완료 기준 약 7~30초 |
+| `dotnet format … --verify-no-changes` | C# 코드 포맷(`.editorconfig` 규칙) 준수 여부 | 약 12초 |
+| `uv run pytest -m "not slow"` | CLI 산출물 무결성 및 웹 스튜디오·지구 비교 기능 테스트 | 약 30~40초 |
+| `uv run ruff format . && uv run ruff check .` | Python 코드 포맷, import 규칙, 라이선스 격리 검사 | 수 초 이내 |
 
-엔진을 고쳤으면 `uv run pytest -m godot tests/test_engine.py`도 돌립니다(Godot(3D 세계를 보여 주는 오픈소스 게임 엔진) .NET 판이 있어야 함).
+`engine/` 코드를 수정했다면 Godot 4.7.2 .NET 버전을 설치한 상태에서 엔진 스모크 테스트도 함께 실행합니다.
+
+```bash
+uv run pytest -m godot tests/test_engine.py
+```
 
 ### 3. 커밋하기
 
 ```bash
-git commit -m "feat(hydro): 우선순위 홍수 채우기 추가"
+git commit -m "feat(hydro): Priority-Flood 웅덩이 메우기 구현"
 ```
 
-메시지는 `종류(범위): 한국어 요약` 입니다. 범위는 고친 곳의 이름입니다(`core`, `hydro`, `bake`, `cli`, `engine`, `studio`, `compare` 등).
+커밋 메시지는 `종류(범위): 한국어 요약` 형식으로 작성합니다. 범위에는 수정한 모듈 이름을 적습니다(`core`, `planet`, `hydro`, `landscape`, `subsurface`, `bake`, `noise`, `cli`, `engine`, `studio`, `compare`, `docs` 등).
 
-### 4. 올리고 PR 열기
+### 4. 푸시하고 Pull Request 열기
 
 ```bash
 git push -u origin feat/priority-flood
 gh pr create
 ```
 
-PR 양식의 확인 목록을 채웁니다. 리뷰어가 무엇을 왜 바꿨는지 1분 안에 알 수 있게 씁니다.
+PR 템플릿(`.github/pull_request_template.md`)의 체크리스트를 채우고, 리뷰어가 무엇을 왜 바꿨는지 1분 안에 파악할 수 있도록 핵심을 적습니다.
 
-### 5. 합치기
+### 5. 리뷰 후 병합하기
 
-- 리뷰어 1명이 승인하고 CI(GitHub가 PR마다 자동으로 돌리는 빌드·시험)가 통과하면 합칩니다.
-- 합칠 때는 squash를 씁니다. 브랜치의 커밋 여러 개를 하나로 묶어 `main`의 기록을 기능 하나에 한 줄로 남기는 방식입니다.
-- 합친 브랜치는 지웁니다.
+- 팀원 1명 이상의 승인과 GitHub Actions CI 통과를 확인한 뒤 **Squash Merge**로 병합합니다. 기능 하나가 `main` 히스토리에 커밋 한 줄로 깔끔하게 남도록 하기 위해서입니다.
+- 병합이 끝난 작업 브랜치는 삭제합니다.
+
+---
 
 ## 막혔을 때
 
-| 보이는 현상 | 까닭 | 고치는 법 |
+| 증상·오류 메시지 | 원인 | 해결 방법 |
 |---|---|---|
-| `dotnet format … --verify-no-changes` 실패 | C# 코드 모양이 규칙과 다름 | `dotnet format Gaia.slnx` 를 돌리면 고쳐 줍니다 |
-| `ruff format --check` 또는 `ruff check` 실패 | 파이썬 코드 모양이나 import 순서 | `uv run ruff format .` 와 `uv run ruff check --fix .` |
-| 빌드 오류 `CS…` 와 함께 경고가 오류로 나옴 | 이 저장소는 경고도 오류로 셉니다 | 경고 내용을 고칩니다. 끄지 않습니다 |
-| C# 시험에서 `큰 golden 사례 … 가 없어 건너뜁니다` | 큰 대조 자료는 저장소에 없음 | 정상입니다. 작은 자료로 하는 시험은 그대로 돕니다 |
-| pytest 에서 `Godot 4.7.2 .NET 판이 없습니다` 로 건너뜀 | Godot .NET 판을 받지 않음 | 엔진을 맡지 않았다면 정상입니다 |
+| `dotnet format … --verify-no-changes` 실패 | C# 코드 들여쓰기·스타일이 `.editorconfig`와 다름 | `dotnet format Gaia.slnx`를 실행해 자동 정렬합니다 |
+| `ruff format --check` 또는 `ruff check` 실패 | Python 포맷 또는 import 정렬·린트 규칙 위반 | `uv run ruff format .` 및 `uv run ruff check --fix .`를 실행합니다 |
+| 빌드 시 `CS…` 경고가 오류로 처리되어 중단됨 | 이 저장소는 코드 품질 유지를 위해 경고를 오류(`TreatWarningsAsErrors`)로 취급함 | 경고를 끄지 말고 해당 코드를 수정합니다 |
+| C# 테스트에서 `큰 golden 사례 … 가 없어 건너뜁니다` 출력 | 대용량 골든 파일(27건)은 저장소 용량 규칙상 커밋하지 않음 | 정상 동작입니다. 커밋된 소형 골든 테스트와 출력 해시 테스트로 검증됩니다 |
+| `pytest`에서 `Godot 4.7.2 .NET … 없습니다`로 건너뜀 | 로컬에 Godot .NET 버전이 설치되지 않음 | 엔진 수정 작업이 아니라면 정상이며, 필요 시 `./scripts/setup.sh --godot`으로 설치합니다 |
+
+---
 
 ## 커밋 종류
 
-| 종류 | 언제 |
+| 종류 | 사용 시점 |
 |---|---|
-| `feat` | 새 기능 |
+| `feat` | 새로운 기능 추가 |
 | `fix` | 버그 수정 |
-| `docs` | 문서만 |
-| `test` | 시험만 |
-| `refactor` | 하는 일은 같고 코드 구조만 바꿈 |
-| `perf` | 속도·메모리 개선 |
-| `chore` | 설정, 의존성, 설치 스크립트 |
-| `data` | 자료 받기, 목록 파일, 시험 자료 |
-| `exp` | `analysis/` 의 실험 |
+| `docs` | 문서 수정 |
+| `test` | 테스트 추가·보완 |
+| `refactor` | 외부 동작 변경 없는 코드 구조 개선 |
+| `perf` | 실행 속도·메모리 사용량 최적화 |
+| `chore` | 빌드 설정, 패키지 의존성, 스크립트 정비 |
+| `data` | 데이터 매니페스트, 다운로드 도구, 테스트 픽스처 갱신 |
+| `exp` | `analysis/` 내 일회성 분석·실험 스크립트 |
 
-## 리뷰할 때 확인하는 항목
+---
 
-- 시험이 있는가. 허용 오차(얼마나 틀려도 통과로 볼지)에 근거가 적혀 있는가
-- 함수 설명 주석(C# `///`, 파이썬 docstring)에 단위가 있는가(m, yr, m/yr …)
-- 절대 경로, `System.Random`·전역 난수, GPL 라이선스 패키지 import가 없는가
-- 다른 프로젝트의 코드나 진짜 지구 자료를 넣었다면 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 적었는가([docs/conventions.md](docs/conventions.md) 9절)
-- 문서와 화면 글이 [CLAUDE.md](CLAUDE.md)와 [Humanize.md](Humanize.md)의 기준을 따르는가
-- [설계도](docs/design/blueprint.md)와 어긋나지 않는가. 어긋나면 설계도를 먼저 고칠지 이야기합니다
+## 코드 리뷰 확인 항목
 
-## 패키지를 더할 때
+- 변경한 로직을 검증하는 테스트가 포함되어 있으며, 수치 허용 오차(tolerance)에 근거 주석이 있는가?
+- 공개 함수·메서드의 문서 주석(C# `///`, Python docstring)에 물리 단위(`m`, `yr`, `m/yr` 등)와 배열 형상이 명시되어 있는가?
+- 하드코딩된 절대 경로, `System.Random` 등 비결정론적 난수, `analysis/` 외부의 GPL 패키지 import가 없는가?
+- 외부 오픈소스 코드나 실제 지구 데이터를 추가했다면 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 출처와 라이선스를 기록했는가? ([docs/conventions.md](docs/conventions.md) 9절)
+- 문서와 화면 문구가 [CLAUDE.md](CLAUDE.md) 및 [Humanize.md](Humanize.md) 기준에 맞게 자연스럽고 명확한가?
+- [설계도](docs/design/blueprint.md)와 어긋나는 변경이라면 설계도 개정을 먼저 논의했는가?
+
+---
+
+## 패키지 추가 규칙
 
 ```bash
-uv add <패키지> --group <dev|data|analysis|gpl|notebook>   # 파이썬
-dotnet add <프로젝트> package <패키지>                            # C#
+uv add <패키지> --group <dev|data|analysis|gpl|notebook>   # Python 의존성 추가
+dotnet add <프로젝트> package <패키지>                      # C# NuGet 패키지 추가
 ```
 
-- 파이썬은 `pyproject.toml`과 `uv.lock`, C#은 `packages.lock.json`을 함께 커밋합니다.
-- PR 설명에 왜 필요한지와 라이선스를 적습니다.
-- `pip install`은 쓰지 않습니다. 팀원마다 설치된 판이 달라지기 때문입니다.
+- Python은 `pyproject.toml`과 `uv.lock`, C#은 해당 프로젝트의 `packages.lock.json`을 반드시 함께 커밋합니다.
+- PR 본문에 패키지 도입 이유와 라이선스(MIT 호환 여부)를 명시합니다.
+- `pip install`은 팀원 간 패키지 버전 불일치를 일으키므로 사용하지 않습니다.
 
-## 금요일 통합일
+---
 
-그 주의 PR을 모두 합치고, 데모 빌드가 도는지 확인합니다. 과학 계산 기능은 데모 빌드에 들어가야 '완료'로 칩니다.
+## 금요일 통합 점검과 GitHub 브랜치 보호 설정
 
-## GitHub 저장소 설정 (처음 한 번, 관리자)
+매주 금요일에는 주간 PR을 병합한 뒤 데모 빌드가 처음부터 끝까지 정상 동작하는지 확인합니다. 과학 계산 모듈은 데모 빌드에 연결되어 작동해야 완료된 것으로 인정합니다.
 
-- 저장소: [CAU-8/gaia](https://github.com/CAU-8/gaia) (공개).
-- Settings → Branches → `main` 보호 규칙:
-    - PR 필수, 승인 1명
-    - 상태 검사 필수: `린트 (ruff)`, `C# 빌드·대조 시험`, `테스트 (ubuntu-latest)`, `테스트 (windows-latest)`, `테스트 (macos-15)`
-        - 설정 화면에는 `.github/workflows/ci.yml`의 작업 id(`lint`, `csharp`, `test`) 대신, 작업마다 붙인 이름(`name`)이 검사 이름으로 나옵니다. `test`는 운영체제마다 검사가 하나씩 생겨 셋입니다.
-        - `엔진 연기 시험 (Godot 4.7.2 .NET)`(작업 id `engine`)도 PR마다 돌지만 필수 목록에는 없습니다.
-    - 새 커밋이 올라오면 지난 승인을 무효로
-- Settings → General → Pull Requests: squash merge만 켜고, "Automatically delete head branches"를 켭니다.
+**저장소 관리자 초기 설정 ([CAU-8/gaia](https://github.com/CAU-8/gaia)):**
+- `Settings → Branches → main` 보호 규칙:
+  - Pull Request 필수 및 리뷰 승인 1명 이상 필수
+  - 필수 상태 검사(Status checks): `.github/workflows/ci.yml`에 정의된 작업 표시 이름인 `린트 (ruff)`, `C# 빌드·대조 시험`, `테스트 (ubuntu-latest)`, `테스트 (windows-latest)`, `테스트 (macos-15)` (추가 커밋 푸시 시 기존 승인 무효화 활성화. Godot 스모크 테스트 작업인 `엔진 연기 시험 (Godot 4.7.2 .NET)`은 매 PR마다 실행되나 필수 차단 목록에서는 제외)
+- `Settings → General → Pull Requests`: **Allow squash merging**만 활성화하고 **Automatically delete head branches**를 켭니다.

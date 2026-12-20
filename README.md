@@ -1,10 +1,12 @@
 # Gaia
 
-Gaia is a procedural generator for an Earth-sized planet, written in C# (.NET 10). It solves plate-driven uplift, rainfall and river incision as a steady state on a cube-sphere. It then derives the subsurface (strata, groundwater, caves) from the same rock and water. One river basin is baked into a walkable 3D corridor for Godot 4.7.2 .NET, which can also generate planets itself. A scorecard compares the result with published Earth values and ETOPO; running the same metrics on real Earth data (ETOPO, RiverATLAS, OCTOPUS) is planned. This is a capstone project at Chung-Ang University (Fall 2026). Documentation is in Korean.
+Gaia is a procedural generator for an Earth-sized planet, written in C# (.NET 10). It solves plate-driven uplift, rainfall, and river incision as a steady state on a cube-sphere, then derives the subsurface (strata, groundwater, karst caves) from the same rock and water. One river basin is refined at 25 m and baked into a walkable 3D corridor for Godot 4.7.2 .NET, which can also generate planets directly. A scorecard checks physical invariants, Studio compares generated worlds side-by-side against seven real Earth datasets (ETOPO, CHELSA, Global Aridity, RiverATLAS, OCTOPUS, GLO-90, AfriSAR) with the same formulas, and a noise-only world generator (`gaia noise`) provides a full-planet baseline in Godot. This is a capstone project at Chung-Ang University (Fall 2026). Documentation is in Korean.
 
-> 게임 속 지형은 보통 노이즈(무작위 값을 매끈하게 겹쳐 만든 높이 무늬)로 만듭니다. 보기에는 그럴듯하지만, 강이 바다까지 이어지지 않고 절벽이 왜 거기 있는지 설명할 수 없습니다. Gaia는 지각판의 움직임부터 계산해 지구 크기의 행성을 만듭니다. 판이 부딪힌 곳에서 땅이 솟고, 그 땅에 내린 비가 강이 되어 산을 깎습니다. 그 산을 이룬 암석과 물이 그대로 땅속의 지층, 지하수, 동굴이 됩니다. 결과는 점수표(만든 행성이 물리 규칙을 지켰는지, 지구와 얼마나 비슷한지를 항목마다 숫자로 재는 표)로 잽니다. 지금은 지구 값을 논문과 ETOPO(지구 전체 높이 지도)에서 가져와 비교합니다. 같은 점수표를 진짜 지구 자료에 돌려 비교하는 코드는 아직 없습니다.
+> 게임 속 지형은 흔히 노이즈(무작위 값을 매끈하게 겹쳐 만든 높이 무늬)만으로 만듭니다. 빠르고 보기에는 그럴듯하지만, 강이 바다까지 이어지지 않고 절벽이나 동굴이 왜 그 자리에 있는지 물리적으로 설명할 수 없습니다.
+>
+> Gaia는 지각판의 움직임부터 계산해 지구 크기의 행성을 통째로 만듭니다. 판이 부딪힌 곳에서 땅이 솟아오르고, 그 위에 내린 비가 강이 되어 산을 깎습니다. 산을 이룬 암석과 물의 흐름에서 땅속 지층과 지하수면, 동굴 높이가 함께 정해집니다. 만든 행성은 점수표로 물리 규칙 준수 여부를 검증하고, 스튜디오의 **진짜 지구와 비교** 탭에서 실제 지구 데이터 7종과 동일한 계산식으로 비교하며, 같은 시드의 노이즈 대조 행성(`gaia noise`)과 Godot 3D 화면에서 나란히 대조할 수 있습니다.
 
-처음 합류했다면 이 파일 → [용어집](docs/glossary.md) → [한 장 요약](docs/brief.md) 순서로 읽습니다. 문서나 화면 글을 쓰기 전에는 [Humanize.md](Humanize.md)를 읽습니다.
+새로 합류했다면 이 문서 → [용어집](docs/glossary.md) → [한 장 요약](docs/brief.md) 순서로 읽는 것을 권합니다. 문서나 화면 문구를 작성할 때는 [Humanize.md](Humanize.md)와 [CLAUDE.md](CLAUDE.md)를 따릅니다.
 
 ---
 
@@ -12,35 +14,35 @@ Gaia is a procedural generator for an Earth-sized planet, written in C# (.NET 10
 
 ### 1. 설치
 
-맥·리눅스:
+macOS · Linux:
 
 ```bash
 ./scripts/setup.sh
 ```
 
-윈도우(PowerShell):
+Windows (PowerShell):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
-스크립트가 하는 일은 세 가지입니다.
+설치 스크립트는 다음 세 가지를 처리합니다.
 
-- uv(파이썬 버전과 패키지를 한 번에 맞춰 설치하는 도구)가 없으면 먼저 설치합니다. GitHub에서 uv 압축 파일을 받아, 스크립트에 적어 둔 SHA-256(받은 파일이 원본과 같은지 보는 지문)과 같을 때만 풉니다. 그다음 uv로 파이썬 3.13과 기본 패키지를 설치합니다. 기본 패키지는 스튜디오(매개변수를 바꿔 행성을 다시 만들고, 결과를 지도로 보는 브라우저 도구)와 시험에 쓰는 패키지입니다. 분석 도구는 아래 옵션으로 더합니다.
-- **.NET 10 SDK**가 있는지 확인합니다. 생성기와 엔진이 C#이라 꼭 있어야 합니다. 스크립트는 SDK를 설치하지 않고, 없으면 설치 명령을 알려 줍니다(맥 `brew install --cask dotnet-sdk`, 윈도우 `winget install --id Microsoft.DotNet.SDK.10 -e`).
-- 끝나면 환경을 점검합니다(2단계와 같음).
+- **Python 3.13 및 기본 패키지 설치:** 파이썬 패키지 관리 도구인 `uv`가 없으면 GitHub 릴리스에서 압축 파일을 내려받아 스크립트에 고정된 SHA-256 해시를 검증한 뒤 설치합니다. 이어서 Python 3.13과 기본 의존성(웹 브라우저 기반 탐색 도구인 스튜디오 및 테스트 실행용 패키지)을 설치합니다.
+- **.NET 10 SDK 확인:** 생성기 본체와 Godot 뷰어가 C#(.NET 10)으로 작성되어 있으므로 SDK가 필수입니다. 스크립트는 SDK를 직접 설치하지 않고, 없을 경우 운영체제별 설치 명령(macOS `brew install --cask dotnet-sdk`, Windows `winget install --id Microsoft.DotNet.SDK.10 -e`)을 안내합니다.
+- **환경 점검 실행:** 설치가 끝나면 아래 2단계 점검 스크립트를 자동으로 실행합니다.
 
-필요할 때만 붙이는 옵션입니다(윈도우는 `-Godot`처럼 씁니다).
+필요한 작업에 따라 아래 선택 옵션을 덧붙일 수 있습니다(Windows에서는 `-Godot`처럼 표기).
 
 | 옵션 | 하는 일 |
 |---|---|
-| `--godot` | Godot(3D 세계를 보여 주는 오픈소스 게임 엔진) 4.7.2의 .NET 버전을 `.tools/godot-net/`에 받습니다. 엔진을 맡은 사람은 꼭 받습니다 |
-| `--data` | 진짜 지구 자료 약 4.5 GB를 받습니다. 생성기 규칙의 숫자를 지구 자료로 맞추거나 비교하는 사람만 필요합니다. 끊겨도 다시 실행하면 이어 받습니다 |
-| `--analysis` | 비교·분석 도구를 더합니다. pyflwdir는 높이 지도에서 물길 방향과 물이 모이는 양을 계산하고, landlab은 땅 겉의 변화를 계산하는 도구 모음입니다(둘 다 MIT 라이선스). 지금은 이 두 도구를 부르는 코드가 저장소에 없고, 계획한 비교에 쓰려고 설치만 합니다. `analysis/` 스크립트가 쓰는 numba(파이썬 함수를 기계어로 바꿔 빠르게 돌리는 도구)와 h5py(HDF5 파일을 읽는 도구)도 함께 깝니다. Intel Mac에서는 설치할 수 없습니다 |
-| `--gpl` | 비교용 프로그램 두 개를 더합니다. fastscapelib은 땅이 솟고 강이 깎는 과정을 시간 순서로 계산하고, TopoToolbox는 높이 지도에서 물길과 강 가파름을 계산합니다. 둘 다 GPL 라이선스라 생성기 코드에서는 부르지 않고, 부를 때는 `analysis/`에서만 부릅니다. 지금은 부르는 코드가 저장소에 없고, 계획한 비교에 쓰려고 설치만 합니다. Linux ARM64에서는 설치할 수 없습니다 |
-| `--notebook` | JupyterLab을 더합니다. Intel Mac에서는 설치할 수 없습니다 |
-| `--all` | `--analysis`, `--gpl`, `--notebook`, `--godot`에 data 묶음(진짜 지구 자료를 읽는 rasterio, geopandas, xarray 등)까지 한꺼번에 설치합니다. 자료 받기(`--data`)는 하지 않습니다 |
-| `--check` | 설치하지 않고 점검만 합니다 |
+| `--godot` | 오픈소스 3D 게임 엔진인 Godot 4.7.2 .NET 버전을 `.tools/godot-net/`에 내려받습니다. 엔진 뷰어를 실행하거나 테스트할 때 필요합니다 |
+| `--data` | 실제 지구 원자료(약 4.5 GB)를 `data/pilot/`에 내려받습니다. 지구 기준 파일(`configs/reference/earth.json`)을 다시 생성하거나 매개변수 보정 연구를 할 때만 필요하며, 중단되어도 이어받기가 됩니다 |
+| `--analysis` | 수문·지형 분석용 패키지(`pyflwdir`, `landlab`, MIT 라이선스)와 `analysis/` 연구 스크립트에 필요한 `numba`, `h5py`를 추가로 설치합니다. Intel Mac에서는 지원되지 않습니다 |
+| `--gpl` | 비교 연구용 지형 시뮬레이션·분석 패키지(`fastscapelib`, `topotoolbox`, GPL 라이선스)를 설치합니다. 라이선스 격리를 위해 생성기에서는 호출하지 않으며 `analysis/`에서만 사용할 수 있습니다. Linux ARM64에서는 지원되지 않습니다 |
+| `--notebook` | JupyterLab 환경을 추가합니다. Intel Mac에서는 지원되지 않습니다 |
+| `--all` | `--analysis`, `--gpl`, `--notebook`, `--godot`과 함께 지구 원자료 처리용 `data` 의존성 그룹(`rasterio`, `geopandas`, `xarray` 등)까지 한 번에 설치합니다(원자료 다운로드 `--data`는 별도) |
+| `--check` | 추가 설치 없이 현재 환경만 점검합니다 |
 
 ### 2. 환경 점검
 
@@ -48,9 +50,9 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 uv run python tools/doctor.py
 ```
 
-- 맞게 깔렸으면 마지막 줄이 `필수 실패 0개, 주의 N개 (…초)`처럼 나옵니다.
-- `[주의] Godot .NET … 없음`은 엔진을 맡지 않았다면 그대로 두어도 됩니다.
-- 걸리는 시간: 약 10초(맥북 에어 M3).
+- 정상 설정 시 마지막 줄에 `필수 실패 0개, 주의 N개 (…초)`가 출력됩니다.
+- 엔진 작업을 하지 않는다면 `[주의] Godot .NET … 없음` 경고는 무시해도 됩니다.
+- 소요 시간: 약 10초 (MacBook Air M3 기준).
 
 ### 3. 작은 행성 하나 만들기
 
@@ -58,140 +60,141 @@ uv run python tools/doctor.py
 uv run gaia all --profile tiny
 ```
 
-tiny 프로필(몇 초 만에 끝나도록 크기와 해상도를 줄인 설정)로 행성 하나를 처음부터 끝까지 만듭니다. 순서는 행성 → 강 유역 하나 → 걸어 다닐 띠 → 지구본입니다.
+몇 초 안에 끝나는 테스트용 저해상도 프리셋(`tiny` 프로필)으로 행성 지도 → 강 유역 하나 → 걸어 다닐 3D 회랑 → 지구본까지 전 과정을 실행합니다.
 
-- 맞게 돌았으면 마지막 줄이 `[전체] 끝: 1.2 s → …/out/earth`처럼 나옵니다(맥북 에어 M3, 2026-11-26). `out/earth/` 아래에 `planet`, `hero`, `corridor`, `globe` 폴더가 생깁니다.
-- 걸리는 시간: 명령 전체 약 3초(맥북 에어 M3). 마지막 줄의 시간에 C# 빌드를 확인하는 시간이 더해집니다. 처음에는 C# 빌드가 먼저 돌아 더 걸립니다.
-- 노트북 기본 크기인 laptop 프로필(`uv run gaia all --profile laptop`)은 시드 하나에 52~77초 걸리고, 메모리를 최대 2.4~2.6 GB 씁니다(`/usr/bin/time -l`의 peak memory footprint). 맥북 에어 M3(8코어, 메모리 16 GB)에서 시드 열 개(0~7, 15, 1030)를 하나씩 돌려 잰 값입니다(2026-11-26, 다른 프로그램이 함께 돌던 상태).
+- 정상 실행 시 마지막 줄에 `[전체] 끝: 1.2 s → …/out/earth`가 출력되며, `out/earth/` 아래에 `planet/`, `hero/`, `corridor/`, `globe/` 폴더가 생성됩니다.
+- 소요 시간: 전체 약 3초 (MacBook Air M3 기준, C# 증분 빌드 확인 시간 포함. 첫 실행 시에는 전체 빌드가 먼저 진행됩니다).
+- 노트북 기본 해상도인 `laptop` 프로필(`uv run gaia all --profile laptop`)은 시드 하나당 약 52~77초가 걸리고 최대 약 2.4~2.8 GB의 메모리를 사용합니다(MacBook Air M3 16 GB, 시드 10개 측정 기준).
 
-### 4. 결과 보기
+### 4. 브라우저에서 결과 살펴보기
 
 ```bash
 uv run gaia studio
 ```
 
-- 브라우저에 스튜디오가 열립니다(http://127.0.0.1:8765). 왼쪽에서 매개변수를 바꿔 행성을 다시 만들고, 오른쪽에서 지도를 봅니다.
-- 쓰는 법은 [docs/studio.md](docs/studio.md)에 있습니다.
+- 로컬 웹 브라우저에 스튜디오(http://127.0.0.1:8765)가 열립니다. 왼쪽 패널에서 매개변수를 바꿔 행성을 생성하고, 오른쪽 탭에서 행성·유역 지도, 점수표, **진짜 지구와 비교** 결과, 방법 비교 화면을 확인합니다.
+- 자세한 사용법은 [docs/studio.md](docs/studio.md)에 정리되어 있습니다.
 
 ### 5. 자주 쓰는 명령
 
 ```bash
-uv run gaia --help                # 명령과 옵션 목록
-uv run gaia compare run           # 기존 지형 생성 방법과 같은 시드로 비교 (docs/compare.md)
-uv run gaia noise --profile tiny  # 같은 시드의 행성 전체를 노이즈만으로 만들어 Godot에서 비교 (docs/noise_world.md)
-dotnet build Gaia.slnx            # C# 빌드 (생성기, 명령줄, 결과 그림, 엔진, 시험)
-dotnet test --solution Gaia.slnx  # C# 시험 (golden 파일과 비트까지 같은지 등)
-uv run pytest -m "not slow"       # 파이썬 빠른 시험 (C# 결과 파일, 스튜디오). 전부는 uv run pytest
+uv run gaia --help                # 전체 명령과 옵션 도움말
+uv run gaia compare run           # 기존 지형 생성 기법 10종과 동일 시드 비교 (docs/compare.md)
+uv run gaia noise --profile tiny  # 같은 시드의 행성 전체를 노이즈만으로 생성해 Godot에서 비교 (docs/noise_world.md)
+uv run gaia earth-ref             # 실제 지구 원자료 7종에서 비교 기준 파일(configs/reference/earth.json) 재생성
+dotnet build Gaia.slnx            # C# 전체 솔루션 빌드 (생성기, CLI, 결과 그림, 엔진, 테스트)
+dotnet test --solution Gaia.slnx  # C# 단위·골든 대조·출력 해시 회귀 테스트
+uv run pytest -m "not slow"       # Python 빠른 통합·스튜디오 테스트 (전체 실행은 uv run pytest)
 uv run ruff format . && uv run ruff check .
-.tools/godot-net/Godot_mono.app/Contents/MacOS/Godot --path engine -e   # 엔진 편집기 (맥)
+.tools/godot-net/Godot_mono.app/Contents/MacOS/Godot --path engine -e   # Godot 편집기 열기 (macOS)
 ```
 
-- 시드는 같은 행성을 다시 만들 때 쓰는 출발 번호입니다. 시드가 같으면 같은 행성이 나옵니다.
-    - 같은 운영체제와 같은 종류의 CPU에서는 결과 파일이 바이트까지 같습니다(맥 Apple Silicon에서 스레드 수를 바꿔 가며 확인).
-    - 운영체제가 다르면 지수·로그 계산의 마지막 자리가 달라, 값이 아주 조금 다를 수 있습니다. 운영체제끼리 결과를 맞대어 본 적은 없습니다.
-- `compare run`은 지형 생성 리뷰 논문(Galin 외 2019)이 나눈 세 갈래(무작위 수식, 침식 모의, 실제 지형 조각 잇기)에서 우리가 고른 기존 방법 10개와 Gaia를 같은 시드로 돌려, 같은 지표로 비교합니다.
-- golden 파일은 옛 Python 생성기의 결과를 정답으로 저장해 두고, 새 결과가 비트까지 같은지 비교하는 시험 자료입니다(`tests/golden/`).
+- **시드와 결정론적 재현성:** 시드(`--seed`)는 난수 해시의 출발 번호입니다. 같은 운영체제와 CPU 아키텍처에서는 스레드 수를 바꿔도 바이트 단위로 동일한 결과 파일이 생성됩니다. 운영체제가 다르면 초월 함수(`exp`, `log`, `tan` 등)의 끝자리 차이로 미세한 수치 차이가 날 수 있습니다.
+- **기존 기법 비교 (`gaia compare`):** 지형 생성 서베이 논문(Galin 외 2019)의 세 갈래(절차적 노이즈 수식, 침식 시뮬레이션, 실제 지형 패치 합성)에서 선정한 대표 기법 10종과 Gaia를 12.8 km 평면 격자에서 같은 시드·같은 지표로 비교합니다.
+- **골든 테스트 (`tests/golden/`):** 초기 Python 생성기의 출력을 정답으로 저장해 두고 C# 생성기가 비트 단위까지 동일한 값을 내는지 검증하는 기준 데이터입니다.
 
 ---
 
 ## 무엇을 만드나
 
-같은 땅을 세 가지 배율로 만듭니다. 앞 배율의 결과가 다음 배율의 출발점입니다.
+하나의 행성을 거시에서 미시까지 세 단계 배율로 이어서 계산합니다. 앞 배율의 계산 결과가 다음 배율의 경계조건과 지질 입력이 됩니다.
 
-- 행성 지도(L0)는 행성 전체를 바둑판 칸으로 나눈 지도입니다.
-- 히어로 유역(L2)은 행성에서 고른 유역(빗물이 모여 한 출구로 흘러 나가는 땅) 하나를 25 m 칸으로 다시 계산한 땅입니다.
-- 회랑(L3)은 히어로 유역 안에서 플레이어가 걸어 다니도록 3D 지형 파일로 만든 띠입니다.
-
-| 배율 | 이름 | 크기 | 하는 일 |
+| 배율 | 단계 이름 | 다루는 크기 (`laptop` 프로필 기준) | 핵심 계산 내용 |
 |---|---|---|---|
-| 거시 | 행성 지도 (L0) | 지구 전체. 칸 한 변 약 19.5 km(서울 남북 길이의 3분의 2), 칸 157만 개 | 판, 지각, 융기(땅이 솟아오르는 움직임), 기후를 정하고 큰 강과 산맥을 계산합니다 |
-| 중간 | 히어로 유역 (L2) | 한 변 32 km(서울만 한 네모), 칸 25 m | 같은 계산을 촘촘한 칸으로 다시 해서 골짜기, 지층, 지하수, 동굴의 높이를 정합니다 |
-| 미시 | 회랑 (L3) | 6 km × 1 km 띠(여의도의 약 2배), 2 m 간격 | 걸어 다닐 수 있는 3D 지형과 땅속을 미리 계산해 Godot가 읽는 파일로 만듭니다. 이 일을 '굽기'라고 부릅니다 |
+| 거시 | 행성 지도 (`L0`) | 지구 크기 구면 전체. 한 칸 약 19.5 km(서울 남북 길이의 약 3분의 2), 총 약 157만 칸 | 지각판 운동, 지각 두께·해수면, 융기 속도(땅이 솟아오르는 속도), 기후·바이옴을 계산하고 대륙 규모의 산맥과 큰 강줄기를 풉니다 |
+| 중간 | 히어로 유역 (`L2`) | 한 변 32 km(서울만 한 정사각형), 한 칸 25 m(수영장 레인 길이), 총 약 164만 칸 | 행성에서 고른 강 유역 하나를 25 m 격자로 다시 풀어 정밀한 골짜기, 노출 지층, 토양, 2층 지하수면, 카르스트 동굴 높이를 결정합니다 |
+| 미시 | 회랑 (`L3`) | 6 km × 1 km 구간(여의도 면적의 약 2배), 높이맵 2 m 간격 | 플레이어가 직접 걸어 다닐 3D 지형과 동굴 메시, 땅속 암석 볼륨을 미리 계산해 Godot 엔진용 파일로 저장합니다(베이킹/굽기) |
 
 ```mermaid
 flowchart LR
-    A["행성 지도 L0<br/>판 → 융기 → 산과 강"] --> B["히어로 유역 L2<br/>같은 계산을 25 m 칸으로"]
-    B --> C["회랑 L3<br/>3D 지형·동굴 파일 만들기"]
-    C --> D["Godot<br/>걸어 보기"]
-    A --> E["지구본<br/>Godot에서 행성 돌려 보기"]
-    A --> F["점수표<br/>지구와 얼마나 비슷한지"]
+    A["행성 지도 L0<br/>판 운동 → 융기 → 산맥과 큰 강"] --> B["히어로 유역 L2<br/>동일 물리 규칙으로 25 m 정밀 계산"]
+    B --> C["회랑 L3<br/>2 m 높이맵 · 동굴 메시 · 지층 베이킹"]
+    C --> D["Godot 뷰어<br/>지표·동굴 보행 및 단면 확인"]
+    A --> E["3D 지구본<br/>행성 전체 레이어 탐색"]
+    A --> F["점수표 & 실제 지구 비교<br/>물리 검증 및 지구 데이터 7종 대조"]
     B --> F
 ```
 
-말이 낯설면 [용어집](docs/glossary.md)을 봅니다. 계산의 자세한 순서와 공식은 [docs/pipeline.md](docs/pipeline.md)에 있습니다.
+주요 용어는 [용어집](docs/glossary.md)에, 단계별 수식과 입출력 계약은 [docs/pipeline.md](docs/pipeline.md)에 정리되어 있습니다.
 
 ---
 
 ## 지원 환경
 
-파이썬 패키지는 묶음마다 설치 파일(wheel, 운영체제와 CPU 종류마다 미리 빌드해 올려 둔 패키지 파일)이 나온 운영체제가 다릅니다. 그래서 운영체제마다 쓸 수 있는 옵션이 다릅니다.
+Python 선택 의존성 그룹마다 운영체제·아키텍처별 사전 빌드 패키지(wheel) 제공 범위가 달라 지원 옵션에 차이가 있습니다.
 
-| 운영체제 | 기본 설치 | 옵션 | 시험한 곳 |
+| 운영체제 | 기본 설치 | 선택 옵션 지원 범위 | 확인 상태 |
 |---|---|---|---|
-| Apple Silicon Mac | macOS 12 이상 | `--analysis`는 macOS 14 이상, `--gpl`과 data 묶음은 macOS 15 이상 | 개발 맥에서 설치함 |
-| Intel Mac | macOS 10.15 이상 | `--analysis`, `--notebook`은 안 됨(numba 등의 Intel Mac용 설치 파일이 없음). `--gpl`과 data 묶음은 macOS 15 이상 | 시험하지 않음 |
-| Windows 10/11 x64 | 됨 | 모두 됨 | CI(GitHub가 PR마다 자동으로 돌리는 빌드·시험)에서 돌림. 팀원 컴퓨터에서 첫 시험이 필요함 |
-| Linux x86_64(glibc 2.28 이상) | 됨 | 모두 됨 | CI에서 돌림 |
-| Windows ARM64 | 됨(x64 파이썬을 에뮬레이션으로 씀) | 모두 됨 | 시험하지 않음 |
-| Linux ARM64(glibc 2.28 이상) | 됨 | `--gpl`은 안 됨(fastscapelib, TopoToolbox의 설치 파일이 없음) | 시험하지 않음 |
+| Apple Silicon Mac | macOS 12 이상 | `--analysis`는 macOS 14 이상, `--gpl` 및 `data` 그룹은 macOS 15 이상 | 개발 기기에서 직접 확인 |
+| Intel Mac | macOS 10.15 이상 | `--analysis`, `--notebook` 미지원(`numba` 등 휠 미제공). `--gpl` 및 `data` 그룹은 macOS 15 이상 | `uv --dry-run` 확인 |
+| Windows 10/11 x64 | 지원 | 모든 옵션 지원 | GitHub Actions CI에서 검증 |
+| Linux x86_64 (glibc 2.28+) | 지원 | 모든 옵션 지원 | GitHub Actions CI에서 검증 |
+| Windows ARM64 | 지원 (x64 Python 에뮬레이션) | 모든 옵션 지원 | `uv --dry-run` 확인 |
+| Linux ARM64 (glibc 2.28+) | 지원 | `--gpl` 미지원(`fastscapelib`, `topotoolbox` 휠 미제공) | `uv --dry-run` 확인 |
 
-- '시험하지 않음'인 칸은 uv가 그 운영체제에서 설치 파일을 고르는 과정만 흉내 내 확인했습니다(`uv sync --locked --no-build --dry-run --python-platform <플랫폼>`, 2026-11-26).
-- 이 표는 파이썬 패키지만 봅니다. 생성기와 엔진에 필요한 .NET 10 SDK와 Godot이 그 운영체제에서 도는지는 따로 확인해야 합니다.
+- 실기기 미검증 플랫폼은 `uv sync --locked --no-build --dry-run --python-platform <플랫폼>`으로 패키지 해결 여부를 검증했습니다.
+- 생성기와 뷰어 실행에는 해당 플랫폼용 **.NET 10 SDK**와 **Godot 4.7.2 .NET 버전**이 별도로 필요합니다.
+- Python 버전은 `fastscapelib`·`topotoolbox`의 바이너리 호환성에 맞춰 **3.13**으로 고정합니다([docs/conventions.md](docs/conventions.md) 11절).
 
-파이썬은 3.13으로 고정합니다. 이유는 [docs/conventions.md](docs/conventions.md) 11절에 있습니다.
+---
 
-## 폴더
+## 저장소 폴더 구조
 
-| 폴더 | 들어 있는 내용 |
+| 경로 | 설명 |
 |---|---|
-| `src/Gaia/` | 생성기 본체(C#). 단계마다 폴더가 하나씩 있습니다: `Core/`(칸과 설정), `Planet/`(판·융기), `Hydro/`(물길), `Landscape/`(솔버. 산과 강이 다 자란 모양을 반복 계산으로 한 번에 구하는 프로그램) … `Runs.cs`가 실행 순서를 정합니다 |
-| `src/Gaia.Cli/` | 명령줄 `gaia planet·hero·bake·all·compare·figures` (C#) |
-| `src/Gaia.Figures/` | 결과 그림(C#): 행성 지도, 지구본, 고도 분포, 히어로 지도, 단면, 3D 조감 PNG |
-| `src/gaia_studio/` | 스튜디오(파이썬)와 `gaia` 명령의 입구. `studio` 밖의 명령은 C# 명령줄로 넘깁니다 |
-| `engine/` | Godot 4.7.2 .NET 프로젝트(C#). 처음 화면에서 행성을 만들고, 회랑을 걷고, 지구본을 돌립니다. [engine/README.md](engine/README.md) |
-| `tests/` | 파이썬 시험, `tests/Gaia.Tests/`(C# 시험), `tests/golden/`(golden 파일) |
-| `configs/` | 행성 값(`planets/`), 크기·해상도 설정(`profiles/`), 지구 자료로 맞춘 값(`learned/`), 방법 비교 설정(`compare/`). C#과 스튜디오가 같은 파일을 읽습니다 |
-| `docs/` | 규칙, 설계도, 공식, 안내서, 지난 사정 기록 |
-| `analysis/` | 한 번 돌리는 연구 스크립트(파이썬) |
-| `tools/`, `scripts/` | 자료 받기·환경 점검·계산 속도 비교(`tools/ComputeBench`), 설치 스크립트 |
-| `data/`, `out/` | 받은 자료와 생성 결과. git에 올리지 않습니다. [data/README.md](data/README.md) |
+| `src/Gaia/` | C# 생성기 핵심 라이브러리. `Core/`(격자·설정·해시), `Planet/`(판·지각·융기·기후·바이옴·해양), `Geology/`(암석·3D 지층), `Hydro/`(물길·호수 물수지), `Landscape/`(정상상태 솔버·선상지·산사태 둑), `Subsurface/`(수면·토양·지하수·동굴망), `Hero/`, `Volume/`, `Bake/`, `Metrics/`, `Compare/`, `NoiseWorld/` 등으로 구성되며 `Runs.cs`가 실행 흐름을 묶습니다 |
+| `src/Gaia.Cli/` | C# 명령줄 도구 (`planet`, `hero`, `bake`, `all`, `noise`, `compare`, `figures`) |
+| `src/Gaia.Figures/` | C# 결과 시각화 모듈 (행성 지도, 지구본, 고도 분포, 히어로 지도, 지질 단면, 3D 조감도 PNG) |
+| `src/gaia_studio/` | Python 로컬 웹 스튜디오, 실제 지구 비교(`earth.py`, `earthref.py`), 그리고 `gaia` 통합 CLI 진입점 |
+| `engine/` | Godot 4.7.2 .NET 3D 뷰어 프로젝트(C#). 시작 화면에서 행성·노이즈 비교본 생성, 회랑 보행·동굴 탐험·단면 절단, 지구본 탐색 지원 ([engine/README.md](engine/README.md)) |
+| `tests/` | Python 통합·스튜디오·엔진 테스트(`tests/test_*.py`), C# 단위·회귀 테스트(`tests/Gaia.Tests/`), 골든 데이터(`tests/golden/`) |
+| `configs/` | 행성 설정(`planets/`: `earth`, `mars`, `small10`), 해상도 프로필(`profiles/`: `tiny`, `laptop`, `lab`), 실제 지구 비교 기준(`reference/earth.json`), 방법 비교 설정(`compare/`), 노이즈 비교본 설정(`noise/`), 데이터 학습 설정 자리(`learned/`) |
+| `docs/` | 아키텍처, 파이프라인 수식 명세, 설계도, 사용 안내서, 변경 이력 |
+| `analysis/` | 설계 근거 산출 및 데이터 탐색용 일회성 Python 연구 스크립트 ([analysis/README.md](analysis/README.md)) |
+| `tools/`, `scripts/` | 환경 점검(`doctor.py`), 데이터 다운로드(`download_pilot.py`), 커널 벤치마크(`tools/ComputeBench`), 설치 스크립트 |
+| `data/`, `out/` | 내려받은 원자료와 실행 결과물이 저장되는 폴더 (Git 추적 제외, [data/README.md](data/README.md)) |
 
-맨 위의 `Gaia.slnx`(C# 프로젝트 목록)에는 C# 프로젝트 다섯(생성기, 명령줄, 결과 그림, 엔진, 시험)이 들어 있습니다. `Directory.Build.props`(C# 공통 설정)와 `global.json`(.NET SDK 버전)은 이 다섯과, 목록 밖의 여섯째 프로젝트 `tools/ComputeBench`가 같이 씁니다. `tools/ComputeBench`는 같은 칸별 계산을 CPU와 GPU에서 돌려 걸린 시간을 비교하는 개발 도구이고, CI는 이 프로젝트를 빌드하지 않습니다. `CLAUDE.md`(Claude와 팀원이 따르는 작업·글쓰기 규칙)와 `Humanize.md`(말투 규칙)도 맨 위에 있습니다.
+루트의 `Gaia.slnx`에는 5개 C# 프로젝트(`Gaia`, `Gaia.Cli`, `Gaia.Figures`, `Gaia.Engine`, `Gaia.Tests`)가 등록되어 있으며, 실험용 GPU/SIMD 커널 벤치마크인 `tools/ComputeBench`는 솔루션 밖의 독립 프로젝트로 분리되어 있습니다.
 
-## 문서
+---
 
-처음 합류했다면 위에서부터 읽습니다.
+## 문서 안내
 
-| 문서 | 알 수 있는 내용 |
+새로 합류한 순서대로 읽기 좋게 배열했습니다.
+
+| 문서 | 다루는 내용 |
 |---|---|
-| [용어집](docs/glossary.md) | 히어로, 회랑, 정상상태 같은 말의 뜻 |
-| [한 장 요약](docs/brief.md) | 프로젝트 전체를 한 번에 |
-| [코드베이스 구조와 작동 원리](docs/architecture.md) | 폴더·모듈 구조, 4단계 파이프라인과 수식, 검증·엔진 작동 원리 |
-| [스튜디오](docs/studio.md) | 매개변수를 바꿔 돌리고 지도·Godot로 보기 |
-| [함께 일하는 방법](CONTRIBUTING.md) | 브랜치, PR, 리뷰 |
-| [개발 규칙](docs/conventions.md) | 폴더, 코드 규칙, git |
-| [말투 규칙](Humanize.md) | 문서와 답변에서 고칠 말버릇과 고친 모양 |
-| [글쓰기 안내서](docs/writing.md) | 문서와 화면 글의 틀, 크기 비유 표 |
-| [생성 계산 명세](docs/pipeline.md) | 단계마다 공식과 함수의 약속 |
-| [설계도](docs/design/blueprint.md) | 무엇을 왜 이렇게 만들기로 했나 (설계의 원본) |
-| [결정 기록](docs/design/decision_log.md) | 설계를 정하며 검토한 안과 버린 안을 대화 순서대로 (설계도와 다르면 설계도를 따름) |
-| [개발 단계](docs/roadmap.md) | 할 일과 마감 |
-| [앞으로 도입할 기술](docs/future_tech.md) | 지금 한계마다 들여올 기술, 합격 기준, 기술마다 지금 상태 |
-| [방법 비교](docs/compare.md) | 기존 지형 생성 방법과 같은 시드로 견주기 |
-| [엔진](engine/README.md) | Godot 조작키와 파일 형식 |
-| [지구본 장면](engine/GLOBE.md) | Godot에서 행성 전체를 돌려 보는 장면의 조작, 레이어, 파일 형식 |
-| [분석 스크립트](analysis/README.md) | 진짜 지구 자료로 하는 분석 |
-| [프로젝트 기록](docs/history.md) | 지운 코드, 다시 올린 PR, 결정을 기다리는 일 같은 지난 사정 |
-| [C# 포팅 기록](docs/csharp_port.md) | Python 생성기를 C#으로 옮긴 과정과 대조 결과 |
-| [초기 설계 가이드](docs/guide/planet_guide.md) | 맨 처음 설계안 (설계도와 다르면 설계도를 따름) |
+| [용어집](docs/glossary.md) | 히어로 유역, 회랑, 정상상태 솔버, 카르스트 등 주요 용어와 코드 식별자 |
+| [한 장 요약](docs/brief.md) | 프로젝트 목적, 3단계 스케일, 계산 원리, 코드 지도, 현재 구현 상태 전체 요약 |
+| [코드베이스 구조와 작동 원리](docs/architecture.md) | 모듈 의존 구조, 4단계 파이프라인 핵심 수식, 검증 및 엔진 렌더링 원리 |
+| [스튜디오 안내서](docs/studio.md) | 웹 브라우저에서 매개변수 조정, 지도 탐색, 실제 지구 데이터 7종과 비교하기 |
+| [방법 비교](docs/compare.md) | 기존 지형 생성 기법 10종과 Gaia를 12.8 km 평면 격자에서 동일 시드로 비교하기 |
+| [노이즈 비교본](docs/noise_world.md) | 행성 전체를 노이즈만으로 생성해 Godot의 회랑·지구본 화면에서 Gaia와 맞비교하기 |
+| [엔진 뷰어](engine/README.md) | Godot 4.7.2 .NET 실행 방법, 보행·단면 칼·동굴 탐험 조작키, 청크 LOD와 충돌 구조 |
+| [지구본 장면](engine/GLOBE.md) | 3D 지구본 뷰어의 조작법, 레이어 구성, `globe.json` 데이터 형식 |
+| [함께 일하는 방법](CONTRIBUTING.md) | 브랜치 전략, 테스트·포맷 검사, PR 및 코드 리뷰 절차 |
+| [개발 규칙](docs/conventions.md) | 폴더 의존 방향, 명명 규칙, 단위·정밀도, 결정론적 병렬화, 라이선스 격리 |
+| [자연스러운 기술 한국어 기준](Humanize.md) | 문서와 화면 문구에서 피해야 할 번역투·억지 조어와 개선 기준 |
+| [글쓰기 안내서](docs/writing.md) | 문장 개선 전후 예시, 문서 템플릿, 한국 지리 기반 크기 감각 기준표 |
+| [생성 파이프라인 명세](docs/pipeline.md) | 전 단계의 수식, 상수, 입출력 필드 계약, 측정치 및 알려진 한계 |
+| [설계도](docs/design/blueprint.md) | 무엇을 왜 이렇게 설계했는가 (확정 설계 원본) |
+| [결정 기록](docs/design/decision_log.md) | 설계 확정 과정에서 검토한 대안과 기각 사유 기록 |
+| [개발 단계](docs/roadmap.md) | 주차별 마일스톤, 역할 분담, 점검일 및 대체안 |
+| [앞으로 도입할 기술](docs/future_tech.md) | 현재 한계별 차기 도입 기술 후보와 합격 기준 |
+| [데이터 폴더 안내](data/README.md) | 실제 지구 원자료 7종의 다운로드·검증 방법, 주의사항, 출처 표기 |
+| [지구 기준 파일 안내](configs/reference/README.md) | 스튜디오 비교용 요약 파일(`earth.json`) 생성 규칙과 라이선스 |
+| [분석 스크립트 안내](analysis/README.md) | AfriSAR 레이더 및 전 지구 DEM 카탈로그 일회성 분석 스크립트 |
+| [프로젝트 변경 기록](docs/history.md) | 주요 설계 변경, 버그 수정 수치, 병합 이력 연대기 |
+| [C# 포팅 기록](docs/csharp_port.md) | 초기 Python 생성기를 C#으로 이식한 과정과 비트 단위 대조 결과 |
+| [초기 설계 가이드](docs/guide/planet_guide.md) | 프로젝트 초기 구상 문서 (현재 설계와 다를 경우 `blueprint.md` 우선) |
+
+---
 
 ## 라이선스
 
-코드와 문서(그림과 로고 포함)는 MIT 라이선스입니다([LICENSE](LICENSE)). MIT는 저작권 문구와 라이선스 글을 함께 남기면 누구나 쓰고, 고치고, 다시 나눠 주고, 팔 수 있게 허락하는 라이선스입니다. 저작권자는 `Gaia contributors`, 곧 이 저장소에 코드와 문서를 쓴 모든 사람입니다.
+이 저장소의 자체 코드와 문서(그림·로고 포함)는 **MIT 라이선스**([LICENSE](LICENSE))로 배포됩니다. 저작권 표기와 라이선스 전문을 유지하면 사용·수정·재배포·상업적 이용이 모두 허용되며, 저작권자는 `Gaia contributors`입니다.
 
-두 종류의 파일은 원래 조건을 따릅니다. 파일 목록과 라이선스 원문은 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.
+단, 아래 두 범주의 파일은 각 원본의 라이선스 조건을 따릅니다. 상세 목록과 라이선스 전문은 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 정리되어 있습니다.
 
-- numpy·scipy·matplotlib·CPython에서 옮겨 온 함수와 색표: 원래 라이선스(BSD-3-Clause 등)의 저작권 문구를 함께 남깁니다.
-- 진짜 지구 자료에서 잘라 온 시험 자료와 표: 예를 들어 `configs/pilot_basins.csv`는 OCTOPUS(강 모래로 잰 유역의 침식 속도 모음)에서 고른 행이라, 상업적으로 쓰지 못할 수 있습니다.
-
-받는 자료의 출처와 꼭 붙여야 하는 문구는 [data/README.md](data/README.md)에 있습니다.
+- **외부 오픈소스에서 이식한 수치 함수 및 색상표:** `numpy`, `scipy`, `matplotlib`, `CPython`(`tomllib`, `difflib`)에서 옮겨 온 코드는 각 원본 라이선스(BSD-3-Clause, PSF, Apache-2.0 등) 고지를 유지합니다.
+- **실제 지구 데이터셋에서 추출한 테스트 픽스처·집계 파일:** 예를 들어 `configs/pilot_basins.csv`와 `configs/reference/earth.json`의 일부 항목은 OCTOPUS 및 Global Aridity 데이터를 바탕으로 하므로 비상업 이용 조건(CC BY-NC-SA 4.0 등)이 적용될 수 있습니다. 원자료별 출처 표기 의무는 [data/README.md](data/README.md)를 참고하세요.

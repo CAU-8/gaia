@@ -158,7 +158,7 @@ public partial class GlobeMain : Node3D
     /// <summary>회랑(걷는 장면)으로 갑니다.</summary>
     public void EnterCorridor() => GetTree().ChangeSceneToFile(CorridorScene);
 
-    /// <summary>처음 화면(행성 만들기·지난 결과)으로 갑니다.</summary>
+    /// <summary>시작 화면(행성 만들기·지난 결과)으로 갑니다.</summary>
     public void EnterStart() => GetTree().ChangeSceneToFile(StartScene);
 
     private bool GlobeKey(Key key, bool shift)

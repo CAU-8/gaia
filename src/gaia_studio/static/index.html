@@ -24,8 +24,8 @@
   </div>
   <div class="godot">
     <a class="btn ghost" href="/compare" title="기존 지형 생성 방법과 Gaia를 같은 시드로 돌려 비교하고, 방법마다 지형을 만드는 중간 과정을 봅니다">방법 비교</a>
-    <button id="godot-play" class="btn" type="button" title="고른 결과의 회랑(걸어 다닐 띠) 파일을 engine/baked 로 복사하고 Godot 창을 띄워 걸어 봅니다">Godot로 보기</button>
-    <button id="godot-editor" class="btn ghost" type="button" title="고른 결과의 회랑 파일을 engine/baked 로 복사하고 Godot 편집기를 엽니다">편집기로 열기</button>
+    <button id="godot-play" class="btn" type="button" title="고른 결과의 회랑(걸어 다닐 띠) 파일을 engine/baked로 복사하고 Godot 창을 띄워 걸어 봅니다">Godot로 보기</button>
+    <button id="godot-editor" class="btn ghost" type="button" title="고른 결과의 회랑 파일을 engine/baked로 복사하고 Godot 편집기를 엽니다">편집기로 열기</button>
     <div id="godot-status" class="godot-status" role="status" aria-live="polite"></div>
   </div>
 </header>
@@ -45,10 +45,10 @@
     <p class="hint" id="profile-hint"></p>
     <div class="grid2">
       <label class="field"><span>시드 (planet.seed)</span><input id="seed" type="number" min="0" step="1" value="0"></label>
-      <div class="field"><span>실행 이름</span><span class="hint">날짜-프로필-시드로 저절로 붙음</span></div>
+      <div class="field"><span>실행 이름</span><span class="hint">날짜-프로필-시드로 자동 생성</span></div>
     </div>
     <label class="check"><input type="checkbox" id="flat"><span>평면 히어로만 만들기<br><span class="hint">행성을 만들지 않고, 정해 둔 융기와 출구로 강 유역 하나만 바로 만듭니다. 빠르지만 행성 지도와 그림이 없습니다.</span></span></label>
-    <label class="check"><input type="checkbox" id="figures" checked><span>끝나면 결과 그림 그리기<br><span class="hint">C# 명령 figures results 를 이어서 돌려 그림 9장을 그립니다(laptop 프로필에서 약 8초).</span></span></label>
+    <label class="check"><input type="checkbox" id="figures" checked><span>끝나면 결과 그림 그리기<br><span class="hint">C# 명령 figures results를 이어서 실행해 그림 9장을 그립니다(laptop 프로필에서 약 8초).</span></span></label>
 
     <div class="actions">
       <button id="run-btn" class="btn primary" type="button">실행</button>
@@ -84,7 +84,7 @@
       <button class="tab" role="tab" data-tab="planet" aria-selected="false">행성 지도</button>
       <button class="tab" role="tab" data-tab="hero" aria-selected="false">히어로 지도</button>
       <button class="tab" role="tab" data-tab="figures" aria-selected="false">그림</button>
-      <button class="tab" role="tab" data-tab="earth" aria-selected="false" title="이 실행을 진짜 지구 자료(고도·강수·건조 지수·하천·침식률·90 m 고도·가봉 레이더)와 같은 잣대로 비교합니다">진짜 지구와 비교</button>
+      <button class="tab" role="tab" data-tab="earth" aria-selected="false" title="이 실행을 실제 지구 데이터 7종(고도·강수·건조 지수·하천·침식률·90 m 고도·가봉 레이더)과 같은 기준으로 비교합니다">진짜 지구와 비교</button>
       <button class="tab" role="tab" data-tab="reference" aria-selected="false">매개변수 설명</button>
     </nav>
 

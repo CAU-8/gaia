@@ -1,7 +1,7 @@
-# configs/learned
+# configs/learned — 데이터 기반 보정 설정 (계획)
 
-생성기 규칙 속 숫자(θ: 강이 하류로 완만해지는 정도, k_s: 강 가파름, S_crit: 산비탈이 버티는 최대 경사)는 지금 논문 값입니다. 진짜 지형 자료로 이 숫자를 맞추면 그 결과를 여기에 둡니다(가이드 3장, 설계도 6장). 여기 있는 값은 `configs/planets/` 의 같은 키를 덮어쓰고, 코드는 바꾸지 않습니다. 이 폴더의 값은 손으로 고치지 않고 맞추기 스크립트가 쓰게 할 계획입니다. 그 스크립트는 아직 없습니다(`analysis/` 에도 없음).
+생성기의 핵심 침식·사면 매개변수(하천 오목도 $\theta$, 기준 강 가파름 $k_s$, 암석별 임계 경사 $S_{\text{crit}}$)는 현재 문헌 기본값과 초기 수동 보정값(`configs/planets/earth.toml`)을 사용합니다. 실제 지구 지형·침식률 데이터(Copernicus GLO-90, RiverATLAS, OCTOPUS)로부터 이 매개변수들을 역산해 맞추면, 코드 수정 없이 이 폴더에 보정 설정 파일을 저장해 덮어쓰도록 설계되어 있습니다(설계도 6장). 현재 역산 학습 스크립트는 아직 구현되지 않았습니다.
 
-- 맞춘 값은 행성 설정과 같은 이름의 파일(`configs/learned/earth.toml`)에, 행성 설정과 같은 키(예: `landscape.theta`, `landscape.k_ref`, `landscape.s_crit_default`)로 둡니다. 생성기와 스튜디오는 이 이름의 파일만 읽어 같은 키를 덮어씁니다(`Config.LoadConfig`). 아직 없습니다(θ 파일럿을 하지 못했습니다).
-- OCTOPUS 로 맞춘 표와 회귀 계수는 파일 머리에 `# 라이선스: CC BY-NC-SA 4.0, OCTOPUS 유래` 를 적어 코드 라이선스와 구분합니다.
-- 파일마다 만든 스크립트, 입력 자료 버전, git 커밋을 머리 주석으로 남깁니다.
+- 보정 파일은 행성 설정과 같은 파일명(예: `configs/learned/earth.toml`)과 동일한 키(`landscape.theta`, `landscape.k_ref`, `landscape.s_crit_default` 등)로 작성하며, `Config.LoadConfig`가 자동으로 읽어 기본값을 덮어씁니다.
+- OCTOPUS 데이터를 사용해 도출한 계수 파일에는 코드 라이선스(MIT)와 구분되도록 파일 상단에 `# 라이선스: CC BY-NC-SA 4.0, OCTOPUS 유래` 고지를 명시합니다.
+- 각 파일 상단 주석에는 생성에 사용한 분석 스크립트, 입력 데이터 버전, Git 커밋 해시를 함께 기록합니다.

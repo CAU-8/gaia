@@ -39,7 +39,7 @@ CATEGORIES: dict[str, dict[str, str]] = {
     "resolution": {
         "label": "해상도·성능",
         "long": "해상도·성능 (프로필)",
-        "description": "프로필(크기 묶음)이 정하는 값입니다. 칸의 크기와 개수, 걸리는 시간을 "
+        "description": "프로필(해상도 프리셋)이 정하는 값입니다. 칸의 크기와 개수, 걸리는 시간을 "
         "정합니다. 칸 크기가 바뀌면 지형 모양도 조금 달라집니다.",
     },
     "detail": {
@@ -194,7 +194,7 @@ UNIT_OVERRIDES: dict[str, str] = {
 
 # 주석이 없는 행성 키의 설명
 HELP_FALLBACK: dict[str, str] = {
-    "planet.name": "행성 설정의 이름입니다. 결과 묶음의 목차(manifest.json)에 적힙니다",
+    "planet.name": "행성 설정의 이름입니다. 결과 번들의 매니페스트(manifest.json)에 적힙니다",
     "planet.radius_m": "행성의 반지름입니다. 칸 크기와 중력(g = 4/3·π·G·ρ·R)이 이 값으로 "
     "정해집니다. 지구의 6,371 km 는 서울–부산 직선거리의 약 20배입니다",
     "planet.mean_density_kg_m3": "행성의 평균 밀도입니다. 반지름과 함께 중력을 정하고, 중력은 "

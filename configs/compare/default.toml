@@ -1,24 +1,24 @@
-# 기존 지형 생성 방법과 Gaia 를 같은 땅 크기·같은 시드로 돌려 견주는 설정입니다 (docs/compare.md).
-# 방법 목록은 Galin 외 2019 "A Review of Digital Terrain Modeling" 그림 34 의 대표 방법을 따릅니다.
+# 기존 지형 생성 기법과 Gaia를 같은 지형 크기·같은 시드로 돌려 비교하는 설정입니다 (docs/compare.md).
+# 기법 목록은 Galin 외 2019 "A Review of Digital Terrain Modeling" 그림 34의 대표 분류를 따릅니다.
 #
 # 실행:  uv run gaia compare run --config configs/compare/default.toml
 # 보기:  uv run gaia compare list --set default   또는 스튜디오의 '방법 비교' 화면
 #
-# [[methods]] 하나가 비교 대상 하나입니다. id 는 결과 폴더 이름이고, method 는 등록된 방법 이름입니다(없으면 id 와 같음).
-# 등록된 방법과 매개변수 목록은 uv run gaia compare methods 로 봅니다. params 에는 기본값에서 바꿀 것만 적습니다.
-# 같은 method 를 params 만 바꿔 id 를 달리하면 변형을 하나 더 비교합니다(아래 ridged_sharp 처럼).
-# 새 방법은 src/Gaia/Compare/ 에 C# 파일 하나를 더하고 MethodRegistry.Builtins() 에 한 줄을 넣습니다.
+# [[methods]] 항목 하나가 비교 대상 하나입니다. id는 결과 폴더 이름이고, method는 등록된 기법 이름입니다(생략 시 id와 동일).
+# 등록된 기법과 매개변수 목록은 uv run gaia compare methods로 확인하며, params에는 기본값에서 바꿀 항목만 적습니다.
+# 같은 method에 params만 달리해 별도 id를 부여하면 변형 설정을 나란히 비교할 수 있습니다(아래 ridged_sharp 예시).
+# 새 기법은 src/Gaia/Compare/에 C# 파일을 추가하고 MethodRegistry.Builtins()에 등록합니다.
 
 [grid]
-n = 256              # 한 변 칸 수 (16~2049). 늘리면 칸 수가 제곱으로 늘어 오래 걸림
+n = 256              # 한 변 칸 수 (16~2049). 늘리면 전체 칸 수가 제곱으로 증가해 실행 시간이 길어짐
 dx = 50.0            # 칸 간격 [m] → 한 변 12.8 km
-relief_m = 1500.0    # 절차적 방법은 높이 단위가 없어서, 가장 낮은 곳 0 부터 가장 높은 곳 이 값 [m] 까지로 맞춤
+relief_m = 1500.0    # 순수 절차적 기법은 물리 높이 단위가 없으므로 최저점 0부터 최고점 이 값 [m]까지로 정규화함
 
 [run]
-seeds = [0, 1, 2]    # 돌릴 시드 목록. 시드마다 모든 방법을 한 번씩 돌려 같은 시드끼리 견줌
-snapshots = true     # 연산 과정(방법이 지형을 만드는 동안의 중간 지도·곡선)을 남김. false 면 마지막 고도와 지표만
+seeds = [0, 1, 2]    # 실행할 시드 목록. 시드마다 모든 기법을 한 번씩 돌려 같은 시드끼리 비교함
+snapshots = true     # 연산 과정(지형을 만드는 중간 단계 지도·곡선) 저장 여부. false면 최종 고도와 지표만 저장
 
-# ---- 절차적 생성 (Galin 2019 3장): 무작위 수와 수식만으로 높이를 만듦
+# ---- 절차적 생성 (Galin 2019 3장): 난수와 수식만으로 높이를 직접 합성
 [[methods]]
 id = "fbm"
 
@@ -28,7 +28,7 @@ id = "ridged"
 [[methods]]
 id = "ridged_sharp"
 method = "ridged"
-params = { h = 0.8, ridge_gain = 3.0 }   # 기본(h 1.0, ridge_gain 2.0)보다 잔물결을 덜 줄이고, 높은 곳의 다음 겹을 더 키워 산마루를 날카롭게
+params = { h = 0.8, ridge_gain = 3.0 }   # 기본값(h = 1.0, ridge_gain = 2.0)보다 고주파 감쇠를 줄이고 능선 가중을 높여 산마루를 날카롭게 함
 
 [[methods]]
 id = "multifractal"
@@ -42,7 +42,7 @@ id = "diamond_square"
 [[methods]]
 id = "faulting"
 
-# ---- 시뮬레이션 (4장): 물과 흙이 움직이는 규칙을 시간 순서로 돌려 깎음. thermal·hydraulic 의 시작 지형은 같은 시드의 fbm 과 같습니다.
+# ---- 시뮬레이션 (4장): 침식·운반 규칙을 시간 단계별로 적분. thermal·hydraulic의 초기 지형은 같은 시드의 fbm과 동일
 [[methods]]
 id = "thermal"
 
@@ -52,10 +52,10 @@ id = "hydraulic"
 [[methods]]
 id = "stream_power"
 
-# ---- 예제 기반 (5장): 진짜 지형 조각을 이어 붙임
+# ---- 예제 기반 (5장): 실제 지형 패치를 이어 붙여 합성
 [[methods]]
 id = "quilting"
 
-# ---- 우리 방법: 평면 히어로를 이 비교 격자 크기로 돌림 (docs/pipeline.md 9장)
+# ---- 우리 방법: 평면 히어로 솔버를 동일한 비교 격자 크기로 실행 (docs/pipeline.md 9장)
 [[methods]]
 id = "gaia"
