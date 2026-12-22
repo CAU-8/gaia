@@ -16,6 +16,13 @@ public static class Warmstart
     public const int MinCoarseCells = 64;
     public const int MinWarmStartCells = 16;
 
+    // 물길 선을 따라가며 점을 찍는 간격 (고운 칸 크기 대비). 선이 지나는 칸을 건너뛰지 않을 만큼 촘촘해야 합니다.
+    private const double CarveStep = 0.25;
+
+    // 상류 넓이가 거친 칸 이만큼 이상인 물길만 새깁니다. 산비탈의 작은 물길까지 새겨도 강의 쏠림은 더 줄지 않고, 솔버의 반복이 늘어
+    // laptop 시드 7 은 800번 안에 멈추지 못했습니다 (2026-12-23).
+    internal const double CarveMinCells = 16.0;
+
     // 옮긴 대표점의 좌표를 되돌리는 되풀이 횟수 (SampleNodes).
     private const int UnjitterSteps = 12;
 
@@ -98,6 +105,48 @@ public static class Warmstart
             qy[c] = py;
         });
         return Interp.RegularGridLinear2D(ys, xs, img, qy, qx);
+    }
+
+    /// <summary>
+    /// 거친 격자의 물길을 고운 격자의 높이 fine [m] (N,) 에 새깁니다. 거친 칸의 대표점과 물을 받는 칸(receiver)의 대표점을 직선으로
+    /// 잇고(상류 넓이 area [m²] 가 거친 칸 CarveMinCells 개 이상인 칸만), 선이 지나는 고운 칸이 선보다 높으면
+    /// 선의 높이로 낮춥니다. 선의 높이는 두 대표점의 높이를 거리로 섞은 값입니다.
+    /// </summary>
+    /// <remarks>
+    /// 왜 새기나: 높이만 쌍선형 보간하면 대각선으로 흐르던 골짜기의 가운데가 양옆 높은 대표점과 섞여 턱이 되고, 물길이 끊겨 웅덩이가 생깁니다.
+    /// 웅덩이를 메운 평평한 바닥에서는 물이 가로·세로·대각선으로 곧게 흐르고, 그 강이 다 푼 지형에도 남습니다 (docs/pipeline.md 7.1).
+    /// </remarks>
+    internal static void CarveChannels(CellGraph graph, CellGraph coarse, long[] receiver, double[] area, double[] z, double[] fine)
+    {
+        int ny = (int)graph.Shape[0];
+        int nx = (int)graph.Shape[1];
+        double dx = graph.Spacing;
+        (double ox, double oy) = graph.Origin;
+        // 낮은 쪽만 남기므로 칸의 순서와 상관없이 같은 값이 나옵니다.
+        for (int c = 0; c < coarse.NCells; c++)
+        {
+            int r = (int)receiver[c];
+            if (r == c || area[c] < CarveMinCells * coarse.Area[c])
+            {
+                continue;
+            }
+            double x0 = coarse.Pos[c * 3];
+            double y0 = coarse.Pos[(c * 3) + 1];
+            double ex = coarse.Pos[r * 3] - x0;
+            double ey = coarse.Pos[(r * 3) + 1] - y0;
+            int steps = Math.Max((int)Math.Ceiling(Math.Sqrt((ex * ex) + (ey * ey)) / (CarveStep * dx)), 1);
+            for (int k = 0; k <= steps; k++)
+            {
+                double t = (double)k / steps;
+                int i = (int)Math.Floor((x0 + (t * ex) - ox) / dx);
+                int j = (int)Math.Floor((oy - y0 - (t * ey)) / dx);
+                if (i >= 0 && i < nx && j >= 0 && j < ny)
+                {
+                    int f = (j * nx) + i;
+                    fine[f] = Math.Min(fine[f], z[c] + (t * (z[r] - z[c])));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -221,6 +270,7 @@ public static class Warmstart
             ["n_frozen"] = (long)res.NFrozen,
         });
         double[] zInit = SampleNodes(coarse, res.Z, graph.Pos);
+        CarveChannels(graph, coarse, res.Receiver, res.DrainageArea, res.Z, zInit);
         for (int c = 0; c < n; c++)
         {
             if (isOutlet[c])
