@@ -679,8 +679,11 @@ public partial class SmokeTest : Node
         }
         int seam = starts[1];
         int reach = Math.Max(1, Mathf.CeilToInt(4.0f / hm.SpacingM));
+        // 주변 지형의 충돌면은 회랑 가장자리 안쪽으로 한 칸 겹칩니다. 그 띠에서는 성긴 면을 밟을 수 있어 솔기만 따로 볼 수 없습니다.
+        float overlapM = main.Baked.GetNodeOrNull("Surround") is HeightmapTerrain { Heightmap: { } around } ? around.SpacingM + 2.0f : 0.0f;
+        int first = Math.Max(hm.Height / 4, Mathf.CeilToInt(overlapM / hm.SpacingM));
         int row = -1;
-        for (int r = hm.Height / 4; r < hm.Height * 3 / 4 && row < 0; r++)
+        for (int r = first; r < hm.Height - first && row < 0; r++)
         {
             bool gentle = true;
             for (int c = seam - reach; c < seam + reach && gentle; c++)

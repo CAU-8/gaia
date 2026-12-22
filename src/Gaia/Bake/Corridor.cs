@@ -1205,7 +1205,8 @@ public static class Corridor
         caves["n_fissures"] = (long)cracks.Count;
         caves["n_fissures_by_tension"] = (long)cracks.Count(q => q.ByTension);
         caves["fissure_km"] = cracks.Sum(q => q.LengthM) / 1000.0;
-        caves["fissures_in_corridor"] = cracks.Where(q => Inside(q.X, q.Y))
+        // 틈의 가운데가 회랑 밖에 있어도 한쪽 끝이 회랑에 들어오면 적습니다.
+        caves["fissures_in_corridor"] = cracks.Where(q => q.Touches(rect.XMin, rect.XMax, rect.YMin, rect.YMax))
             .Select(q => (object?)new List<object?> { q.X, q.Y, q.LengthM, q.WidthM, q.DepthM, q.Ux, q.Uy }).ToList();
         bool Inside(double x, double y) => x >= rect.XMin && x <= rect.XMax && y >= rect.YMin && y <= rect.YMax;
         caves["joint_alignment"] = net.JointAlignment;

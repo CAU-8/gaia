@@ -25,6 +25,7 @@ public sealed class HeroStrataTests
         ["fold_phase"] = f["fold_phase"],
         ["uplift_tectonic_m_per_yr"] = f[upliftField],
         ["exhumation_m"] = f["exhumation_m"],
+        [SedimentCover.Field] = f[SedimentCover.Field],
     };
 
     private static double MaxAbsDiff(double[] a, double[] b)
@@ -84,7 +85,14 @@ public sealed class HeroStrataTests
     public void HeroFoldsWithTectonicUpliftAndPlanetUMax()
     {
         PlanetState p = Planet.Value;
-        Config cfg = Tiny();
+        // 습곡충상대에 놓인 후보 칸 가운데 융기가 가장 큰 칸을 히어로 자리로 지정합니다.
+        bool[] candidate = Finder.CandidateMask(p, Tiny());
+        byte[] template = p.Fields.Get<byte>("template_id");
+        double[] uplift = p.Fields.GetFloat64("uplift_tectonic_m_per_yr");
+        int cell = Enumerable.Range(0, template.Length).Where(c => candidate[c] && template[c] == Model.FoldThrust).MaxBy(c => uplift[c]);
+        HeroSite site = Finder.SiteFromCell(p, cell, Tiny());
+        Config cfg = Tiny().WithOverrides(
+            [new KeyValuePair<string, object?>("hero.site_lat_lon_deg", new List<object?> { site.LatDeg, site.LonDeg })]);
         HeroState hero = Pipeline.GenerateHero(cfg, p, null);
         FieldSet h = hero.Fields;
         byte[] tid = h.Get<byte>("template_id");
@@ -93,11 +101,11 @@ public sealed class HeroStrataTests
         double[] phase = h.GetFloat64("fold_phase");
         double[] exh = h.GetFloat64("exhumation_m");
         double[] disp = Model.FoldDisplacementFromPhase(phase, h.GetFloat64("uplift_tectonic_m_per_yr"), tid, cfg, uMax);
-        (double[] bottom, byte[] rock) = Model.BuildColumns(tid, exh, disp, cfg);
+        (double[] bottom, byte[] rock) = Model.BuildColumns(tid, exh, disp, cfg, h.GetFloat64(SedimentCover.Field));
         Assert.Equal(bottom, hero.Columns.Bottom);
         Assert.Equal(rock, hero.Columns.Rock);
 
-        // tiny 시드 0 의 히어로 유역은 모두 습곡충상대이고 모든 칸의 융기가 줄었습니다. 줄인 융기를 쓰던 옛 규칙과는 변위가 최대 약 6 m 다릅니다.
+        // 융기가 줄어든 칸이라, 줄인 융기를 쓰던 옛 규칙과는 변위가 다릅니다.
         int fold = Array.FindAll(tid, t => t == Model.FoldThrust).Length;
         Assert.True(fold > 0, "tiny 히어로 유역에 습곡충상대가 없어, 이 시험이 습곡 변위를 비교하지 않습니다");
         double[] oldDisp = Model.FoldDisplacementFromPhase(phase, h.GetFloat64("uplift_m_per_yr"), tid, cfg, uMax);

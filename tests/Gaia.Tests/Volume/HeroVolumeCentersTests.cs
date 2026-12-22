@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Gaia.Core;
 using Gaia.Volume;
 using Xunit;
@@ -7,22 +8,25 @@ namespace Gaia.Tests.Volume;
 
 /// <summary>
 /// 3D 샘플 함수가 대표점(흔들어 둔 격자점)의 값을 칸 중심의 값으로 옮겨 쓰는지 봅니다 (docs/pipeline.md 10장 '입력').
-/// tiny 프로필의 행성과 히어로 유역을 만들어 씁니다. 지하수면과 층 바닥은 시드 0, 강가 샘은 시드 <see cref="KarstSeed"/> 의
+/// tiny 프로필의 행성과 히어로 유역을 만들어 씁니다. 지하수면과 층 바닥은 시드 <see cref="FoldSeed"/>, 강가 샘은 시드 <see cref="KarstSeed"/> 의
 /// 히어로 유역을 봅니다 (둘을 만드는 데 모두 약 2초).
 /// </summary>
 public sealed class HeroVolumeCentersTests
 {
     /// <summary>
     /// 강가 샘을 보는 tiny 시드. 강가 샘은 동굴 통로가 강둑으로 열리는 구멍입니다. 동굴은 지하수면 높이에 석회암처럼 물에 녹는
-    /// 암석이 있는 히어로 유역에만 생깁니다. 시드 0 히어로 유역은 화강암만 드러나 동굴도 강가 샘도 없습니다. 시드 4 에는 아래층
-    /// 동굴 688칸과 강가 샘 29곳이 있습니다 (2026-11-26). 파이썬 시험의 karst_hero(tests/conftest.py 의 KARST_SEED)와 같은 시드입니다.
+    /// 암석이 있는 히어로 유역에만 생깁니다. 시드 0~70 가운데 열 개뿐이고, 시드 20 의 아래층 동굴이 3,297칸으로 가장
+    /// 넓습니다 (2026-12-23). 파이썬 시험의 karst_hero(tests/conftest.py 의 KARST_SEED)와 같은 시드입니다.
     /// </summary>
-    private const long KarstSeed = 4;
+    private const long KarstSeed = 20;
 
-    private static readonly Lazy<(HeroState Hero, Config Cfg)> Tiny = new(() => Generate(Config.LoadConfig("earth", "tiny")));
+    /// <summary>지층이 습곡(물결처럼 휜 지층)으로 기울고, 가파른 땅에 지하수면이 얕은 칸이 있는 tiny 시드.</summary>
+    private const long FoldSeed = 2;
+
+    private static readonly Lazy<(HeroState Hero, Config Cfg)> Tiny = new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", FoldSeed), new("hero.site_lat_lon_deg", new List<object?> { 10.12, 25.03 })])));
 
     private static readonly Lazy<(HeroState Hero, Config Cfg)> Karst =
-        new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", KarstSeed)])));
+        new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", KarstSeed), new("hero.site_lat_lon_deg", new List<object?> { 11.67, 13.30 })])));
 
     private static (HeroState Hero, Config Cfg) Generate(Config cfg)
     {

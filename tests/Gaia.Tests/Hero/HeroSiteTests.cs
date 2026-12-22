@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Gaia.Core;
 using Gaia.Hero;
 using Xunit;
@@ -60,6 +61,27 @@ public sealed class HeroSiteTests
         HeroSite site = Finder.FindHero(Planet.Value, Tiny(lat, lon));
         Assert.Equal(lat, site.LatDeg, 2);
         Assert.Equal(lon, site.LonDeg, 2);
+    }
+
+    /// <summary>점수로 고른 자리에는 강이 흐르고 기복이 있습니다. 사람이 정한 자리에는 이 조건을 걸지 않습니다.</summary>
+    [Fact]
+    public void ScoreChoiceHasARiverAndRelief()
+    {
+        Config cfg = Tiny();
+        PlanetState p = Planet.Value;
+        bool[] candidate = Finder.CandidateMask(p, cfg);
+        bool[] scenic = Finder.ScenicMask(p, cfg, candidate);
+        int cell = (int)Finder.FindHero(p, cfg).L0Cell;
+        Assert.True(scenic[cell]);
+        Assert.True(p.Fields.GetFloat64("discharge_m3_per_yr")[cell]
+            >= Finder.MinCentreFlow * cfg.F("rivers.min_discharge_m3_per_s") * Constants.SecondsPerYear);
+        Assert.True(p.Fields.GetFloat64("relief_m")[cell] >= Finder.MinReliefM);
+        Assert.True(p.Fields.GetFloat64("runoff_eff_m_per_yr")[cell] >= Finder.MinRunoffM);
+        double[] uplift = p.Fields.GetFloat64("uplift_m_per_yr");
+        Assert.All(Enumerable.Range(cell * 8, 8), k => Assert.True(p.Graph.Nbr[k] < 0 || uplift[p.Graph.Nbr[k]] > 0.0));
+        int plain = Enumerable.Range(0, scenic.Length).First(c => candidate[c] && !scenic[c]);
+        HeroSite site = Finder.SiteFromCell(p, plain, cfg);
+        Assert.Equal(plain, Finder.FindHero(p, Tiny(site.LatDeg, site.LonDeg)).L0Cell);
     }
 
     [Fact]

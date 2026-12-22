@@ -161,6 +161,9 @@ public partial class BakedLayers : Node3D
 
     private HeightmapTerrain _terrain = null!;
     private HeightmapTerrain? _surround;
+
+    /// <summary>히어로 전체의 성긴 지형. 굽지 않았으면 null. 프레임마다 묻는 값이라 노드 이름으로 찾지 않고 들고 있습니다.</summary>
+    public HeightmapTerrain? Surround => _surround;
     private MeshInstance3D? _water;
     private Node3D? _waterTable;
     private Node3D? _caves;

@@ -6,7 +6,8 @@
 | tiny_planet_again | planet --profile tiny --seed 0 (다른 폴더) | 결정성 |
 | flat_run | hero --flat --profile tiny --seed 3 → bake | 평면 히어로 |
 | cave_run | hero --flat (강 문턱·n 을 낮춤) → bake | 동굴·선상지 호수가 꼭 생기는 회랑 |
-| karst_hero | planet --profile tiny --seed 4 → hero --from | 아래층 동굴이 있는 히어로 유역 |
+| karst_hero | planet --profile tiny --seed 20 → hero --from | 아래층 동굴이 있는 히어로 유역 |
+| fold_run | planet --profile tiny --seed 2 → hero --from | 습곡충상대에 놓인 히어로 유역 |
 | no_detail_run | bake --set detail.fractal_gain=0 | 프랙탈 디테일을 끈 굽기 |
 
 dotnet 이 없으면 C# 결과를 쓰는 시험은 모두 건너뜁니다 (.NET 10 SDK 필요).
@@ -23,17 +24,20 @@ from bundles import Bundle, build_cli, load_bundle, run_cli
 CAVE_OVERRIDES = ("landscape.slope_exponent_n=1.0", "rivers.min_discharge_m3_per_s=0.02")
 
 # 엔진 시험은 걸어서 들어갈 수 있는 동굴 입구가 회랑에 있어야 합니다.
-# 이 작은 회랑에는 입구가 몇 곳뿐이라 시드마다 다릅니다. 시드 30 은 걸어 들어갈 입구가 있고,
-# 떨어져 볼 넓은 구멍이 본 시드 가운데 가장 많은 축이고(5곳), 틈 동굴도 있습니다(2026-12-22).
-CAVE_SEED = "30"
+# 이 작은 회랑에는 입구가 몇 곳뿐이라 시드마다 다릅니다. 시드 0~47 가운데 시드 9 는 입구가
+# 가장 많은 축이고(4곳), 걸어 들어갈 수 있고, 틈 동굴도 있습니다(2026-12-23).
+CAVE_SEED = "9"
 
 # 행성에서 고른 히어로 유역에 아래층 동굴이 있는 tiny 시드.
-# 시드 0 히어로 유역은 화강암만 드러나 동굴이 없습니다. tiny 시드 0~7 가운데
-# 2, 4, 6 의 히어로 유역에 아래층 동굴이 있고, 4 가 가장 많습니다(688칸, 2026-11-26).
-# 6 의 아래층 동굴은 강 수면보다 1 km 넘게 높은 지하수면에 있어 땅 모양을 따라 기웁니다.
-# 그래서 아래층 동굴이 평평한지 보는 시험에 쓰지 않습니다.
-# C# 시험 HeroVolumeCentersTests 의 KarstSeed 도 이 시드입니다(강가 샘 29곳).
-KARST_SEED = "4"
+# tiny 시드 0~70 가운데 열 개의 히어로 유역에만 아래층 동굴이 있고, 20 이 가장 넓습니다
+# (3,297칸, 2026-12-23). C# 테스트 HeroVolumeCentersTests 의 KarstSeed 도 이 시드입니다.
+# 히어로 자리는 석회암이 드러난 대륙 안쪽의 칸 하나로 정해 둡니다(위도, 경도 [°]).
+KARST_SEED = "20"
+KARST_SITE = "hero.site_lat_lon_deg=[11.67, 13.30]"
+
+# 습곡충상대(지층이 휘고 밀려 겹친 띠)에 놓인 히어로 유역. C# 테스트의 FoldSeed 도 이 자리입니다.
+FOLD_SEED = "2"
+FOLD_SITE = "hero.site_lat_lon_deg=[10.12, 25.03]"
 
 
 @pytest.fixture(scope="session")
@@ -106,8 +110,16 @@ def cave_hero(cave_run) -> Bundle:
 def karst_hero(csharp_cli, tmp_path_factory) -> Bundle:
     run = tmp_path_factory.mktemp("karst") / "run"
     csharp_cli("planet", "--profile", "tiny", "--seed", KARST_SEED, "--out", run)
-    csharp_cli("hero", "--from", run, "--out", run)
+    csharp_cli("hero", "--from", run, "--out", run, "--set", KARST_SITE)
     return load_bundle(run / "hero")
+
+
+@pytest.fixture(scope="session")
+def fold_run(csharp_cli, tmp_path_factory) -> Path:
+    run = tmp_path_factory.mktemp("fold") / "run"
+    csharp_cli("planet", "--profile", "tiny", "--seed", FOLD_SEED, "--out", run)
+    csharp_cli("hero", "--from", run, "--out", run, "--set", FOLD_SITE)
+    return run
 
 
 @pytest.fixture(scope="session")

@@ -324,6 +324,38 @@ public partial class HeightmapTerrain : Node3D
     /// <summary>이 노드 기준 국소 좌표 (x, z) 의 지면 높이 (m). 지형 밖이면 NaN.</summary>
     public float HeightAt(Vector3 localPos) => Heightmap is null ? float.NaN : Heightmap.HeightAt(localPos);
 
+    /// <summary>
+    /// 이 지형의 충돌면이 localPos (국소 x, z) 에 남아 있으면 그 높이, 비워 두었으면 NaN. <see cref="CollisionHole"/> 안쪽의 겹침 띠에서는
+    /// 고운 지형 위에 이 지형의 성긴 면이 겹쳐 있어, 플레이어는 둘 가운데 높은 면에 섭니다.
+    /// </summary>
+    public float CollisionHeightAt(Vector3 localPos)
+    {
+        if (Heightmap is not { } hm || !hm.IsValid())
+        {
+            return float.NaN;
+        }
+        int col = Mathf.FloorToInt((localPos.X - hm.Origin.X) / hm.SpacingM);
+        int row = Mathf.FloorToInt((localPos.Z - hm.Origin.Z) / hm.SpacingM);
+        if (col < 0 || row < 0 || col >= hm.Width - 1 || row >= hm.Height - 1)
+        {
+            return float.NaN;
+        }
+        Rect2 inner = CollisionHole.HasArea() ? CollisionHole.Grow(-hm.SpacingM) : new Rect2();
+        for (int k = 0; k < 4; k++)
+        {
+            int c = col + (k & 1);
+            int r = row + (k >> 1);
+            float x = hm.Origin.X + (c * hm.SpacingM);
+            float z = hm.Origin.Z + (r * hm.SpacingM);
+            bool empty = inner.HasArea() && x > inner.Position.X && x < inner.End.X && z > inner.Position.Y && z < inner.End.Y;
+            if (empty || (_cleared is not null && _cleared.Set.IsOpen((r * hm.Width) + c)))
+            {
+                return float.NaN;
+            }
+        }
+        return hm.HeightAt(localPos);
+    }
+
     /// <summary>지형 가운데 지면 위 clearanceM 높이의 전역 좌표. 플레이어를 세울 때 씁니다.</summary>
     public Vector3 SpawnPoint(float clearanceM = 2.0f)
     {

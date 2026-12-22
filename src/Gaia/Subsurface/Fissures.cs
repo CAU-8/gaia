@@ -59,7 +59,32 @@ public sealed record FissureParams(
 /// <param name="Ux">틈이 뻗은 방향의 동쪽 성분 (길이 1).</param>
 /// <param name="Uy">틈이 뻗은 방향의 북쪽 성분.</param>
 public sealed record Fissure(
-    bool ByTension, double X, double Y, double LengthM, double WidthM, double DepthM, double Ux, double Uy);
+    bool ByTension, double X, double Y, double LengthM, double WidthM, double DepthM, double Ux, double Uy)
+{
+    /// <summary>틈의 가운데 선(길이 LengthM)이 직사각형을 지나는지 봅니다 (히어로 국소 좌표, m).</summary>
+    public bool Touches(double xMin, double xMax, double yMin, double yMax)
+    {
+        // 선 위의 자리 t [m] 가운데 직사각형 안에 드는 범위를 축마다 좁혀 갑니다.
+        double from = -0.5 * LengthM;
+        double to = 0.5 * LengthM;
+        foreach ((double p, double u, double lo, double hi) in new[] { (X, Ux, xMin, xMax), (Y, Uy, yMin, yMax) })
+        {
+            if (Math.Abs(u) < 1.0e-12)
+            {
+                if (p < lo || p > hi)
+                {
+                    return false;
+                }
+                continue;
+            }
+            double a = (lo - p) / u;
+            double b = (hi - p) / u;
+            from = Math.Max(from, Math.Min(a, b));
+            to = Math.Min(to, Math.Max(a, b));
+        }
+        return from <= to;
+    }
+}
 
 /// <summary>
 /// 틈 동굴: 물이 녹인 것이 아니라 바위가 벌어져서 생긴 좁고 깊은 틈 (docs/pipeline.md 8.7).

@@ -35,6 +35,12 @@ public static class Rocks
     /// <summary>산비탈이 버티는 가장 가파른 경사 [m/m].</summary>
     public static readonly double[] SCrit = [0.4, 0.75, 0.5, 0.8, 0.8, 0.75, 0.7, 0.7, 0.8, 0.8, 0.85, 0.6];
 
+    /// <summary>
+    /// 상류 넓이가 1 km² 인 강의 골짜기 바닥 폭 [m] (ValleyFloor.Width 의 계수). 무른 암석 67(퇴적암)과 단단한 암석 28(현무암)은
+    /// Schanz 와 Montgomery 2016 의 맞춤 값이고, 43 은 두 값의 기하평균입니다 (어느 암석에 어느 값을 줄지는 가정).
+    /// </summary>
+    public static readonly double[] ValleyWidthM = [67.0, 43.0, 67.0, 43.0, 28.0, 28.0, 43.0, 43.0, 28.0, 43.0, 28.0, 67.0];
+
     /// <summary>투수성 log10 k [m²].</summary>
     public static readonly double[] Log10Perm =
         [-10.9, -12.5, -16.5, -11.8, -14.1, -12.5, -14.1, -14.1, -14.1, -11.8, -14.1, -11.0];

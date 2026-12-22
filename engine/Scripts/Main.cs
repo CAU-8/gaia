@@ -538,7 +538,7 @@ public partial class Main : Node3D
     public float LowestSolidY()
     {
         float low = float.PositiveInfinity;
-        foreach (HeightmapTerrain? t in new[] { Terrain, Baked.GetNodeOrNull<HeightmapTerrain>("Surround") })
+        foreach (HeightmapTerrain? t in new[] { Terrain, Baked.Surround })
         {
             if (t?.Heightmap is HeightmapLoader hm && hm.IsValid())
             {
@@ -570,23 +570,25 @@ public partial class Main : Node3D
             && CaveCollision.Inside(GetWorld3D().DirectSpaceState, p);
     }
 
-    /// <summary>전역 위치의 회랑 지면 높이 (엔진 Y). 회랑 밖이면 주변 지형 높이, 그것도 없으면 NaN.</summary>
+    /// <summary>
+    /// 전역 위치의 지면 높이 (엔진 Y): 플레이어가 설 수 있는 가장 높은 지표. 회랑 밖이면 주변 지형 높이, 그것도 없으면 NaN.
+    /// 회랑 가장자리의 겹침 띠에서는 회랑 지형과 주변 지형의 충돌면 가운데 높은 쪽입니다.
+    /// </summary>
     public float GroundY(Vector3 p)
     {
         float h = Terrain.HeightAt(Terrain.ToLocal(p));
-        if (float.IsFinite(h))
+        float y = float.IsFinite(h) ? Terrain.ToGlobal(new Vector3(0.0f, h, 0.0f)).Y : float.NaN;
+        if (Baked.Surround is { } surround)
         {
-            return Terrain.ToGlobal(new Vector3(0.0f, h, 0.0f)).Y;
-        }
-        if (Baked.GetNodeOrNull("Surround") is HeightmapTerrain surround)
-        {
-            float hs = surround.HeightAt(surround.ToLocal(p));
+            Vector3 at = surround.ToLocal(p);
+            float hs = float.IsFinite(y) ? surround.CollisionHeightAt(at) : surround.HeightAt(at);
             if (float.IsFinite(hs))
             {
-                return surround.ToGlobal(new Vector3(0.0f, hs, 0.0f)).Y;
+                float ys = surround.ToGlobal(new Vector3(0.0f, hs, 0.0f)).Y;
+                y = float.IsFinite(y) ? Math.Max(y, ys) : ys;
             }
         }
-        return float.NaN;
+        return y;
     }
 
     /// <summary>상태 글 맨 위에 띄우는, 노이즈 비교본임을 알리는 줄.</summary>
