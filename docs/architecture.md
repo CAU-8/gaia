@@ -101,10 +101,10 @@ C# 생성기 라이브러리(`src/Gaia/`)는 역할과 계산 단계에 따라 *
 
 1. **`Core/`**: 정육면체 여섯 면을 구면으로 투영한 큐브스피어와 평면 격자 그래프(`Cubesphere.cs`, `Graph.cs`), 구면 보간과 대표점 들로네 보간(`Resample.cs`, `NodeStencil.cs`), 최단 거리(`Distance.cs`), 시드 기반 결정론적 정수 해시(`Hashing.cs`)와 노이즈(`Noise.cs`), 설정 파서(`Config.cs`), 스레드 수 독립 병렬 반복(`Parallelism.cs`).
 2. **`IO/` & `Numerics/`**: `.npy`/`.npz` 배열 입출력(`IO/Npy.cs`, `IO/Npz.cs`), TOML·JSON 파서(`IO/Toml.cs`, `IO/PyJson.cs`), 그리고 `numpy`·`scipy`와 동일한 부동소수점 연산 순서를 재현하는 수치 모듈(`NpMath.cs`, 짝지어 더하기 `NpReduce.cs`, 3차원 벡터 연산 `LinAlg.cs`, 근 찾기 `Interp.cs`, 최근접 이웃 탐색 `KdTree.cs`).
-3. **`Planet/`**: 지각판 분할(`Plates.cs`), 지각 두께와 Airy 기준 고도(`Crust.cs`), 물 부피 또는 목표 면적 비율 기반 해수면(`Ocean.cs`), 판 경계 융기·침강 속도(`Uplift.cs`), 판이 바위를 누르는 방향(`Stress.cs`), 화산의 자리(`Volcanoes.cs`), 두 바다 판이 부딪치는 곳에서 지각이 두꺼워져 생기는 화산섬 줄(`IslandArcs.cs`), 대륙 둘레의 얕은 바다와 섬(`Shelf.cs`), 대륙에서 떨어져 나간 조각(`Fragments.cs`), 큰 강 앞바다 메우기(`RiverShelf.cs`), 위도·고도 기반 강수·기온·유출(`Climate.cs`), 거친 격자에서 `L0`로의 재료 전달(`Materials.cs`), 빙하 침식 범위 판정(`Glaciation.cs`), 기온과 건조 지수로 육상 생태계 9종(빙원·툰드라·북방림·온대 활엽수림·초원·관목지·사막·사바나·열대우림)을 분류하는 바이옴(`Biomes.cs`), 그리고 해수면 수온·해빙·하구 탁수 확산·파랑 노출도·해저 퇴적물·해안 지형 등 해양·해안 환경 필드 6종을 계산하는 `SeaFields.cs`.
-4. **`Geology/`**: 암석 12종의 침식·경사·투수율 물성표와 온도별 변성 규칙(`Rocks.cs`), 판 경계 거리에 따른 3종 층서 템플릿·습곡·지층 기둥 생성(`Model.cs`), 대륙 안쪽의 퇴적층 두께(`SedimentCover.cs`), 그리고 섭입대 화산호 광맥 가능성(`prospect_lode`)과 하류 퇴적 사금 가능성(`prospect_placer`)을 계산하는 `Prospects.cs`.
+3. **`Planet/`**: 지각판 분할(`Plates.cs`), 지각 두께와 Airy 기준 고도(`Crust.cs`), 물 부피 또는 목표 면적 비율 기반 해수면(`Ocean.cs`), 판 경계 융기·침강 속도(`Uplift.cs`), 판이 바위를 누르는 방향(`Stress.cs`), 화산의 자리(`Volcanoes.cs`), 두 바다 판이 부딪치는 곳에서 지각이 두꺼워져 생기는 화산섬 줄(`IslandArcs.cs`), 대륙 둘레의 얕은 바다와 섬(`Shelf.cs`), 대륙에서 떨어져 나간 조각(`Fragments.cs`), 큰 강 앞바다 메우기(`RiverShelf.cs`), 위도·고도 기반 강수·기온·유출(`Climate.cs`), 바람이 바다에서 실어 온 물기(`Moisture.cs`), 거친 격자에서 `L0`로의 재료 전달(`Materials.cs`), 빙하 침식 범위 판정(`Glaciation.cs`), 기온과 건조 지수로 육상 생태계 9종(빙원·툰드라·북방림·온대 활엽수림·초원·관목지·사막·사바나·열대우림)을 분류하는 바이옴(`Biomes.cs`), 그리고 해수면 수온·해빙·하구 탁수 확산·파랑 노출도·해저 퇴적물·해안 지형 등 해양·해안 환경 필드 6종을 계산하는 `SeaFields.cs`.
+4. **`Geology/`**: 암석 12종의 침식·경사·투수율 물성표와 온도별 변성 규칙(`Rocks.cs`), 판 경계 거리에 따른 3종 층서 템플릿·습곡·지층 기둥 생성(`Model.cs`), 대륙 안쪽의 퇴적층 두께(`SedimentCover.cs`), 용암이 넓게 덮은 땅(`LavaFields.cs`), 그리고 섭입대 화산호 광맥 가능성(`prospect_lode`)과 하류 퇴적 사금 가능성(`prospect_placer`)을 계산하는 `Prospects.cs`.
 5. **`Hydro/`**: Priority-Flood 웅덩이 메우기(`Depressions.cs`), D8 물길 방향 선택(`Routing.cs`), 상류 면적·유량·퇴적물 누적(`Accumulate.cs`), 유역·하천 구간 추출(`Network.cs`), 분지별 유입량과 수면 증발량을 비교해 월류·합병(Fill–Spill–Merge)과 내륙 닫힌 호수(`lake_closed`)를 판정하는 `LakeBalance.cs`.
-6. **`Landscape/`**: 정상상태 지형 고도를 푸는 `Solver.cs`, 바다로 물이 못 나가는 분지를 고르는 `InlandBasins.cs`, 강가의 평평한 바닥을 만드는 `ValleyFloor.cs`, 산지 출구에 부채꼴 퇴적층을 얹는 선상지(`Fans.cs`), 가파른 골짜기에 암석 붕괴 둑과 상류 충적 평지를 만드는 `Dams.cs`, 열곡 침강지와 빙하 침식지에 호수 분지를 파고 얕은 웅덩이를 메우는 `Hollows.cs`, `L0` 칸 내부의 능선–골짜기 높이 차를 추정하는 아격자 기복(`Relief.cs`), 히어로 유역 초기 지형을 4배 거친 격자에서 먼저 구하는 `Warmstart.cs`.
+6. **`Landscape/`**: 정상상태 지형 고도를 푸는 `Solver.cs`, 바다로 물이 못 나가는 분지를 고르는 `InlandBasins.cs`, 강가의 평평한 바닥을 만드는 `ValleyFloor.cs`, 추운 산의 골짜기를 U자로 넓히고 머리에 우묵한 자리를 파는 `GlacialValleys.cs`, 산지 출구에 부채꼴 퇴적층을 얹는 선상지(`Fans.cs`), 가파른 골짜기에 암석 붕괴 둑과 상류 충적 평지를 만드는 `Dams.cs`, 열곡 침강지와 빙하 침식지에 호수 분지를 파고 얕은 웅덩이를 메우는 `Hollows.cs`, `L0` 칸 내부의 능선–골짜기 높이 차를 추정하는 아격자 기복(`Relief.cs`), 히어로 유역 초기 지형을 4배 거친 격자에서 먼저 구하는 `Warmstart.cs`.
 7. **`Subsurface/`**: 강·호수 수면과 수력 기하학 기반 강폭·수심(`Water.cs`), 토양·충적층 두께와 맨 암반 판정(`Soil.cs`), 투수율 기반 2층 지하수면(`Groundwater.cs`), 석회암·대리암 내 2단 동굴 고도와 입구(`Caves.cs`), 히어로 유역에서 지하수면 위에 뜬 작은 개울이 싱크홀로 사라졌다가 큰 강가 샘으로 솟아나는 카르스트 복류 하천(`KarstStreams.cs`), 싱크홀에서 샘까지 합류하는 3D 동굴 통로망(`CaveNetwork.cs`).
 8. **`Hero/` & `Volume/`**: 히어로 유역 최적 후보지를 고르는 `Finder.cs`, 구면 조각을 접평면 격자로 펼치는 `Domain.cs`, `L0` 경계조건을 받아 2~4단계를 25 m 격자로 다시 푸는 `Refine.cs`, 행성 없이 평면 유역만 바로 생성하는 `Flat.cs`, 흔들린 대표점 값을 정칙 칸 중앙으로 재배치하는 `Volume/NodeResample.cs`, 임의의 3D 좌표 $(x, y, z)$에서 재질·물·동굴 거리를 질의하는 `Volume/Sample.cs`(`HeroVolume`).
 9. **`Bake/`, `Metrics/`, `Compare/`, `NoiseWorld/`**: 묶음 입출력(`Bake/Bundle.cs`), Godot 뷰어용 회랑·지구본 베이킹(`Bake/Corridor.cs`, `Bake/Globe.cs`, 프랙탈 미세 거칠기 `Bake/Detail.cs`), 행성 16개·히어로 13개 지표를 채점하는 점수표(`Metrics/Scorecard.cs`), 기존 지형 생성 기법 10종과 Gaia를 동일 평면 격자에서 비교하는 `Compare/CompareRunner.cs`, 그리고 물리 시뮬레이션 없이 노이즈만으로 동일 규격의 대조용 행성·회랑·지구본을 생성하는 `NoiseWorld/NoiseRuns.cs`.
@@ -156,7 +156,7 @@ flowchart LR
 
 #### ③ 위도와 고도로 정하는 가벼운 기후 (`Planet/Climate.cs`)
 
-대기 순환이나 산맥 뒤 비그늘은 풀지 않고 위도대와 고도로 기후를 계산합니다. 강수량 $P$는 적도 수렴대와 중위도(위도 50° 부근) 편서풍대에 강수가 많고 아열대(위도 25° 부근)가 건조한 위도 띠 공식에 공간 노이즈를 곱해 만듭니다. 지구 설정에서 노이즈를 뺀 기본 강수량은 적도 약 $2.05\text{ m/yr}$, 위도 25° 약 $0.29\text{ m/yr}$, 위도 50° 약 $1.15\text{ m/yr}$입니다.
+대기의 흐름은 풀지 않습니다. 강수량 $P$는 적도와 중위도(위도 52° 부근)에 비가 많은 위도 띠 공식에, 바람이 바다에서 실어 온 물기(`Moisture.cs`)와 공간 노이즈를 곱해 만듭니다. 물기는 바다 위에서 차고, 땅 위를 지나거나 산을 넘으면 줄어듭니다. 그래서 대륙 안쪽과 산맥 너머가 마릅니다. 거리와 강수의 크기는 지구 육지의 강수에 맞춘 값입니다([pipeline.md](pipeline.md) 4.5절).
 
 기온 $T$는 적도 27 °C에서 극지 −25 °C까지 위도에 따라 낮아지고, 고도가 1 km 높아질 때마다 6.5 °C씩 감소합니다(예: 위도 45°, 고도 1,000 m이면 −5.5 °C).
 
@@ -213,6 +213,7 @@ $K$ 배율은 하천 평형 경사 식에 직접 반영됩니다. 예를 들어 
 
 이웃 두 칸의 경사가 비슷할 때 반복마다 물길이 좌우로 뒤집혀 수렴하지 못하는 현상을 막기 위해 두 가지 안정화 장치를 씁니다.
 - **히스테리시스(`landscape.hysteresis_eta = 0.02`)**: 새 이웃의 경사가 직전 반복 수신 칸 경사보다 $2\%$를 초과해 가파를 때만 방향을 바꿉니다(예: 기존 경사 0.100이면 새 이웃은 0.102 초과 필요).
+- **비탈의 상류 넓이(`Solver.SpreadHillArea`)**: 히어로 유역의 비탈에서는 상류 넓이를 낮은 이웃 모두에게 경사에 비례해 나눠 보내, 이웃 하나의 방향이 바뀔 때 경사가 크게 흔들리지 않게 합니다.
 - **고정 칸(`Solver.FreezeAfterFlips = 16`)**: 방향이 16회(`landscape.freeze_after_flips`로 변경 가능) 뒤집힌 칸은 기존 수신 칸이 더 낮아 역류가 생기지 않는 한 방향을 고정합니다. 실행 로그에는 `방향을 묶은 칸` 수로 기록됩니다.
 
 #### ③ 상류 유량과 퇴적물 누적 (`Hydro/Accumulate.cs`)

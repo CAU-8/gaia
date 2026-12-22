@@ -65,8 +65,9 @@
 | 지각 세기 한계 | `uplift.elevation_limit_m` | 산맥이 무한정 높아지지 않도록, 1차 솔버 풀이의 평균 고도가 한계치(기본 5,500 m, 백두산의 약 2배)에 가까울수록 융기 속도를 감쇠해 다시 푸는 규칙 | `Pipeline.StrengthLimitedUplift` |
 | 판이 준 원래 융기 | `uplift_tectonic_m_per_yr` | 지각 세기 한계로 감쇠하기 전의 순수 판 구조 융기 속도. 지층 습곡 진폭은 이 값으로 정하고, 지형 솔버는 감쇠된 `uplift_m_per_yr`를 사용 | 스튜디오 지질·융기 지도 |
 | 깎인 두께 (노출 깊이) | `exhumation_m` | 산맥이 솟는 동안 깎여 나간 누적 암석 두께. 값이 클수록 깊은 지하에서 변성된 암석이 지표에 드러남 | 스튜디오 지질 지도 |
-| 기후 (강수·기온·유출) | `precip_m_per_yr`, `temperature_c`, `runoff_m_per_yr` | 위도와 고도로 계산한 연강수량과 연평균 기온, 그리고 강수량에서 증발산량을 빼 실제로 강으로 흘러드는 물의 양(유출) | `Planet/Climate.cs`, 스튜디오 기후 지도 |
+| 기후 (강수·기온·유출) | `precip_m_per_yr`, `temperature_c`, `runoff_m_per_yr` | 위도, 고도, 바람이 바다에서 실어 온 물기로 계산한 연강수량과 연평균 기온, 그리고 강수량에서 증발산량을 빼 실제로 강으로 흘러드는 물의 양(유출) | `Planet/Climate.cs`, 스튜디오 기후 지도 |
 | 건조 지수 | $\text{AI} = P / \text{PET}$ | 연강수량($P$)을 잠재 증발산량($\text{PET}$, 수분이 충분할 때 증발 가능한 최대량)으로 나눈 값. 0.5 미만은 건조·반건조 기후대 | [pipeline.md](pipeline.md) 4.6절 |
+| 바람이 실어 온 물기 | `[moisture]`, `Moisture.Factor` | 바람이 바다 위에서 채우고 땅과 산을 지나며 잃는 물기(0~1). 비에 곱함. 작으면 사막이 됨 | 스튜디오 강수 지도, [pipeline.md](pipeline.md) 4.5절 |
 | 닫힌 분지 | `[inland_basins]`, `InlandBasins` | 강물이 바다에 닿지 못하고 증발해 사라지는 내륙의 땅. 카스피해 둘레와 사하라가 그렇습니다. 지구 육지의 약 5분의 1입니다 | 스튜디오 물길·호수 지도, [pipeline.md](pipeline.md) 7.9절 |
 | 바이옴 | `biome` | 기온과 건조 지수로 분류한 육상 생태계 9종(빙원·툰드라·북방림·온대 활엽수림·초원·관목지·사막·사바나·열대우림)과 바다(`0`) | `Planet/Biomes.cs`, 스튜디오·지구본 '바이옴' 레이어 |
 | 광상 가능성 (원래 광맥·사금) | `prospect_lode`, `prospect_placer` | 섭입대 화산호를 따라 구리·금이 생성될 가능성(`prospect_lode`, 0~1)과, 상류 광맥에서 깎여 나온 금 입자가 하류 완경사 구간에 퇴적될 사금 가능성(`prospect_placer`, 0~1) | 스튜디오 지질 지도, [pipeline.md](pipeline.md) 4.7절 |
@@ -79,6 +80,7 @@
 | 용어 | 코드·설정 식별자 | 뜻 | 확인 위치 / 관련 문서 |
 |---|---|---|---|
 | 암석 물성표 | `Geology/Rocks.cs` | 암석 12종(충적층·사암·셰일·석회암·화강암·화산암·점판암·편암·편마암·대리암·규암·흙)의 침식 계수 배율($K$), 임계 경사($S_{\text{crit}}$), 투수율($\log_{10} k$), 용해성 여부 | [pipeline.md](pipeline.md) 5.1절 |
+| 용암이 덮은 땅 (용암 대지) | `[lava_fields]`, `lava_thickness_m`, `lava_base_m` | 용암이 넓게 흘러 굳은 땅. 용암이 한꺼번에 쏟아진 용암 대지, 화산호, 열곡, 판 안쪽의 용암 벌판 네 곳에 둠 | 스튜디오 용암층 두께 지도, [pipeline.md](pipeline.md) 5.4절 |
 | 순상지·대지·분지 | `[sediment_cover]`, `basement_top_m` | 대륙 안쪽을 퇴적층의 두께로 나눈 세 가지 땅. 순상지는 화강암과 편마암이 드러난 땅, 대지는 3 km 이하의 퇴적층이 덮은 땅, 분지는 3~8 km가 쌓인 땅입니다 | 스튜디오 '기반암 꼭대기 높이'와 지표 암석 지도, [pipeline.md](pipeline.md) 5.3절 |
 | 골짜기 바닥 | `[valley_floor]`, `ValleyFloor` | 강이 굽이치며 옆으로 깎아 만든 강가의 평평한 땅. 큰 강일수록 넓습니다 | 히어로 유역 지형, [pipeline.md](pipeline.md) 7.8절 |
 | 지질 템플릿과 지질 기둥 | `template_id`, `strata_bottom_m`, `strata_rock` | 판 경계 거리에 따라 배정되는 3종의 층서 구조(탄산염 탁상지, 습곡충상대, 기반암+화산호)와 각 칸의 깊이별 암석 층 기둥 | `Geology/Model.cs`, Godot 지층 단면 |
@@ -86,6 +88,7 @@
 | 웅덩이 메우기 | `Depressions.FillDepressions` | Priority-Flood 알고리즘으로 내륙 웅덩이를 채워 모든 육지 칸에서 바다(또는 유역 출구)까지 끊김 없는 내리막 경로를 확보하는 처리 | `Hydro/Depressions.cs` |
 | D8 라우팅과 수신 칸 | `Routing.D8Receivers`, `receiver` | 각 칸에서 가장 가파른 내리막 이웃 하나를 물이 흘러갈 수신 칸(`receiver`)으로 선택하는 물길 결정 방식 | `Hydro/Routing.cs` |
 | 히스테리시스와 고정 칸 | `hysteresis_eta`, `n_frozen` | 솔버 반복 중 물길 진동을 막기 위해 새 방향이 기존보다 2% 초과해 가파를 때만 방향을 바꾸고(히스테리시스), 16회 이상 뒤집힌 칸은 역류가 생기지 않는 한 방향을 묶어 두는(고정 칸) 안정화 장치 | `Landscape/Solver.cs` |
+| 비탈의 상류 넓이 | `hillslope_area_m2`, `Solver.LawDischarge` | 비탈에서 낮은 이웃 모두에게 나눠 보내며 모은 상류 넓이. 비탈의 경사를 정하는 데만 쓰고, 강물은 이웃 한 칸으로만 보냄 | 스튜디오 히어로 지도, [pipeline.md](pipeline.md) 7.1절 |
 | 상류 면적·유량·퇴적물 유량 | `drainage_area_m2`, `discharge_m3_per_yr`, `sediment_flux_m3_per_yr` | 해당 칸으로 빗물을 모아 주는 상류 집수 면적($A$, $\text{m}^2$), 연간 통과 수량($Q$, $\text{m}^3/\text{yr}$), 연간 통과 토사 부피($Q_s$, $\text{m}^3/\text{yr}$) | `Hydro/Accumulate.cs`, 스튜디오 물 지도 |
 | 오목도 ($\theta$)와 강 가파름 ($k_s$) | `landscape.theta`, `k_s` | 하류로 갈수록 강 경사가 완만해지는 지수($\theta = 0.45$)와 동일 유량에서의 하천 가파름 계수($S_r = k_s Q^{-\theta}$) | `Landscape/Solver.cs` |
 | 임계 경사 ($S_{\text{crit}}$)와 사면 확산 | `s_crit`, `hillslope_diffusivity_m2_per_yr` | 산비탈이 무너지지 않고 버티는 최대 경사($S_{\text{crit}}$)와 토양이 천천히 흘러내려 능선 꼭대기를 둥글게 다듬는 확산 과정 | `Landscape/Solver.cs` |
@@ -96,6 +99,7 @@
 | 선상지 | `Fans.AddFans`, `fan` | 산지에서 평야로 나와 강 경사가 급감하는 지점에 부채꼴 퇴적 원뿔을 얹는 3단계 후처리(`not_steady` 표시) | `Landscape/Fans.cs`, 스튜디오 오버레이 |
 | 산사태 둑과 메운 평지 | `Dams.Apply`, `FillAlluvial`, `dam` | 히어로 유역의 가파른 골짜기에서 암석 붕괴로 형성되는 자연 둑과 그 상류에 토사가 쌓여 만들어진 완만한 충적 평지. 토사가 아직 다 메우지 못한 젊은 둑 상류에만 산지 호수가 남음 | `Landscape/Dams.cs`, [pipeline.md](pipeline.md) 7.4절 |
 | 호수 분지와 빙하 침식 흔적 | `Hollows.AddBasins`, `glaciated` | 행성 지도(`L0`)에서 호수가 생길 우묵한 지형을 만드는 후처리. 퇴적이 따라가지 못하는 침강 열곡대와, 빙하기·현재 빙하 분포(`Glaciation.IceCover`)에 따라 얼음이 깎아 낸 고위도 지대에 분지를 형성하고 깊이 2 m 미만·면적 1 ha 미만의 얕은 웅덩이는 메움 | `Landscape/Hollows.cs`, `Planet/Glaciation.cs` |
+| 빙하 골짜기와 권곡 | `[glacial_valleys]`, `GlacialValleys.Apply` | 빙하가 U자로 넓힌 골짜기와, 골짜기 머리에 판 둥근 우묵한 자리(권곡). 물이 고이면 산의 호수가 됨 | 추운 산지의 히어로 유역, [pipeline.md](pipeline.md) 7.10절 |
 | 아격자 기복 보정 | `Relief.SubgridRelief`, `relief_m` | 약 19.5 km 크기인 `L0` 칸 하나 안의 골짜기 바닥(`z_m`)과 능선 사이의 높이 차를 수식으로 추정한 값. 평균 지표 고도(`z_mean_m`) 산출에 사용 | `Landscape/Relief.cs` |
 | Hack 법칙 지수 | `hack_exponent` | 유역 본류 길이 $L$과 유역 넓이 $A$의 거듭제곱 관계($L = c A^h$)에서 지수 $h$(지구 하천은 보통 0.49~0.60) | 점수표, `Metrics/Drainage.cs` |
 
