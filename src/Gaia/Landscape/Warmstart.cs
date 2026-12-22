@@ -19,8 +19,8 @@ public static class Warmstart
     // 물길 선을 따라가며 점을 찍는 간격 (고운 칸 크기 대비). 선이 지나는 칸을 건너뛰지 않을 만큼 촘촘해야 합니다.
     private const double CarveStep = 0.25;
 
-    // 상류 넓이가 거친 칸 이만큼 이상인 물길만 새깁니다. 산비탈의 작은 물길까지 새겨도 강의 쏠림은 더 줄지 않고, 솔버의 반복이 늘어
-    // laptop 시드 7 은 800번 안에 멈추지 못했습니다 (2026-12-23).
+    // 시작 지형에 새길 물길의 최소 상류 넓이 (거친 칸 수). 산비탈의 작은 물길까지 새겨도 강의 쏠림은 더 줄지 않고 솔버 반복만 늘어,
+    // laptop 시드 7 은 반복 상한 800번 안에 끝나지 않습니다.
     internal const double CarveMinCells = 16.0;
 
     // 옮긴 대표점의 좌표를 되돌리는 되풀이 횟수 (SampleNodes).
@@ -113,7 +113,7 @@ public static class Warmstart
     /// 선의 높이로 낮춥니다. 선의 높이는 두 대표점의 높이를 거리로 섞은 값입니다.
     /// </summary>
     /// <remarks>
-    /// 왜 새기나: 높이만 쌍선형 보간하면 대각선으로 흐르던 골짜기의 가운데가 양옆 높은 대표점과 섞여 턱이 되고, 물길이 끊겨 웅덩이가 생깁니다.
+    /// 새기는 이유: 높이만 쌍선형 보간하면 대각선으로 흐르던 골짜기의 가운데가 양옆 높은 대표점과 섞여 턱이 되고, 물길이 끊겨 웅덩이가 생깁니다.
     /// 웅덩이를 메운 평평한 바닥에서는 물이 가로·세로·대각선으로 곧게 흐르고, 그 강이 다 푼 지형에도 남습니다 (docs/pipeline.md 7.1).
     /// </remarks>
     internal static void CarveChannels(CellGraph graph, CellGraph coarse, long[] receiver, double[] area, double[] z, double[] fine)

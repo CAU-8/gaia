@@ -60,7 +60,7 @@ public sealed class WarmstartTests
         double[] carved = (double[])plain.Clone();
         Warmstart.CarveChannels(fine, coarse, receiver, area, z, carved);
 
-        Assert.True(Deepest(fine, outlet, plain) > 5.0, "높이만 옮겨도 웅덩이가 없어, 이 시험이 아무것도 비교하지 않습니다");
+        Assert.True(Deepest(fine, outlet, plain) > 5.0, "높이만 옮겨도 웅덩이가 없어, 이 테스트가 확인하려는 상황이 만들어지지 않았습니다");
         Assert.InRange(Deepest(fine, outlet, carved), 0.0, 1.0);
         Assert.All(Enumerable.Range(0, plain.Length), c => Assert.True(carved[c] <= plain[c]));
     }
