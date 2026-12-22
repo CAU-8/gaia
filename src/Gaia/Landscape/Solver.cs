@@ -57,6 +57,34 @@ public sealed class SolverResult
     /// <summary>솔버가 실제로 쓴 U [m/yr].</summary>
     public double[]? UpliftEffective { get; init; }
 
+    /// <summary>물길과 반복 기록은 그대로 두고 높이와 지표의 경사 값만 바꾼 결과.</summary>
+    internal SolverResult WithSurface(double[] z, double[] slope, double[] kS, double[] sCritSurface) => new()
+    {
+        Z = z,
+        Receiver = Receiver,
+        Order = Order,
+        Discharge = Discharge,
+        DrainageArea = DrainageArea,
+        SedimentFlux = SedimentFlux,
+        Slope = slope,
+        KS = kS,
+        SCritSurface = sCritSurface,
+        Iterations = Iterations,
+        History = History,
+        Converged = Converged,
+        Seconds = Seconds,
+        RoutingSeconds = RoutingSeconds,
+        AccumulationSeconds = AccumulationSeconds,
+        IntegrationSeconds = IntegrationSeconds,
+        ConvergenceSeconds = ConvergenceSeconds,
+        SurfaceLawSeconds = SurfaceLawSeconds,
+        NFrozen = NFrozen,
+        IncrementalIterations = IncrementalIterations,
+        FullFallbackIterations = FullFallbackIterations,
+        Frozen = Frozen,
+        UpliftEffective = UpliftEffective,
+    };
+
     /// <summary>FIELDS 이름으로 된 필드 묶음. cast 면 FIELDS dtype 으로 바꿉니다.</summary>
     public FieldSet Fields(bool cast = false)
     {
@@ -124,6 +152,10 @@ public static class Solver
     public const double InitNoiseM = 10.0;
     public const double InitNoiseWavelengthCells = 16.0;
     private const long StreamInitNoise = 7101;
+
+    // 평면 격자의 네 변을 높이는 양 [m] 과 폭 (격자 한 변 대비). 초기 노이즈(±10 m)를 넘어야 물이 처음부터 안쪽으로 흐릅니다.
+    internal const double InitEdgeRiseM = 50.0;
+    internal const double InitEdgeWidth = 0.125;
     public const int FreezeAfterFlips = 16;
 
     private const int NSlots = CellGraph.NSlots;
@@ -767,7 +799,35 @@ public static class Solver
         {
             z[c] = isOutlet[c] ? zo[c] : zSrc[c] + (InitSlope * dist[c]) + (InitNoiseM * noise[c]);
         }
+        if (graph.Kind == "flat")
+        {
+            RaiseEdges(graph, isOutlet, dist, z);
+        }
         return z;
+    }
+
+    /// <summary>
+    /// 평면 격자의 네 변 쪽 땅을 InitEdgeRiseM 까지 높입니다. 변에서 안쪽으로, 또 출구로 다가갈수록 0 으로 줄어듭니다.
+    /// </summary>
+    /// <remarks>
+    /// 물은 격자의 변을 넘지 못합니다. 변이 높지 않으면 변에 닿은 물이 벽을 따라 모여, 바둑판 줄처럼 곧은 강이 됩니다.
+    /// 유역의 둘레는 원래 물이 갈라지는 능선이므로, 처음부터 변을 능선으로 둡니다 (docs/pipeline.md 7.1 '초기 지형').
+    /// </remarks>
+    private static void RaiseEdges(CellGraph graph, bool[] isOutlet, double[] outletDist, double[] z)
+    {
+        int ny = (int)graph.Shape[0];
+        int nx = (int)graph.Shape[1];
+        double width = InitEdgeWidth * Math.Min(nx, ny) * graph.Spacing;
+        for (int c = 0; c < z.Length; c++)
+        {
+            int i = c % nx;
+            int j = c / nx;
+            double edge = Math.Min(Math.Min(i, nx - 1 - i), Math.Min(j, ny - 1 - j)) * graph.Spacing;
+            if (!isOutlet[c] && edge < width)
+            {
+                z[c] += InitEdgeRiseM * (1.0 - (edge / width)) * Math.Min(1.0, outletDist[c] / width);
+            }
+        }
     }
 
     /// <summary>
@@ -1165,6 +1225,66 @@ public static class Solver
             IncrementalIterations = incrementalIterations,
             FullFallbackIterations = fallbackIterations,
         };
+    }
+
+    /// <summary>
+    /// 물길 방향과 물의 양을 그대로 두고 높이만 출구부터 한 번 더 쌓습니다. gentleShare: (N,) 받는 칸까지 가는 길 가운데 완만한 몫
+    /// (받는 칸 쪽부터, 0~1). gentleSlope: (N,) 그 몫의 경사 [m/m]. 나머지 길은 솔버와 같은 경사 법칙을 씁니다.
+    /// 완만한 몫의 경사는 경사 법칙이 정한 값보다 가팔라지지 않습니다. 골짜기 바닥(<see cref="ValleyFloor"/>)이 씁니다.
+    /// </summary>
+    public static SolverResult WithGentleShare(
+        CellGraph graph, SolverResult result, bool[] isOutlet, double[] uplift, LayerColumns? layers, Config cfg,
+        double[] gentleShare, double[] gentleSlope)
+    {
+        int n = graph.NCells;
+        if (gentleShare.Length != n || gentleSlope.Length != n || result.Z.Length != n || isOutlet.Length != n)
+        {
+            throw new ArgumentException(
+                $"gentleShare, gentleSlope, result, isOutlet 는 칸 수 ({n},) 와 같은 길이여야 합니다. 받은 길이: gentleShare {gentleShare.Length}, "
+                + $"gentleSlope {gentleSlope.Length}, result {result.Z.Length}, isOutlet {isOutlet.Length}");
+        }
+        LawParams p = ReadLawParams(cfg);
+        double eps = cfg.F("landscape.fill_epsilon_m");
+        double invN = 1.0 / p.N;
+        double[] u = Vector(uplift, n, "uplift");
+        (double[] bottom, int nl, double[] kMult, double[] sCrit) = LayerArrays(layers, n, p.SCritDefault);
+        LawTable table = BuildLawTable(kMult, sCrit, invN);
+        int[] rcv = Array.ConvertAll(result.Receiver, r => (int)r);
+        double[] q = result.Discharge;
+        double[] qs = result.SedimentFlux;
+        var law = new CellLaw(n);
+        double[] width = Array.ConvertAll(graph.Area, Math.Sqrt);
+        for (int c = 0; c < n; c++)
+        {
+            law.Update(c, rcv, graph.Nbr, graph.Dist, q, result.DrainageArea, qs, u, width, p, invN);
+        }
+        double[] z = new double[n];
+        foreach (long k in result.Order)
+        {
+            int c = (int)k;
+            double start = z[rcv[c]];
+            double d = law.D[c];
+            double gentle = rcv[c] == c ? 0.0 : gentleShare[c] * d;
+            if (gentle > 0.0)
+            {
+                // 완만한 몫을 먼저 오르고, 거기서부터 남은 길을 법칙대로 쌓습니다. 법칙이 더 완만하면 법칙을 따릅니다.
+                double steep = z[rcv[c]] + (gentleSlope[c] * gentle);
+                law.D[c] = gentle;
+                IntegrateCell(c, rcv, law, table, result.Z, bottom, nl, p, eps * gentleShare[c], z);
+                z[rcv[c]] = Math.Min(z[c], steep);
+                law.D[c] = d - gentle;
+            }
+            IntegrateCell(c, rcv, law, table, result.Z, bottom, nl, p, eps * (1.0 - (gentle > 0.0 ? gentleShare[c] : 0.0)), z);
+            if (gentle > 0.0)
+            {
+                z[rcv[c]] = start;
+            }
+        }
+        double[] slope = new double[n];
+        double[] kS = new double[n];
+        double[] sCritSurface = new double[n];
+        SurfaceLawKernel(rcv, graph.Nbr, graph.Dist, z, q, qs, u, bottom, nl, kMult, sCrit, p, invN, slope, kS, sCritSurface);
+        return result.WithSurface(z, slope, kS, sCritSurface);
     }
 
     private static void VerifyAccumulation(int iteration, string field, int[] receiver, int[] order,

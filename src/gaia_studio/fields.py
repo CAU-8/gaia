@@ -89,6 +89,9 @@ FIELDS: dict[str, FieldInfo] = {
     ),
     # --- 사슬 2: 지질 (geology/)
     "template_id": _f("geology", "", "uint8", "0 탄산염 탁상지, 1 습곡충상대, 2 기반암 + 화산호"),
+    "basement_top_m": _f(
+        "geology", "m", "float32", "기반암 꼭대기의 높이 (대륙 안쪽에서 이 위로 퇴적층이 쌓임)"
+    ),
     "fold_phase": _f("geology", "rad", "float32", "습곡 위상"),
     "prospect_lode": _f(
         "geology",

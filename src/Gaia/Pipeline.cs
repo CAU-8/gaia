@@ -272,7 +272,8 @@ public static class Pipeline
         LayerColumns columns, Config cfg, double[]? extraInflow = null, double? latDeg = null, Action<string>? log = null,
         double[]? runoff = null, bool[]? isOcean = null, double[]? zSeafloor = null, double[]? temperatureSeaC = null,
         int? maxIter = null, double[]? zInit = null, double[]? pet = null,
-        IReadOnlyList<SiteVolcano>? volcanoes = null, double[]? islandRise = null)
+        IReadOnlyList<SiteVolcano>? volcanoes = null, double[]? islandRise = null,
+        InlandBasinPlan? inland = null)
     {
         int n = graph.NCells;
         if (columns.NCells != n)
@@ -327,8 +328,25 @@ public static class Pipeline
         // --- 2단계: 정상상태 솔버
         long t = Stopwatch.GetTimestamp();
         Say(log, $"[2단계] 솔버 시작: 칸 {LogText.N(n)}개, 물이 빠지는 출구 칸 {LogText.N(isOutlet.Count(b => b))}개");
+        // 닫힌 분지가 있으면 분지의 가장 낮은 칸도 물이 끝나는 칸으로 두고, 분지의 경계를 끊은 그래프에서 풉니다.
+        // 그 뒤의 단계는 원래 그래프와 원래 출구를 씁니다. 분지가 정말 닫히는지는 아래 호수 물수지가 정합니다.
+        bool[] solverOutlet = isOutlet;
+        double[] solverZOutlet = zOutlet;
+        if (inland is not null)
+        {
+            solverOutlet = (bool[])isOutlet.Clone();
+            solverZOutlet = (double[])Vector(zOutlet, n, "z_outlet").Clone();
+            for (int c = 0; c < n; c++)
+            {
+                if (inland.Sink[c])
+                {
+                    solverOutlet[c] = true;
+                    solverZOutlet[c] = inland.ZSink[c];
+                }
+            }
+        }
         SolverResult res = Solver.SolveSteadyState(
-            graph, isOutlet, zOutlet, u, rEff, columns, cfg, zInit, inflow, maxIter, Every(log, SolverLogEvery));
+            inland?.Graph ?? graph, solverOutlet, solverZOutlet, u, rEff, columns, cfg, zInit, inflow, maxIter, Every(log, SolverLogEvery));
         sec["solver"] = Seconds(t);
         if (res.UpliftEffective is not null)
         {
@@ -339,9 +357,20 @@ public static class Pipeline
         Say(log, $"[2단계] 솔버 끝: 반복 {sd["iterations"]}번, {((bool)sd["converged"]! ? "수렴함" : "반복 상한까지 수렴 못 함")}, "
             + $"방향을 묶은 칸 {LogText.N((long)sd["n_frozen"]!)}개, {(double)sec["solver"]!:F2} s");
 
-        // --- 3단계: 선상지 → 물길만 다시
+        // --- 3단계: 골짜기 바닥(히어로 유역만) → 선상지 → 물길만 다시
+        // 선상지의 꼭짓점은 골짜기 바닥을 넣기 전의 경사로 찾습니다. 넣은 뒤의 경사로 찾으면 지류가 바닥에 닿는 곳마다 선상지가 생깁니다.
         t = Stopwatch.GetTimestamp();
-        (double[] z, bool[] fan, bool[] notSteady, List<object?> apexes) = Fans.AddFans(graph, res.Z, res, cfg);
+        SolverResult resV = res;
+        ValleyFloorResult valley = ValleyFloor.Apply(graph, res, isOutlet, u, rEff, columns, cfg);
+        res = valley.Solver;
+        sec["valley_floor"] = Seconds(t);
+        if (valley.Diag["applied"] is true)
+        {
+            Say(log, $"[3단계] 골짜기 바닥: {LogText.N((long)valley.Diag["n_floor_cells"]!)}칸, 가장 넓은 폭 {(double)valley.Diag["width_max_m"]!:F0} m, "
+                + $"깎아 낸 땅 {(double)valley.Diag["removed_m3"]! / 1.0e9:F1} km³, {(double)sec["valley_floor"]!:F2} s");
+        }
+        t = Stopwatch.GetTimestamp();
+        (double[] z, bool[] fan, bool[] notSteady, List<object?> apexes) = Fans.AddFans(graph, res.Z, resV, cfg);
         // 산사태 둑과 메운 흙 (히어로 유역만): 둑이 있을 기대 수를 솟는 속도와 골짜기 모양에서 계산해 뽑고, 둑과 선상지 뒤의
         // 웅덩이를 강이 실어 온 흙으로 메웁니다. 덜 메워진 둑 뒤에만 호수가 남고, 호수는 4단계에서 정합니다.
         DamResult damResult = Dams.Apply(graph, z, res, u, rEff, isOutlet, cfg, fan);
@@ -422,7 +451,8 @@ public static class Pipeline
         bool anyMoved = apexes.Count > 0 || dams.Count > 0 || !ReferenceEquals(routeOutlet, isOutlet);
         for (int c = 0; c < n; c++)
         {
-            fanRaise[c] = Math.Max(z[c] - res.Z[c] - volcanicM[c], 0.0);
+            fanRaise[c] = Math.Max(z[c] - res.Z[c] - volcanicM[c], 0.0) + (valley.Floor[c] ? valley.AlluviumM : 0.0);
+            notSteady[c] |= valley.Gentle[c] || (inland is not null && inland.Basin[c] >= 0);
             raised[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
             notSteady[c] |= dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
             anyMoved |= valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
@@ -769,6 +799,7 @@ public static class Pipeline
                 ["n_raised"] = (long)fan.Count(b => b),
                 ["n_rerouted"] = nRerouted,
             },
+            ["valley_floor"] = valley.Diag,
             ["dams"] = new OrderedDictionary<string, object?>(damResult.Diag)
             {
                 ["n_raised"] = (long)dam.Count(b => b),
@@ -849,14 +880,14 @@ public static class Pipeline
     }
 
     /// <summary>지각 세기 한계로 줄인 융기 (strength_limited_uplift). 반환: (U', 첫 풀이 지형 또는 null, 진단).</summary>
-    public static (double[] Uplift, double[]? ZStart, OrderedDictionary<string, object?> Diag) StrengthLimitedUplift(
+    public static (double[] Uplift, double[]? ZStart, InlandBasinPlan? Inland, OrderedDictionary<string, object?> Diag) StrengthLimitedUplift(
         CellGraph graph, bool[] ocean, FieldSet fields, LayerColumns columns, Config cfg, Action<string>? log = null)
     {
         double[] u = fields.GetFloat64("uplift_m_per_yr");
         Section up = cfg.Sec("uplift");
         if (!up.Contains("elevation_limit_m") || up.Get("elevation_limit_m") is null)
         {
-            return (u, null, new OrderedDictionary<string, object?> { ["applied"] = false });
+            return (u, null, null, new OrderedDictionary<string, object?> { ["applied"] = false });
         }
         double zLim = up.F("elevation_limit_m");
         double power = up.Contains("elevation_limit_power") ? up.F("elevation_limit_power") : 4.0;
@@ -901,7 +932,15 @@ public static class Pipeline
             : $"첫 풀이 반복 {res.Iterations}번, 반복 상한까지 수렴 못 함";
         Say(log, $"[2단계] 지각 세기 한계 {zLim:F0} m: {firstPass}, 첫 풀이의 평균 지표 최고 {(double)diag["first_pass_z_mean_max_m"]!:F0} m, "
             + $"융기를 줄인 칸 {LogText.N(reduced)}개, {(double)diag["seconds"]!:F1} s");
-        return (u2, res.Z, diag);
+        InlandBasinPlan? inland = InlandBasins.Find(
+            graph, res, ocean, u, fields.GetFloat64("runoff_m_per_yr"), fields.GetFloat64("precip_m_per_yr"), fields.GetFloat64("pet_m_per_yr"), cfg);
+        double[] zStart = res.Z;
+        if (inland is not null)
+        {
+            Say(log, $"[2단계] 바다의 침식이 닿지 않은 마른 땅: 닫힌 분지 후보 {LogText.N(inland.Count)}곳, 넓이 {LogText.N((long)Math.Round(inland.AreaM2 / 1.0e6))} km²");
+            diag["inland_basins"] = new OrderedDictionary<string, object?> { ["n_planned"] = (long)inland.Count, ["area_planned_m2"] = inland.AreaM2 };
+        }
+        return (u2, zStart, inland, diag);
     }
 
     /// <summary>행성 하나를 1~4단계로 만듭니다 (generate_planet). 진행 기록은 표준 출력.</summary>
@@ -932,7 +971,7 @@ public static class Pipeline
 
         t = Stopwatch.GetTimestamp();
         (FieldSet geoFields, LayerColumns columns, OrderedDictionary<string, object?> geoDiag) =
-            Model.GenerateGeology(fields, cfg, l0.Unit());
+            Model.GenerateGeology(fields, cfg, l0.Unit(), graph: l0);
         fields.Update(geoFields);
         // 지각 세기 한계(2단계)가 uplift_m_per_yr 를 줄인 값으로 바꾸기 전에, 판이 준 융기를 따로 남깁니다. 지질 기둥의 습곡 변위가
         // 이 값으로 정해졌으므로, 히어로도 이 값으로 같은 지층을 다시 만듭니다(Refine.HeroColumns).
@@ -957,7 +996,7 @@ public static class Pipeline
         bool[] ocean = fields.Get<bool>("is_ocean");
         Config cfgL0 = L0Config(cfg);
         t = Stopwatch.GetTimestamp();
-        (double[] uplift, double[]? zStart, OrderedDictionary<string, object?> limitDiag) =
+        (double[] uplift, double[]? zStart, InlandBasinPlan? inland, OrderedDictionary<string, object?> limitDiag) =
             StrengthLimitedUplift(l0, ocean, fields, columns, cfgL0, log);
         sec["strength_limit"] = Seconds(t);
         t = Stopwatch.GetTimestamp();
@@ -965,7 +1004,8 @@ public static class Pipeline
             l0, ocean, [0.0], uplift, fields.GetFloat64("runoff_eff_m_per_yr"), fields.GetFloat64("precip_m_per_yr"),
             columns, cfgL0, zInit: zStart, log: log, runoff: fields.GetFloat64("runoff_m_per_yr"), isOcean: ocean,
             zSeafloor: (double[])info["bathymetry_m"]!, maxIter: SolverMaxIter(cfg, "planet"),
-            pet: fields.GetFloat64("pet_m_per_yr"), islandRise: fields.Contains("volcano_rise_m") ? fields.GetFloat64("volcano_rise_m") : null);
+            pet: fields.GetFloat64("pet_m_per_yr"), islandRise: fields.Contains("volcano_rise_m") ? fields.GetFloat64("volcano_rise_m") : null,
+            inland: inland);
         fields.Update(st.Fields);
         st.Diag["strength_limit"] = limitDiag;
         sec["stages"] = Seconds(t);

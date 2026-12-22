@@ -67,6 +67,7 @@
 | 깎인 두께 (노출 깊이) | `exhumation_m` | 산맥이 솟는 동안 깎여 나간 누적 암석 두께. 값이 클수록 깊은 지하에서 변성된 암석이 지표에 드러남 | 스튜디오 지질 지도 |
 | 기후 (강수·기온·유출) | `precip_m_per_yr`, `temperature_c`, `runoff_m_per_yr` | 위도와 고도로 계산한 연강수량과 연평균 기온, 그리고 강수량에서 증발산량을 빼 실제로 강으로 흘러드는 물의 양(유출) | `Planet/Climate.cs`, 스튜디오 기후 지도 |
 | 건조 지수 | $\text{AI} = P / \text{PET}$ | 연강수량($P$)을 잠재 증발산량($\text{PET}$, 수분이 충분할 때 증발 가능한 최대량)으로 나눈 값. 0.5 미만은 건조·반건조 기후대 | [pipeline.md](pipeline.md) 4.6절 |
+| 닫힌 분지 | `[inland_basins]`, `InlandBasins` | 강물이 바다에 닿지 못하고 증발해 사라지는 내륙의 땅. 카스피해 둘레와 사하라가 그렇습니다. 지구 육지의 약 5분의 1입니다 | 스튜디오 물길·호수 지도, [pipeline.md](pipeline.md) 7.9절 |
 | 바이옴 | `biome` | 기온과 건조 지수로 분류한 육상 생태계 9종(빙원·툰드라·북방림·온대 활엽수림·초원·관목지·사막·사바나·열대우림)과 바다(`0`) | `Planet/Biomes.cs`, 스튜디오·지구본 '바이옴' 레이어 |
 | 광상 가능성 (원래 광맥·사금) | `prospect_lode`, `prospect_placer` | 섭입대 화산호를 따라 구리·금이 생성될 가능성(`prospect_lode`, 0~1)과, 상류 광맥에서 깎여 나온 금 입자가 하류 완경사 구간에 퇴적될 사금 가능성(`prospect_placer`, 0~1) | 스튜디오 지질 지도, [pipeline.md](pipeline.md) 4.7절 |
 | 해양·해안 환경 필드 | `sea_temp_c`, `sea_ice`, `river_plume`, `wave_exposure`, `seabed`, `coast_kind` | 게임 생태계 배치 등에 활용할 수 있도록 행성 묶음에 계산해 두는 6종의 해양·해안 지표: 해수면 수온(`sea_temp_c`), 해빙 여부(`sea_ice`), 하구 탁수 확산(`river_plume`), 16방향 개방도 기반 파랑 노출도(`wave_exposure`), 해저 퇴적물 종류(`seabed`: 펄·모래·자갈·암반·석회 모래), 해안 지형 종류(`coast_kind`: 모래 해변·자갈 해변·암석 해안·갯벌·백사장) | `Planet/SeaFields.cs`, 스튜디오 '해양' 그룹, [pipeline.md](pipeline.md) 4.8절 |
@@ -78,6 +79,8 @@
 | 용어 | 코드·설정 식별자 | 뜻 | 확인 위치 / 관련 문서 |
 |---|---|---|---|
 | 암석 물성표 | `Geology/Rocks.cs` | 암석 12종(충적층·사암·셰일·석회암·화강암·화산암·점판암·편암·편마암·대리암·규암·흙)의 침식 계수 배율($K$), 임계 경사($S_{\text{crit}}$), 투수율($\log_{10} k$), 용해성 여부 | [pipeline.md](pipeline.md) 5.1절 |
+| 순상지·대지·분지 | `[sediment_cover]`, `basement_top_m` | 대륙 안쪽을 퇴적층의 두께로 나눈 세 가지 땅. 순상지는 화강암과 편마암이 드러난 땅, 대지는 3 km 이하의 퇴적층이 덮은 땅, 분지는 3~8 km가 쌓인 땅입니다 | 스튜디오 '기반암 꼭대기 높이'와 지표 암석 지도, [pipeline.md](pipeline.md) 5.3절 |
+| 골짜기 바닥 | `[valley_floor]`, `ValleyFloor` | 강이 굽이치며 옆으로 깎아 만든 강가의 평평한 땅. 큰 강일수록 넓습니다 | 히어로 유역 지형, [pipeline.md](pipeline.md) 7.8절 |
 | 지질 템플릿과 지질 기둥 | `template_id`, `strata_bottom_m`, `strata_rock` | 판 경계 거리에 따라 배정되는 3종의 층서 구조(탄산염 탁상지, 습곡충상대, 기반암+화산호)와 각 칸의 깊이별 암석 층 기둥 | `Geology/Model.cs`, Godot 지층 단면 |
 | 변성과 용해성 암석 | metamorphism, `Rocks.Soluble` | 깊은 매몰 온도에 의해 암석이 변하는 현상(셰일→점판암→편암→편마암, 석회암→대리암, 사암→규암)과 물에 녹아 동굴을 만드는 탄산염암(석회암·대리암) | `Geology/Rocks.cs` |
 | 웅덩이 메우기 | `Depressions.FillDepressions` | Priority-Flood 알고리즘으로 내륙 웅덩이를 채워 모든 육지 칸에서 바다(또는 유역 출구)까지 끊김 없는 내리막 경로를 확보하는 처리 | `Hydro/Depressions.cs` |

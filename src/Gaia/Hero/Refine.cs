@@ -21,6 +21,9 @@ public static class Refine
         ["uplift_m_per_yr", "uplift_tectonic_m_per_yr", "runoff_m_per_yr", "runoff_eff_m_per_yr", "precip_m_per_yr", "pet_m_per_yr",
             "exhumation_m", "fold_phase"];
 
+    /// <summary>설정에 따라 행성 묶음에 없을 수도 있는 연속 값.</summary>
+    public static readonly string[] OptionalLinearFields = [SedimentCover.Field];
+
     public static readonly string[] NearestFields = ["template_id"];
 
     private static double Seconds(long t0) => Stopwatch.GetElapsedTime(t0).TotalSeconds;
@@ -41,7 +44,7 @@ public static class Refine
         }
         NodeStencil stencil = NodeStencil.Build(planet.Graph, unit);
         var output = new FieldSet();
-        foreach (string name in LinearFields)
+        foreach (string name in LinearFields.Concat(OptionalLinearFields.Where(f.Contains)))
         {
             double[] v = stencil.Linear(f[name]);
             if (v.Any(x => !double.IsFinite(x)))
@@ -93,7 +96,8 @@ public static class Refine
         byte[] tid = sampled.Get<byte>("template_id");
         double[] disp = Model.FoldDisplacementFromPhase(
             sampled.GetFloat64("fold_phase"), sampled.GetFloat64("uplift_tectonic_m_per_yr"), tid, cfg, UMax(planet));
-        (double[] sb, byte[] sr) = Model.BuildColumns(tid, sampled.GetFloat64("exhumation_m"), disp, cfg);
+        (double[] sb, byte[] sr) = Model.BuildColumns(tid, sampled.GetFloat64("exhumation_m"), disp, cfg,
+            sampled.Contains(SedimentCover.Field) ? sampled.GetFloat64(SedimentCover.Field) : null);
         return LayerColumns.FromColumns(sb, sr, Model.NLayers);
     }
 

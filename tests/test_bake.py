@@ -190,7 +190,12 @@ def test_corridor_river_and_lake_scores_follow_the_water_cells(hero, man):
     assert cor["n_lake_cells"] == n_lake
     assert cor["lake"] == pytest.approx(min(n_lake * dx * dx / 3.0e4, 1.0))
     assert cor["score"] == pytest.approx(
-        cor["rock_diversity"] + cor["slope_diversity"] + cor["caves"] + cor["stem"] + cor["lake"]
+        cor["rock_diversity"]
+        + cor["slope_diversity"]
+        + cor["caves"]
+        + cor["stem"]
+        + cor["lake"]
+        + cor["room"]
     )
 
 

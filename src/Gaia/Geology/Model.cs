@@ -395,9 +395,12 @@ public static class Model
         return (depth, rock);
     }
 
-    /// <summary>칸마다 층 기둥 (build_columns): z_top = exhumation + Δ, 층 i 바닥 = z_top − Σ t_j.</summary>
+    /// <summary>
+    /// 칸마다 층 기둥 (build_columns): z_top = exhumation + Δ, 층 i 바닥 = z_top − Σ t_j.
+    /// basementTopM (N,) 을 주면 대륙 안쪽(템플릿 0) 칸의 기둥은 그 높이의 기반암 위로 쌓은 층입니다 (<see cref="SedimentCover"/>).
+    /// </summary>
     public static (double[] StrataBottom, byte[] StrataRock) BuildColumns(
-        byte[] templateId, double[] exhumationM, double[]? foldDispM, Config cfg)
+        byte[] templateId, double[] exhumationM, double[]? foldDispM, Config cfg, double[]? basementTopM = null)
     {
         CheckTemplateId(templateId);
         int n = templateId.Length;
@@ -433,9 +436,18 @@ public static class Model
         int nl = NLayers;
         double[] bottom = new double[n * nl];
         byte[] rocksOut = new byte[n * (nl + 1)];
+        if (basementTopM is not null && basementTopM.Length != n)
+        {
+            throw new ArgumentException($"basement_top_m 은 template_id 와 같은 ({n},) 모양이어야 합니다. 받은 길이: {basementTopM.Length}");
+        }
         for (int c = 0; c < n; c++)
         {
             int t = templateId[c];
+            if (basementTopM is not null && t == Platform)
+            {
+                SedimentCover.WriteColumn(basementTopM[c], nl, bottom.AsSpan(c * nl, nl), rocksOut.AsSpan(c * (nl + 1), nl + 1));
+                continue;
+            }
             for (int i = 0; i < nl; i++)
             {
                 bottom[(c * nl) + i] = zTop[c] - depth[(t * nl) + i];
@@ -536,7 +548,7 @@ public static class Model
     /// strata_bottom_m (N, L), strata_rock (N, L+1). diag: template_counts, u_max_m_per_yr, noise, seconds.
     /// </summary>
     public static (FieldSet Fields, LayerColumns Columns, OrderedDictionary<string, object?> Diag) GenerateGeology(
-        FieldSet fields, Config cfg, double[]? unitPoints = null, double? uMax = null)
+        FieldSet fields, Config cfg, double[]? unitPoints = null, double? uMax = null, CellGraph? graph = null)
     {
         long t0 = Stopwatch.GetTimestamp();
         foreach (string name in RequiredTemplateFields)
@@ -565,9 +577,14 @@ public static class Model
         }
         double[] disp = FoldDisplacementFromPhase(phase, u, templateId, cfg, uMax);
         double[] exh = FieldSet.ToFloat64(Field(fields, "exhumation_m", n));
-        (double[] bottom, byte[] rock) = BuildColumns(templateId, exh, disp, cfg);
+        double[]? basement = graph is null ? null : SedimentCover.BasementTop(graph, fields, templateId, cfg);
+        (double[] bottom, byte[] rock) = BuildColumns(templateId, exh, disp, cfg, basement);
         LayerColumns columns = LayerColumns.FromColumns(bottom, rock, NLayers);
         var output = new FieldSet { ["template_id"] = templateId, ["fold_phase"] = phase };
+        if (basement is not null)
+        {
+            output[SedimentCover.Field] = basement;
+        }
         output.Set2D("strata_bottom_m", columns.Bottom, NLayers);
         output.Set2D("strata_rock", columns.Rock, NLayers + 1);
         var counts = new List<object?>();

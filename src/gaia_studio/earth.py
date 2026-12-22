@@ -711,7 +711,7 @@ def _river_rows(
     }
     kinds = {
         "planet.bifurcation": "emergent",
-        "planet.endorheic": "emergent",
+        "planet.endorheic": "forced",
         "planet.discharge_area": "forced",
         "planet.channel_slope": "forced",
     }
@@ -785,7 +785,7 @@ def _river_rows(
             "planet.endorheic",
             "planet",
             srcs,
-            "emergent",
+            "forced",
             *titles["planet.endorheic"],
             g if g > 0 else None,
             e,
@@ -797,7 +797,8 @@ def _river_rows(
             ),
             note=(
                 "생성 쪽은 물길을 따라 내려가 끝나는 칸이 바다가 아닌 땅을 셉니다. 지구 쪽은 "
-                "RiverATLAS 끝 구간의 ENDORHEIC 표시와 상류 넓이로 셉니다."
+                "RiverATLAS 끝 구간의 ENDORHEIC 표시와 상류 넓이로 셉니다. 생성 쪽의 넓이는 설정 "
+                "inland_basins.reach_myr 와 climate.p_base_m_per_yr 가 거의 정합니다."
             )
             + (" 생성 값이 0 이라 배수 점수를 낼 수 없습니다." if g <= 0 else ""),
         )

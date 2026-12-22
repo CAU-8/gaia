@@ -40,6 +40,18 @@ public static class Finder
     public const int CarbonateSamples = 16;
     public const double OceanMarginCells = 2.0;
 
+    /// <summary>히어로 가운데 칸을 지나야 하는 물의 양: 강으로 보는 가장 적은 유량(rivers.min_discharge_m3_per_s)의 배수.</summary>
+    public const double MinCentreFlow = 10.0;
+
+    /// <summary>히어로 가운데 칸의 기복(relief_m, 칸 안의 높은 곳과 낮은 곳의 차이)이 이보다 커야 합니다 [m].</summary>
+    public const double MinReliefM = 200.0;
+
+    /// <summary>
+    /// 히어로 가운데 칸에서 한 해에 강으로 흘러드는 물의 깊이(runoff_eff_m_per_yr)가 이보다 커야 합니다 [m/yr]. 이보다 마른 땅에서는
+    /// 강이 거의 깎지 못해, 융기와 침식이 같아지는 봉우리가 8 km 를 넘습니다. laptop 시드 열 개를 보고 정한 값입니다.
+    /// </summary>
+    public const double MinRunoffM = 0.1;
+
     private static readonly string[] Required =
         ["is_ocean", "uplift_m_per_yr", "z_m", "relief_m", "precip_m_per_yr", "pet_m_per_yr", "strata_bottom_m", "strata_rock"];
 
@@ -221,6 +233,36 @@ public static class Finder
             o[c] = !ocean[c] && !(lake is not null && lake[c]) && !sink[c] && Math.Abs(lat[c]) <= latMax && dOcean[c] > margin;
         });
         return o;
+    }
+
+    /// <summary>
+    /// 점수로 고를 때 남기는 후보 칸: 가운데에 강이 흐르고(MinCentreFlow), 기복이 있고(MinReliefM), 비가 넉넉하고(MinRunoffM),
+    /// 이웃 칸까지 모두 솟는 땅. 가라앉는 땅은 깎이지 않아 평평한 들판만 나옵니다. 네 조건에 맞는 칸이 없으면 후보를 그대로 씁니다.
+    /// 사람이 자리를 정하면 이 조건을 보지 않습니다.
+    /// </summary>
+    public static bool[] ScenicMask(PlanetState planet, Config cfg, bool[] candidate)
+    {
+        if (!planet.Fields.Contains("discharge_m3_per_yr"))
+        {
+            return candidate;
+        }
+        double qMin = MinCentreFlow * cfg.F("rivers.min_discharge_m3_per_s") * Constants.SecondsPerYear;
+        RealView q = planet.Fields.GetReal("discharge_m3_per_yr");
+        RealView relief = planet.Fields.GetReal("relief_m");
+        RealView runoff = planet.Fields.GetReal("runoff_eff_m_per_yr");
+        RealView uplift = planet.Fields.GetReal("uplift_m_per_yr");
+        int[] nbr = planet.Graph.Nbr;
+        bool[] o = new bool[candidate.Length];
+        Parallelism.For(0, o.Length, c =>
+        {
+            bool ok = candidate[c] && q[c] >= qMin && relief[c] >= MinReliefM && runoff[c] >= MinRunoffM && uplift[c] > 0.0;
+            for (int k = c * 8; ok && k < (c + 1) * 8; k++)
+            {
+                ok = nbr[k] < 0 || uplift[nbr[k]] > 0.0;
+            }
+            o[c] = ok;
+        });
+        return Array.IndexOf(o, true) >= 0 ? o : candidate;
     }
 
     // 받는 칸(receiver)이 자기 자신인 육지 칸: 넘치지 못하는 호수 바닥과 마른 분지 바닥. 받는 칸 필드가 없으면 모두 false.
@@ -528,7 +570,7 @@ public static class Finder
 
     /// <summary>
     /// 히어로 중심 L0 칸을 고릅니다 (find_hero). 설정 hero.site_lat_lon_deg 가 있으면 그 자리에서 가장 가까운 칸,
-    /// 없으면 점수가 가장 높은 칸(같으면 번호가 작은 쪽)입니다.
+    /// 없으면 ScenicMask 의 칸 가운데 점수가 가장 높은 칸(같으면 번호가 작은 쪽)입니다.
     /// </summary>
     public static HeroSite FindHero(PlanetState planet, Config cfg)
     {
@@ -542,6 +584,7 @@ public static class Finder
             throw new NoHeroSiteException(
                 "히어로 후보 칸이 없습니다 (육지, |위도| ≤ 55°, 바다에서 히어로 반대각선 + L0 칸 2개 넘게 떨어진 칸이 하나도 없음)");
         }
+        cand = ScenicMask(planet, cfg, cand);
         int best = 0;
         double bestV = cand[0] ? total[0] : -1.0;
         for (int c = 1; c < total.Length; c++)

@@ -13,23 +13,30 @@ def bundle(request):
     return request.getfixturevalue(request.param)
 
 
-def test_solver_converged_with_history(bundle):
+def test_solver_converged_with_history(bundle, request):
     s = bundle.diag["solver"]
     assert s["converged"] is True
     assert len(s["history"]) == s["iterations"] > 0
     assert s["final_n_changed"] == 0
-    assert 0 <= s["n_frozen"] < bundle.graph.n_cells * 0.01  # 고정 칸(드나드는 칸)은 드묾
+    # 고정 칸(물길 방향이 오락가락해 묶어 둔 칸)은 드뭅니다. 행성에서 고른 히어로 유역만 다릅니다.
+    # 완만한 땅에서는 이웃 칸의 경사가 비슷해 더 많이 묶입니다(docs/pipeline.md 14장).
+    most = 0.5 if request.node.callspec.id == "hero" else 0.01
+    assert 0 <= s["n_frozen"] < bundle.graph.n_cells * most
 
 
-def test_steady_fields(bundle):
+def test_steady_fields(bundle, request):
     assert (bundle["slope"] >= 0).all()
     for k in ("k_s", "s_crit", "slope", "z_m"):
         assert np.isfinite(bundle[k]).all(), k
     assert (bundle["k_s"] >= 0).all() and (bundle["s_crit"] > 0).all()  # 강이 아닌 칸의 k_s 는 0
     # 정상상태가 아닌 칸은 선상지, 산사태 둑, 흙이 메운 칸, 낮춘 칸과, 그 칸으로 흘러드는 칸,
-    # 물길이나 지나는 물·흙의 양이 바뀐 칸뿐입니다. tiny 히어로는 64 × 64 칸이라, 선상지 뒤로
-    # 메운 물길 한 줄(40칸 남짓)과 그 줄로 흘러드는 옆 비탈(120칸 남짓)이 4%를 조금 넘습니다.
-    assert bundle["not_steady"].mean() < 0.05
+    # 물길이나 지나는 물·흙의 양이 바뀐 칸, 골짜기 바닥(7.8)에 걸친 칸, 바다로 물이 나가지 못하는
+    # 분지(7.9)의 칸뿐입니다. 골짜기 바닥의 넓이는 히어로 유역을 지나는 강의 크기를 따라가므로
+    # 빼고 셉니다. tiny 시드 0 은 큰 강 위에 놓여 폭 2.6 km 의 바닥이 유역의 절반을 덮습니다.
+    level = request.node.callspec.id
+    floor = bundle.diag["stages"].get("valley_floor") or {}
+    rest = bundle["not_steady"].mean() - floor.get("n_floor_cells", 0) / bundle.graph.n_cells
+    assert rest < {"planet": 0.2, "hero": 0.2, "flat_hero": 0.15}[level]
 
 
 @pytest.mark.parametrize("level", ["planet", "hero"])

@@ -56,6 +56,7 @@ public static class Fields
         ["runoff_eff_m_per_yr"] = new FieldInfo("climate", "m/yr", "float32", "침식에 쓰는 유출 (바닥값 적용)"),
         ["glaciated"] = new FieldInfo("climate", "", "uint8", "얼음이 덮였던 땅: 0 없음, 1 빙하기에만, 2 지금도 (L0)"),
         ["template_id"] = new FieldInfo("geology", "", "uint8", "0 탄산염 탁상지, 1 습곡충상대, 2 기반암 + 화산호"),
+        ["basement_top_m"] = new FieldInfo("geology", "m", "float32", "기반암 꼭대기의 높이 (대륙 안쪽에서 이 위로 퇴적층이 쌓임)"),
         ["fold_phase"] = new FieldInfo("geology", "rad", "float32", "습곡 위상"),
         ["prospect_lode"] = new FieldInfo("geology", "", "float32", "원래 광맥(구리·금) 가능성 0~1: 섭입대 위쪽 판의 화산호 띠에서 높음"),
         ["prospect_placer"] = new FieldInfo("geology", "", "float32", "사금 가능성 0~1: 상류에 원래 광맥이 있고 강물이 느려지는 강 칸에서 높음"),

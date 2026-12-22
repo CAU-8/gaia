@@ -187,4 +187,17 @@ public sealed class CaveFormTests
         e = Assert.Throws<ArgumentException>(() => FissureParams.FromConfig(cfg.WithOverrides([new("fissures.width_ratio", -0.5)])));
         Assert.Contains("-0.5", e.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>가운데가 회랑 밖에 있어도 한쪽 끝이 회랑 안에 들어온 틈은 회랑의 틈으로 셉니다.</summary>
+    [Theory]
+    [InlineData(-50.0, 50.0, 1.0, 0.0, true)] // 서쪽 밖에서 동쪽으로 뻗어 끝이 안에 들어옴
+    [InlineData(-50.0, 50.0, 0.0, 1.0, false)] // 서쪽 밖에서 변과 나란함
+    [InlineData(-150.0, 50.0, 1.0, 0.0, false)] // 끝이 변에 닿지 못함
+    [InlineData(50.0, 50.0, 0.6, 0.8, true)] // 가운데가 안에 있음
+    [InlineData(-60.0, 160.0, 0.8, 0.6, false)] // 모서리 바깥을 스쳐 지나감
+    public void FissureTouchesCorridor(double x, double y, double ux, double uy, bool expected)
+    {
+        var crack = new Fissure(false, x, y, 200.0, 3.0, 20.0, ux, uy);
+        Assert.Equal(expected, crack.Touches(0.0, 100.0, 0.0, 100.0));
+    }
 }
