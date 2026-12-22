@@ -10,6 +10,7 @@ using Gaia.Hydro;
 using Gaia.IO;
 using Gaia.Landscape;
 using Gaia.Metrics;
+using Gaia.Numerics;
 using Gaia.Planet;
 using Gaia.Subsurface;
 
@@ -208,6 +209,24 @@ public static class Pipeline
         return (rcv, Routing.TopoOrder(rcv));
     }
 
+    /// <summary>호수 물수지와 최종 물길을 번갈아 맞추는 횟수의 상한.</summary>
+    private const int LakePasses = 5;
+
+    // 출구에 물수지가 정한 끝 칸을 더합니다. 끝 칸이 없으면 받은 배열을 그대로 돌려줍니다 (물길을 다시 정할지를 이것으로 가립니다).
+    private static bool[] WithSinks(bool[] isOutlet, bool[] sink)
+    {
+        if (Array.IndexOf(sink, true) < 0)
+        {
+            return isOutlet;
+        }
+        bool[] o = new bool[isOutlet.Length];
+        for (int c = 0; c < o.Length; c++)
+        {
+            o[c] = isOutlet[c] || sink[c];
+        }
+        return o;
+    }
+
     /// <summary>
     /// 선상지를 얹은 뒤 물길만 다시 계산합니다 (reroute_after_fans). 반환: receiver, order, discharge_m3_per_yr,
     /// drainage_area_m2, sediment_flux_m3_per_yr, slope.
@@ -378,6 +397,22 @@ public static class Pipeline
         bool[] dam = damResult.Dam;
         bool[] valleyFill = damResult.Fill;
         List<object?> dams = damResult.Sites;
+        // 빙하가 깎은 골짜기 (히어로 유역만): 둑이 놓인 뒤에 깎습니다. 물이 고이는 자리는 뒤의 호수 단계가 찾습니다.
+        long tIce = Stopwatch.GetTimestamp();
+        double latIce = latDeg is null ? 0.0 : latDeg.Value * (Math.PI / 180.0);
+        GlacialResult glacial = GlacialValleys.Apply(
+            graph, z, res, isOutlet, p,
+            sphere ? [] : temperatureSeaC is not null ? Vector(temperatureSeaC, n, "temperature_sea_c")
+                : Climate.SurfaceTemperature(Climate.LatitudeRad(graph, cfg, latDeg), null, cfg),
+            latIce, cfg);
+        z = glacial.Z;
+        sec["glacial_valleys"] = Seconds(tIce);
+        if (glacial.Diag["applied"] is true)
+        {
+            Say(log, $"[3단계] 빙하기에 얼음이 덮였던 칸 {LogText.N((long)glacial.Diag["n_ice_cells"]!)}개(눈이 남는 높이 {(double)glacial.Diag["snowline_m"]!:F0} m), "
+                + $"골짜기 머리의 우묵한 자리 {glacial.Diag["n_cirques"]}곳, 깎아 낸 땅 {(double)glacial.Diag["removed_m3"]! / 1.0e9:F1} km³, "
+                + $"{(double)sec["glacial_valleys"]!:F2} s");
+        }
         // 화산: 히어로 유역에서는 원뿔을 얹고 나이만큼 깎습니다. 둑 뒤를 메우는 계산 뒤에 놓아야, 용암이 막은 강과 분화구에 물이 고입니다.
         // 행성 지도에서는 바다 위로 솟은 화산섬의 높이를 더합니다.
         ConeResult? cones = volcanoes is null ? null : VolcanicCones.Apply(graph, z, isOutlet, res.Receiver, rEff, u, inflow, volcanoes, cfg);
@@ -423,26 +458,41 @@ public static class Pipeline
         // 물길이 끝나는 칸이 됩니다 (그 아래 옛 물길은 물이 줄어 '정상상태 아님').
         LakeBalanceResult? balance = null;
         bool[] routeOutlet = isOutlet;
+        int nLakesLowered = 0;
         if (lakeSettings is not null && lakeSettings.Evaporation && pet is not null)
         {
             // 물길은 뒤에서 쓸 것과 같은 규칙으로 정합니다 (고친 칸만 다시, 나머지는 솔버의 수신 셀).
             bool[] touched = new bool[n];
             for (int c = 0; c < n; c++)
             {
-                touched[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
+                touched[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c] || glacial.Carved[c];
             }
             double[] zBed = z;
             // 물 깊이가 lakes.min_depth_m 에 못 미치는 넘치지 못하는 호수는 마른 분지(소금 평지)로 셉니다. 작은 웅덩이 메우기와 같은 문턱입니다.
-            balance = LakeBalance.Solve(
-                graph, z, isOutlet, rGw, p, Vector(pet, n, "pet"), inflow,
-                outlet => RerouteReceivers(graph, zBed, outlet, res.Receiver, touched, cfg), lakeSettings.MinDepthM);
-            if (Array.IndexOf(balance.Sink, true) >= 0)
+            // 물수지가 정한 끝 칸으로 물길을 다시 정하면, 넘친 물이 물수지가 고른 호수와 다른 호수로 가기도 합니다. 그때는 실제로 가는
+            // 호수를 알려 주고 다시 풉니다.
+            double[] petV = Vector(pet, n, "pet");
+            var spillTo = new Dictionary<int, int>();
+            for (int pass = 0; ; pass++)
             {
-                routeOutlet = new bool[n];
-                for (int c = 0; c < n; c++)
+                balance = LakeBalance.Solve(
+                    graph, z, isOutlet, rGw, p, petV, inflow,
+                    outlet => RerouteReceivers(graph, zBed, outlet, res.Receiver, touched, cfg), lakeSettings.MinDepthM, spillTo);
+                routeOutlet = WithSinks(isOutlet, balance.Sink);
+                (long[] rcvLake, long[] orderLake) = RerouteReceivers(graph, zBed, routeOutlet, res.Receiver, touched, cfg);
+                Dictionary<int, int> differ = LakeBalance.SpillTargets(balance, rcvLake, isOutlet);
+                bool news = differ.Any(kv => !spillTo.TryGetValue(kv.Key, out int known) || known != kv.Value);
+                if (news && pass < LakePasses)
                 {
-                    routeOutlet[c] = isOutlet[c] || balance.Sink[c];
+                    foreach (KeyValuePair<int, int> kv in differ)
+                    {
+                        spillTo[kv.Key] = kv.Value;
+                    }
+                    continue;
                 }
+                (balance, nLakesLowered) = LakeBalance.FitToInflow(graph, balance, z, rcvLake, orderLake, rGw, p, petV, inflow);
+                routeOutlet = WithSinks(isOutlet, balance.Sink);
+                break;
             }
         }
         // 선상지·둑·메운 흙이 쌓아 올린 두께. 흙 단계가 이 두께를 쌓인 흙(충적층)으로 봅니다.
@@ -453,9 +503,9 @@ public static class Pipeline
         {
             fanRaise[c] = Math.Max(z[c] - res.Z[c] - volcanicM[c], 0.0) + (valley.Floor[c] ? valley.AlluviumM : 0.0);
             notSteady[c] |= valley.Gentle[c] || (inland is not null && inland.Basin[c] >= 0);
-            raised[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
-            notSteady[c] |= dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
-            anyMoved |= valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
+            raised[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c] || glacial.Carved[c];
+            notSteady[c] |= dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c] || glacial.Carved[c];
+            anyMoved |= valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c] || glacial.Carved[c];
         }
         long nRerouted = 0;
         long[] rcv;
@@ -730,6 +780,10 @@ public static class Pipeline
         output["z_m"] = z;
         output["receiver"] = rcv;
         output["drainage_area_m2"] = aUp;
+        if (res.HillArea is not null)
+        {
+            output["hillslope_area_m2"] = res.HillArea;
+        }
         output["discharge_m3_per_yr"] = q;
         output["sediment_flux_m3_per_yr"] = qs;
         output["slope"] = slope;
@@ -747,6 +801,10 @@ public static class Pipeline
         if (causes is not null)
         {
             output["glaciated"] = basins.Ice;
+        }
+        else if (glacial.Diag["applied"] is true)
+        {
+            output["glaciated"] = glacial.Ice;
         }
         output.Update(wb);
         if (balance is not null)
@@ -800,6 +858,7 @@ public static class Pipeline
                 ["n_rerouted"] = nRerouted,
             },
             ["valley_floor"] = valley.Diag,
+            ["glacial_valleys"] = glacial.Diag,
             ["dams"] = new OrderedDictionary<string, object?>(damResult.Diag)
             {
                 ["n_raised"] = (long)dam.Count(b => b),
@@ -822,6 +881,7 @@ public static class Pipeline
                 ["n_lake_pits"] = balance is null ? null : (long)balance.NPits,
                 ["n_lake_spills"] = balance is null ? null : (long)balance.NSpills,
                 ["n_lake_merges"] = balance is null ? null : (long)balance.NMerges,
+                ["n_lakes_lowered_to_inflow"] = balance is null ? null : (long)nLakesLowered,
                 ["lake_balance_residual"] = balance is null ? null : LakeBalance.Residual(balance),
             },
             ["water"] = new OrderedDictionary<string, object?>
@@ -896,6 +956,20 @@ public static class Pipeline
         SolverResult res = Solver.SolveSteadyState(
             graph, ocean, [0.0], u, reff, columns, cfg, maxIter: SolverMaxIter(cfg, "planet"));
         (_, double[] zMean) = Relief.SubgridRelief(graph, res.Z, res.KS, res.SCritSurface, reff, u, ocean, cfg);
+        // 산이 생긴 뒤의 기후: 1단계는 땅의 높이를 모르므로, 첫 풀이의 높이로 기온과 비를 다시 정합니다. 산맥 너머가 마르고 높은 땅이 차가워집니다.
+        // 비가 줄어든 땅은 강이 덜 깎아 첫 풀이보다 높아집니다. 강 경사는 유출의 θ 제곱에 반비례하므로, 그만큼 높아진 값으로 한계를 겁니다.
+        double[] zLimited = zMean;
+        if (Moisture.Settings(cfg) is not null)
+        {
+            fields.Update(Climate.GenerateClimate(graph, cfg, z: Array.ConvertAll(zMean, v => Math.Max(v, 0.0)), ocean: ocean));
+            double theta = cfg.F("landscape.theta");
+            double[] drier = fields.GetFloat64("runoff_eff_m_per_yr");
+            zLimited = new double[u.Length];
+            for (int c = 0; c < zLimited.Length; c++)
+            {
+                zLimited[c] = zMean[c] * Math.Max(NpMath.Power(reff[c] / drier[c], theta), 1.0);
+            }
+        }
         double b = cfg.F("uplift.craton_erosion_m_per_myr") * 1e-6;
         int n = u.Length;
         double[] u2 = new double[n];
@@ -904,7 +978,7 @@ public static class Pipeline
         bool anyLand = false;
         for (int c = 0; c < n; c++)
         {
-            double taper = Numerics.NpMath.Clip(1.0 - Numerics.NpMath.Power(Math.Max(zMean[c], 0.0) / zLim, power), 0.0, 1.0);
+            double taper = Numerics.NpMath.Clip(1.0 - Numerics.NpMath.Power(Math.Max(zLimited[c], 0.0) / zLim, power), 0.0, 1.0);
             u2[c] = u[c] > 0.0 ? Math.Max(u[c] * taper, Math.Min(u[c], b)) : u[c];
             if (!ocean[c])
             {
@@ -993,20 +1067,58 @@ public static class Pipeline
             + $"열점 {LogText.N(OfKind(Volcanoes.KindHotspot))}개, 화산섬 {LogText.N(islandCells)}칸, "
             + $"칸보다 작은 화산섬 {LogText.N(fields.Get<byte>("islet_count").Sum(v => (long)v))}개");
 
+        // 용암이 덮은 땅: 솔버에는 화산암으로 주고, 용암층의 바닥은 솔버가 끝난 뒤 그 지표에서 잽니다.
+        t = Stopwatch.GetTimestamp();
+        (double[] ThicknessM, List<LavaProvince> Provinces)? lava = LavaFields.Place(l0, fields, cfg);
+        LayerColumns solverColumns = lava is null ? columns : LavaFields.ForSolver(columns, lava.Value.ThicknessM);
+        if (lava is not null)
+        {
+            sec["lava"] = Seconds(t);
+            double covered = 0.0;
+            for (int c = 0; c < l0.NCells; c++)
+            {
+                covered += lava.Value.ThicknessM[c] > 0.0 ? l0.Area[c] : 0.0;
+            }
+            Say(log, $"[1단계] 용암이 덮은 땅 {LogText.N((long)(covered / 1.0e6))} km², 이 가운데 용암 대지 {lava.Value.Provinces.Count}곳 "
+                + $"{LogText.N((long)(lava.Value.Provinces.Sum(v => v.KeptM2) / 1.0e6))} km², {(double)sec["lava"]!:F2} s");
+        }
+
         bool[] ocean = fields.Get<bool>("is_ocean");
         Config cfgL0 = L0Config(cfg);
         t = Stopwatch.GetTimestamp();
         (double[] uplift, double[]? zStart, InlandBasinPlan? inland, OrderedDictionary<string, object?> limitDiag) =
-            StrengthLimitedUplift(l0, ocean, fields, columns, cfgL0, log);
+            StrengthLimitedUplift(l0, ocean, fields, solverColumns, cfgL0, log);
         sec["strength_limit"] = Seconds(t);
         t = Stopwatch.GetTimestamp();
         StageResult st = RunStages2To4(
             l0, ocean, [0.0], uplift, fields.GetFloat64("runoff_eff_m_per_yr"), fields.GetFloat64("precip_m_per_yr"),
-            columns, cfgL0, zInit: zStart, log: log, runoff: fields.GetFloat64("runoff_m_per_yr"), isOcean: ocean,
+            solverColumns, cfgL0, zInit: zStart, log: log, runoff: fields.GetFloat64("runoff_m_per_yr"), isOcean: ocean,
             zSeafloor: (double[])info["bathymetry_m"]!, maxIter: SolverMaxIter(cfg, "planet"),
             pet: fields.GetFloat64("pet_m_per_yr"), islandRise: fields.Contains("volcano_rise_m") ? fields.GetFloat64("volcano_rise_m") : null,
             inland: inland);
         fields.Update(st.Fields);
+        if (lava is not null)
+        {
+            double[] zNow = fields.GetFloat64("z_m");
+            double[] lavaBase = new double[l0.NCells];
+            for (int c = 0; c < lavaBase.Length; c++)
+            {
+                lavaBase[c] = zNow[c] - lava.Value.ThicknessM[c];
+            }
+            columns = LavaFields.WithLava(columns, lavaBase);
+            fields[LavaFields.BaseField] = lavaBase;
+            fields[LavaFields.ThicknessField] = Array.ConvertAll(lava.Value.ThicknessM, v => Math.Max(v, 0.0));
+            fields.Set2D("strata_bottom_m", columns.Bottom, columns.NLayers);
+            fields.Set2D("strata_rock", columns.Rock, columns.NLayers + 1);
+            fields["surface_rock"] = Model.SurfaceRock(columns, zNow);
+            st.Diag["lava_provinces"] = lava.Value.Provinces.Select(v => (object?)new OrderedDictionary<string, object?>
+            {
+                ["unit"] = v.Unit.Cast<object?>().ToList(),
+                ["age_myr"] = v.AgeYr / 1.0e6,
+                ["area_m2"] = v.AreaM2,
+                ["kept_m2"] = v.KeptM2,
+            }).ToList();
+        }
         st.Diag["strength_limit"] = limitDiag;
         sec["stages"] = Seconds(t);
         // 큰 강 앞바다 메우기: 강이 실어 온 토사의 양은 솔버가 풀어야 알 수 있으므로 여기서 합니다. 육지는 바뀌지 않습니다.

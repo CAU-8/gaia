@@ -22,7 +22,7 @@ public static class Refine
             "exhumation_m", "fold_phase"];
 
     /// <summary>설정에 따라 행성 묶음에 없을 수도 있는 연속 값.</summary>
-    public static readonly string[] OptionalLinearFields = [SedimentCover.Field];
+    public static readonly string[] OptionalLinearFields = [SedimentCover.Field, LavaFields.BaseField];
 
     public static readonly string[] NearestFields = ["template_id"];
 
@@ -98,7 +98,8 @@ public static class Refine
             sampled.GetFloat64("fold_phase"), sampled.GetFloat64("uplift_tectonic_m_per_yr"), tid, cfg, UMax(planet));
         (double[] sb, byte[] sr) = Model.BuildColumns(tid, sampled.GetFloat64("exhumation_m"), disp, cfg,
             sampled.Contains(SedimentCover.Field) ? sampled.GetFloat64(SedimentCover.Field) : null);
-        return LayerColumns.FromColumns(sb, sr, Model.NLayers);
+        LayerColumns columns = LayerColumns.FromColumns(sb, sr, Model.NLayers);
+        return sampled.Contains(LavaFields.BaseField) ? LavaFields.WithLava(columns, sampled.GetFloat64(LavaFields.BaseField)) : columns;
     }
 
     /// <summary>히어로 경계조건 (hero_boundary).</summary>

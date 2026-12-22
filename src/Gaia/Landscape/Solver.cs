@@ -54,6 +54,12 @@ public sealed class SolverResult
 
     public bool[]? Frozen { get; init; }
 
+    /// <summary>
+    /// 비탈의 경사 법칙에 쓴 상류 넓이 [m²]. 낮은 이웃 모두에게 나눠 보내며 모은 값이고 칸 256개 넓이에서 자릅니다.
+    /// null 이면 <see cref="DrainageArea"/> 를 그대로 썼습니다.
+    /// </summary>
+    public double[]? HillArea { get; init; }
+
     /// <summary>솔버가 실제로 쓴 U [m/yr].</summary>
     public double[]? UpliftEffective { get; init; }
 
@@ -83,6 +89,7 @@ public sealed class SolverResult
         FullFallbackIterations = FullFallbackIterations,
         Frozen = Frozen,
         UpliftEffective = UpliftEffective,
+        HillArea = HillArea,
     };
 
     /// <summary>FIELDS 이름으로 된 필드 묶음. cast 면 FIELDS dtype 으로 바꿉니다.</summary>
@@ -160,11 +167,32 @@ public static class Solver
 
     private const int NSlots = CellGraph.NSlots;
 
+    /// <summary>비탈의 상류 넓이를 자르는 값 [칸]. 이보다 넓은 자리는 강이라 비탈의 경사가 결과에 거의 쓰이지 않습니다.</summary>
+    internal const double HillAreaMaxCells = 256.0;
+
+    // 비탈의 상류 넓이를 반복마다 새 값 쪽으로 옮기는 비율. 1 이면 이웃 칸들이 넓이를 한꺼번에 주고받아 다시 오락가락합니다.
+    private const double HillAreaStep = 0.5;
+
+    // ThawIteration 뒤로는 옮기는 비율을 이 반복 수마다 약 3분의 1로 줄입니다. 높이가 비슷한 이웃 사이에서 넓이와 높이가 서로를 흔들어
+    // 스스로는 멎지 않기 때문입니다. 경사는 늘 그때의 넓이로 셈하므로, 멈춘 지형에서도 경사 법칙은 그대로 맞습니다.
+    private const double HillAreaSettle = 40.0;
+
+    // 뒤집힌 횟수를 한 번 지우는 반복, 묶는 문턱을 낮추기 시작하는 반복, 문턱을 하나 낮추는 데 걸리는 반복 수. 비탈의 넓이를 나누는 격자에서만 씁니다.
+    private const int ThawIteration = 60;
+    private const int TightenIteration = 150;
+    private const int TightenEvery = 20;
+
+    // 비탈의 상류 넓이가 이 비율보다 적게 바뀌면 옛 값을 그대로 씁니다. 다시 쌓을 칸이 끝없이 남지 않게 합니다.
+    private const double HillAreaTolerance = 1.0e-5;
+
     // 칸이 이보다 적으면 층별 병렬로 얻는 것보다 일꾼을 띄우는 비용이 커서 한 줄로 쌓습니다.
     private const int LevelParallelMinCells = 1 << 15;
 
     // 칸 수를 셀 때 나누는 조각 크기. 조각 경계가 칸 수로만 정해져 실행 수와 상관없이 같은 값이 나옵니다.
     private const int CountChunk = 8192;
+
+    // 행성 지도(구면)의 칸은 약 20 km 라 비탈보다 훨씬 커서 비탈의 경사가 결과에 거의 쓰이지 않습니다. 그래서 평면 격자에서만 나눕니다.
+    private static bool SpreadsHillArea(CellGraph graph, in LawParams p) => p.Diff > 0.0 && graph.Kind == "flat";
 
     private readonly record struct LawParams(
         double Theta, double N, double KRef, double URef, double Diff, double GDep, double RRef, double SMin, double SCritDefault);
@@ -223,7 +251,7 @@ public static class Solver
         public readonly double[] Hill = new double[n];
         public readonly double[] KsRef = new double[n];
 
-        public void Update(int c, int[] rcv, int[] nbr, double[] dist, double[] q, double[] aUp, double[] qs,
+        public void Update(int c, int[] rcv, int[] nbr, double[] dist, double[] q, double[] aUp, double[] hillArea, double[] qs,
             double[] u, double[] width, in LawParams p, double invN)
         {
             int r = rcv[c];
@@ -238,11 +266,75 @@ public static class Solver
             {
                 return;
             }
-            Qt[c] = Math.Exp(p.Theta * Math.Log(q[c]));
-            double a = aUp[c] / width[c];
+            Qt[c] = Math.Exp(p.Theta * Math.Log(LawDischarge(q[c], aUp[c], hillArea[c], width[c] * width[c])));
+            double a = hillArea[c] / width[c];
             Hill[c] = p.Diff / (e * a);
             KsRef[c] = p.KRef * Math.Pow(e / p.URef, invN);
         }
+    }
+
+    /// <summary>
+    /// 강의 경사 법칙에 쓰는 유량 [m³/yr]. 상류가 칸 256개보다 좁은 자리에서는 이웃 한 칸에 모두 보내며 모은 넓이 aUp 대신, 낮은 이웃
+    /// 모두에게 나눠 보내며 모은 넓이 hillArea 쪽으로 옮깁니다 [m²]. 물이 막 모이기 시작하는 자리에서는 위쪽 칸 하나가 방향만 바꿔도
+    /// 유량이 두 배가 되어 높이가 오락가락하기 때문입니다. cellArea: 칸 넓이 [m²].
+    /// 예: 칸 넓이 625 m², aUp 이 칸 2개, hillArea 가 칸 4개면 유량의 약 1.99배를 씁니다.
+    /// </summary>
+    public static double LawDischarge(double q, double aUp, double hillArea, double cellArea)
+    {
+        double w = aUp / (HillAreaMaxCells * cellArea);
+        return w >= 1.0 || hillArea == aUp ? q : q * Math.Exp((1.0 - w) * Math.Log(hillArea / aUp));
+    }
+
+    // 비탈의 경사 법칙에 쓰는 상류 넓이를 한 번 새로 구합니다. from: 지난 반복의 값, to: 새 값 [m²].
+    // 유량처럼 이웃 한 칸에 모두 보내지 않고, 낮은 이웃 모두에게 경사에 비례해 나눠 보냅니다(Quinn 외 1991).
+    // 한 반복에 이웃 한 칸씩만 옮기고, 지난 값에서 새 값 쪽으로 step 만큼만 갑니다. perSlope: 칸마다 쓰는 임시 배열.
+    // changed 가 있으면 값이 바뀐 칸을 참으로 적습니다. 칸마다 자기 값만 쓰므로 실행 수와 상관없이 결과가 같습니다.
+    private static void SpreadHillArea(double[] z, int[] nbr, double[] dist, double[] area, bool[] isOutlet,
+        double[] from, double[] to, double[] perSlope, double step, bool[]? changed)
+    {
+        int n = z.Length;
+        Parallelism.ForChunks(0, n, CountChunk, (lo, hi) =>
+        {
+            for (int c = lo; c < hi; c++)
+            {
+                double sum = 0.0;
+                if (!isOutlet[c])
+                {
+                    for (int k = c * NSlots; k < (c + 1) * NSlots; k++)
+                    {
+                        int m = nbr[k];
+                        if (m >= 0 && z[m] < z[c])
+                        {
+                            sum += (z[c] - z[m]) / dist[k];
+                        }
+                    }
+                }
+                perSlope[c] = sum > 0.0 ? from[c] / sum : 0.0;
+            }
+        });
+        Parallelism.ForChunks(0, n, CountChunk, (lo, hi) =>
+        {
+            for (int c = lo; c < hi; c++)
+            {
+                double a = area[c];
+                for (int k = c * NSlots; k < (c + 1) * NSlots; k++)
+                {
+                    int m = nbr[k];
+                    if (m >= 0 && z[m] > z[c])
+                    {
+                        a += perSlope[m] * ((z[m] - z[c]) / dist[k]);
+                    }
+                }
+                a = Math.Min(a, area[c] * HillAreaMaxCells);
+                double move = step * (a - from[c]);
+                a = Math.Abs(move) > HillAreaTolerance * from[c] ? from[c] + move : from[c];
+                to[c] = a;
+                if (changed is not null && a != from[c])
+                {
+                    changed[c] = true;
+                }
+            }
+        });
     }
 
     // 고도 적분: 출구에서 상류로 칸마다 높이를 쌓습니다. levels 가 있으면 출구에서 같은 칸 수만큼 떨어진
@@ -599,7 +691,7 @@ public static class Solver
         });
     }
 
-    // 16번 넘게 뒤집힌 칸은 옛 방향에 묶고, 지난 반복과 수신 셀이 다른 칸을 changed 에 적습니다(changed 의 모든 칸을 새로 씀).
+    // maxFlips 번 넘게 뒤집힌 칸은 옛 방향에 묶고, 지난 반복과 수신 셀이 다른 칸을 changed 에 적습니다(changed 의 모든 칸을 새로 씀).
     // 칸마다 자기 값만 바꾸므로 조각으로 나눠 돌리고 조각 순서로 셉니다. 반환한 NChanged 는 changed 가 참인 칸 수와 같습니다.
     private static (int NChanged, int NFrozen) FreezeKernel(double[] zt, int[] prev, int[] rcv, int[] flips, int maxFlips,
         bool[] changed)
@@ -949,6 +1041,9 @@ public static class Solver
         double topoSplitArea = Numerics.NpReduce.Sum(area)
             / (8.0 * (Parallelism.MaxDegreeOfParallelism ?? Environment.ProcessorCount));
         int[] order = new int[n];
+        double[]? hillArea = SpreadsHillArea(graph, p) ? (double[])area.Clone() : null;
+        double[]? hillNext = hillArea is null ? null : new double[n];
+        double[]? hillPerSlope = hillArea is null ? null : new double[n];
         int[] flips = new int[n];
         int nFrozen = 0;
         var history = new List<OrderedDictionary<string, object?>>();
@@ -979,6 +1074,17 @@ public static class Solver
         while (it < mIter)
         {
             it++;
+            // 처음 몇십 반복에는 큰 물길이 자리를 옮기느라 가만히 있을 칸도 여러 번 뒤집힙니다. 그때 센 횟수는 한 번 지웁니다.
+            // 오래 돌아도 뒤집히는 칸은 스스로 멎지 않으므로, 묶는 문턱을 조금씩 낮춰 끝을 냅니다.
+            int maxNow = maxFlips;
+            if (hillArea is not null)
+            {
+                if (it == ThawIteration)
+                {
+                    Array.Clear(flips);
+                }
+                maxNow = Math.Clamp(maxFlips - ((it - TightenIteration) / TightenEvery), Math.Min(2, maxFlips), maxFlips);
+            }
             long iterationStart = Stopwatch.GetTimestamp();
             long stageStart = Stopwatch.GetTimestamp();
             double[] zt = rcv is not null && HasEpsDrop(z, rcv, mask, eps) ? z : Depressions.FillEpsilon(z, nbr, mask, eps);
@@ -998,7 +1104,7 @@ public static class Solver
             {
                 rcv = ReferenceEquals(oldReceiver, rcvA) ? rcvB : rcvA;
                 Routing.D8IntoTrusted(zt, nbr, dist, mask, oldReceiver, eta, rcv);
-                (nChanged, nFrozen) = FreezeKernel(zt, oldReceiver, rcv, flips, maxFlips, receiverChanged);
+                (nChanged, nFrozen) = FreezeKernel(zt, oldReceiver, rcv, flips, maxNow, receiverChanged);
                 changedReceiverCells = nChanged;
             }
             Routing.DonorCsrInto(rcv, donorStart, donors, donorFill);
@@ -1058,6 +1164,13 @@ public static class Solver
             double iterAccumulationSeconds = Stopwatch.GetElapsedTime(stageStart).TotalSeconds;
             accumulationSeconds += iterAccumulationSeconds;
 
+            // 비탈의 넓이가 바뀐 칸도 아래에서 다시 쌓도록, 다시 쌓을 칸을 고르기 전에 구합니다.
+            if (hillArea is not null)
+            {
+                double step = HillAreaStep * Math.Exp(-Math.Max(it - ThawIteration, 0) / HillAreaSettle);
+                SpreadHillArea(zt, nbr, dist, area, mask, hillArea, hillNext!, hillPerSlope!, step, incremental ? hydrologyValueChanged : null);
+                (hillArea, hillNext) = (hillNext, hillArea);
+            }
             if (integrationIncremental)
             {
                 dirtyIntegrationCells = BuildIntegrationDirty(receiverChanged, hydrologyValueChanged,
@@ -1071,6 +1184,7 @@ public static class Solver
             int[] rcvNow = rcv;
             bool[]? lawDirty = incremental ? hydrologyValueChanged : null;
             LawParams pLaw = p;
+            double[] hillNow = hillArea ?? aUp;
             int[] badCount = new int[(n + CountChunk - 1) / CountChunk];
             Parallelism.ForChunks(0, n, CountChunk, (start, end) =>
             {
@@ -1079,7 +1193,7 @@ public static class Solver
                 {
                     if (lawDirty is null || lawDirty[c] || receiverChanged[c])
                     {
-                        law.Update(c, rcvNow, nbr, dist, q, aUp, qs, u, width, pLaw, invN);
+                        law.Update(c, rcvNow, nbr, dist, q, aUp, hillNow, qs, u, width, pLaw, invN);
                         if (rcvNow[c] != c && !double.IsFinite(law.D[c]))
                         {
                             bad++;
@@ -1217,6 +1331,7 @@ public static class Solver
             NFrozen = nFrozen,
             Frozen = frozen,
             UpliftEffective = u,
+            HillArea = hillArea,
             RoutingSeconds = routingSeconds,
             AccumulationSeconds = accumulationSeconds,
             IntegrationSeconds = integrationSeconds,
@@ -1256,7 +1371,7 @@ public static class Solver
         double[] width = Array.ConvertAll(graph.Area, Math.Sqrt);
         for (int c = 0; c < n; c++)
         {
-            law.Update(c, rcv, graph.Nbr, graph.Dist, q, result.DrainageArea, qs, u, width, p, invN);
+            law.Update(c, rcv, graph.Nbr, graph.Dist, q, result.DrainageArea, result.HillArea ?? result.DrainageArea, qs, u, width, p, invN);
         }
         double[] z = new double[n];
         foreach (long k in result.Order)

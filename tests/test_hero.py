@@ -105,8 +105,9 @@ def test_hero_strata_fold_like_planet(fold_run):
     """히어로 지층의 습곡 변위는 행성 1단계와 같은 규칙입니다 (docs/pipeline.md 9장 '지질 기둥').
 
     변위 = A·min(U⁺/U_max, 1)·sin φ (습곡충상대만). U 는 판이 준 융기(지각 세기 한계로
-    줄이기 전)이고 U_max 는 행성 진단의 값입니다. 맨 위 층 바닥 − 깎인 두께 − 변위는
-    템플릿마다 맨 위 층 두께(음수) 하나여야 합니다. 묶음은 float32 라 0.01 m 까지 봅니다.
+    줄이기 전)이고 U_max 는 행성 진단의 값입니다. 가장 아래 층 바닥 − 깎인 두께 − 변위는
+    템플릿마다 그 층까지의 깊이(음수) 하나여야 합니다. 맨 위의 용암층(5.4)은 따로 기웁니다.
+    묶음은 float32 라 0.01 m 까지 봅니다.
     대륙 안쪽(템플릿 0)은 퇴적층 두께가 곳마다 달라(5.3) 빼고 봅니다.
     """
     planet, hero = load_bundle(fold_run / "planet"), load_bundle(fold_run / "hero")
@@ -121,7 +122,7 @@ def test_hero_strata_fold_like_planet(fold_run):
         d = amp * np.minimum(np.maximum(uplift.astype(np.float64), 0.0) / u_max, 1.0)
         return np.where(fold, d * np.sin(hf["fold_phase"].astype(np.float64)), 0.0)
 
-    rest = hf["strata_bottom_m"][:, 0] - hf["exhumation_m"].astype(np.float64)
+    rest = hf["strata_bottom_m"][:, -1] - hf["exhumation_m"].astype(np.float64)
     for t in np.unique(tid[tid > 0]):
         r = (rest - disp(hf["uplift_tectonic_m_per_yr"]))[tid == t]
         assert r.max() - r.min() < 0.01, t

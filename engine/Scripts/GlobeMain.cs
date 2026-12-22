@@ -42,9 +42,9 @@ public partial class GlobeMain : Node3D
     public override void _Ready()
     {
         UiScale.Apply(GetWindow());
-        Globe = GetNode<GlobeView>("Globe");
-        Camera = GetNode<GlobeCamera>("Camera");
-        Hud = GetNode<GlobeHud>("Hud");
+        Globe = GetNode<GlobeView>(NodePaths.Of("Globe"));
+        Camera = GetNode<GlobeCamera>(NodePaths.Of("Camera"));
+        Hud = GetNode<GlobeHud>(NodePaths.Of("Hud"));
         Hud.CorridorRequested += EnterCorridor;
         Hud.StartRequested += EnterStart;
         Hud.HeroRequested += Camera.FlyToHero;

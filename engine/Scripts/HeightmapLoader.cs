@@ -79,6 +79,58 @@ public sealed class HeightmapLoader
     /// <summary>높이 표본 (m), 행 우선. 인덱스 = row · width + col.</summary>
     public float[] Heights { get; set; } = [];
 
+    /// <summary>충돌면에 쓰는 높이 표본 (m). <see cref="LowerUnder"/> 로 낮춘 것이 없으면 <see cref="Heights"/> 와 같습니다.</summary>
+    public float[] CollisionHeights => _collisionHeights ?? Heights;
+
+    private float[]? _collisionHeights;
+
+    /// <summary>
+    /// 사각형 rect(국소 X, Z) 안쪽 한 칸 띠의 충돌 높이를 고운 지형 fine 아래로 낮춥니다. 이 띠에서는 두 지형의 충돌면이 겹쳐
+    /// 있어, 성긴 면이 고운 면보다 높으면 플레이어가 보이는 땅보다 떠 있습니다. rect 경계 위 표본은 그대로 두므로, 밖이 더 높은
+    /// 곳에서는 경계로 가며 오르는 비탈이 남아 걸어 나갈 수 있습니다. 표본마다 둘레 한 칸 안의 가장 낮은 fine 높이보다 0.1 m
+    /// 낮게 둡니다. 화면에 그리는 높이는 바꾸지 않습니다. 충돌 조각을 만들기 전에 부릅니다.
+    /// 여러 번 부르면 부른 지형 모두의 아래로 낮춥니다. 반환: 낮춘 표본 수.
+    /// </summary>
+    public int LowerUnder(HeightmapLoader fine, Rect2 rect)
+    {
+        if (!IsValid() || !fine.IsValid() || !rect.HasArea())
+        {
+            return 0;
+        }
+        bool[] inside = RectMask(rect);
+        bool[] deep = RectMask(rect.Grow(-SpacingM));
+        float[] lowered = (float[])CollisionHeights.Clone();
+        int count = 0;
+        for (int i = 0; i < lowered.Length; i++)
+        {
+            if (!inside[i] || deep[i])
+            {
+                continue;
+            }
+            Vector3 p = SamplePosition(i);
+            int col0 = Math.Max(Mathf.FloorToInt((p.X - SpacingM - fine.Origin.X) / fine.SpacingM), 0);
+            int col1 = Math.Min(Mathf.CeilToInt((p.X + SpacingM - fine.Origin.X) / fine.SpacingM), fine.Width - 1);
+            int row0 = Math.Max(Mathf.FloorToInt((p.Z - SpacingM - fine.Origin.Z) / fine.SpacingM), 0);
+            int row1 = Math.Min(Mathf.CeilToInt((p.Z + SpacingM - fine.Origin.Z) / fine.SpacingM), fine.Height - 1);
+            float low = float.PositiveInfinity;
+            for (int row = row0; row <= row1; row++)
+            {
+                for (int col = col0; col <= col1; col++)
+                {
+                    low = Math.Min(low, fine.Heights[(row * fine.Width) + col]);
+                }
+            }
+            float y = low + fine.Origin.Y - Origin.Y - 0.1f;
+            if (y < lowered[i])
+            {
+                lowered[i] = y;
+                count++;
+            }
+        }
+        _collisionHeights = lowered;
+        return count;
+    }
+
     /// <summary>.json 내용 전체.</summary>
     public OrderedDictionary<string, object?> Meta { get; private set; } = new();
 
@@ -571,7 +623,7 @@ public sealed class HeightmapLoader
             if (float.IsNaN(tile[0]))
             {
                 // 조각의 첫 표본은 비울 수 없습니다 (HoleValue). 둘레 표본이 비어 있으면 이 표본에 닿은 삼각형도 빠집니다.
-                tile[0] = Heights[(row0 * Width) + col0];
+                tile[0] = CollisionHeights[(row0 * Width) + col0];
             }
             tiles.Add(new ShapeTile(size, tile, TileTransform(col0, row0, size, size)));
         }
@@ -611,14 +663,14 @@ public sealed class HeightmapLoader
         return new Transform3D(Basis.FromScale(new Vector3(SpacingM, 1.0f, SpacingM)), c);
     }
 
-    /// <summary>충돌용 높이 (hole 안쪽 표본은 비움, 0번 표본은 빼고). hole 이 없으면 Heights 그대로.</summary>
+    /// <summary>충돌용 높이 (hole 안쪽 표본은 비움, 0번 표본은 빼고). hole 이 없으면 CollisionHeights 그대로.</summary>
     private float[] ShapeHeights(Rect2 hole)
     {
         if (!hole.HasArea())
         {
-            return Heights;
+            return CollisionHeights;
         }
-        float[] data = (float[])Heights.Clone();
+        float[] data = (float[])CollisionHeights.Clone();
         bool[] inner = RectMask(hole);
         for (int i = 1; i < data.Length; i++)
         {
@@ -770,7 +822,7 @@ public sealed class HeightmapLoader
             {
                 continue;
             }
-            List<Vector3> t = [SamplePosition(a), SamplePosition(b), SamplePosition(c)];
+            List<Vector3> t = [CollisionPosition(a), CollisionPosition(b), CollisionPosition(c)];
             if (!cleared.Contains(tri))
             {
                 faces.AddRange(t);
@@ -954,6 +1006,10 @@ public sealed class HeightmapLoader
     public Vector3 SamplePosition(int i) =>
         Origin + new Vector3((i % Width) * SpacingM, Heights[i], (i / Width) * SpacingM);
 
+    // 표본 i 의 충돌면 위 국소 좌표 (m).
+    private Vector3 CollisionPosition(int i) =>
+        Origin + new Vector3((i % Width) * SpacingM, CollisionHeights[i], (i / Width) * SpacingM);
+
     /// <summary>타일 가운데의 국소 좌표 (y 는 그 자리 높이, m).</summary>
     public Vector3 Center()
     {
@@ -963,7 +1019,12 @@ public sealed class HeightmapLoader
     }
 
     /// <summary>국소 좌표 (x, z) 의 높이를 쌍선형 보간으로 구합니다 (m). 타일 밖이면 NaN.</summary>
-    public float HeightAt(Vector3 localPos)
+    public float HeightAt(Vector3 localPos) => Interpolate(Heights, localPos);
+
+    /// <summary>국소 좌표 (x, z) 의 충돌면 높이 (m, <see cref="CollisionHeights"/>). 타일 밖이면 NaN.</summary>
+    public float CollisionHeightAt(Vector3 localPos) => Interpolate(CollisionHeights, localPos);
+
+    private float Interpolate(float[] h, Vector3 localPos)
     {
         if (!IsValid())
         {
@@ -980,8 +1041,8 @@ public sealed class HeightmapLoader
         double tx = fx - col;
         double tz = fz - row;
         int i = (row * Width) + col;
-        double north = Mathf.Lerp(Heights[i], Heights[i + 1], tx);
-        double south = Mathf.Lerp(Heights[i + Width], Heights[i + Width + 1], tx);
+        double north = Mathf.Lerp(h[i], h[i + 1], tx);
+        double south = Mathf.Lerp(h[i + Width], h[i + Width + 1], tx);
         return (float)(Origin.Y + Mathf.Lerp(north, south, tz));
     }
 

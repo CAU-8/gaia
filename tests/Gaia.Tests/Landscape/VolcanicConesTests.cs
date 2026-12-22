@@ -44,6 +44,15 @@ public sealed class VolcanicConesTests
         Assert.Equal(b, d + (a * Math.Pow(d, 1.7)), 9);
     }
 
+    // 밑면이 변에 잘릴 화산은 안쪽으로 옮기고, 넉넉히 안에 있는 화산은 그대로 둡니다. 유역이 화산보다 작으면 한가운데에 둡니다.
+    [Theory]
+    [InlineData(14_800.0, 3_300.0, 16_000.0, 11_700.0)]
+    [InlineData(-14_800.0, 3_300.0, 16_000.0, -11_700.0)]
+    [InlineData(5_000.0, 3_300.0, 16_000.0, 5_000.0)]
+    [InlineData(2_000.0, 3_300.0, 3_200.0, 0.0)]
+    public void VolcanoesStayAwayFromTheEdge(double v, double radius, double half, double expected) =>
+        Assert.Equal(expected, VolcanicCones.AwayFromEdge(v, radius, half), 9);
+
     [Fact]
     public void LavaFillsValleysAndKeepsTheVolume()
     {

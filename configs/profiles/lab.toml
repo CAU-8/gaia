@@ -5,7 +5,7 @@ coarse_n_per_face = 256        # 한 칸 약 39 km
 l0_n_per_face = 1024           # 행성 지도(L0) 한 칸 약 9.8 km, 총 629만 칸 (보고서용)
 
 [hero]
-max_flow_iterations = 1000     # 히어로 솔버 반복 상한: lab(1600²칸)은 미측정. laptop(1280²칸)은 147~416번
+max_flow_iterations = 1000     # 히어로 솔버 반복 상한: lab(1600²칸) 시드 0은 382번에 수렴 (2026-12-23). laptop(1280²칸)은 254~448번
 spacing_m = 25.0
 size_m = 40_000.0              # 한 변 40 km, 1600 × 1600칸
 

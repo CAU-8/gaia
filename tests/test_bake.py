@@ -219,7 +219,8 @@ def test_dug_entrances_open_outside_and_carry_water_from_a_sinkhole(cave_run, ca
     caves = man["caves"]
     dug, closed = caves["n_entrances_dug"], caves["n_unopened_entrances"]
     no_passage = caves["n_entrances_without_passage"]
-    assert caves["n_entrances"] > 0
+    # 입구 목록에는 걸어 들어갈 수 있는 입구만 적습니다 (HeroVolume.OpensToWalker).
+    assert 0 < caves["n_entrances"] <= caves["n_walk_in_entrances"]
     assert dug > 0 and dug + closed + no_passage == caves["n_entrance_candidates"]
     # 통로는 싱크홀에서 시작하므로, 통로가 있으면 싱크홀도 있습니다.
     assert caves["n_sinkholes"] > 0 and caves["passage_km"] > 0

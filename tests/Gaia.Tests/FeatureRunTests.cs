@@ -22,8 +22,7 @@ public sealed class FeatureRun
 {
     /// <summary>
     /// tiny 프로필에 덮어쓰는 설정. 기본 tiny 시드 0 히어로 유역에는 석회암 위를 흐르는 작은 강이 없습니다.
-    /// 시드 0~70 가운데 땅속으로 사라지는 개울이 생기는 시드는 20(1곳)과 30(5곳)입니다(2026-12-23). 시드 30 에는 동굴 방이 없고
-    /// 넘치지 못하는 호수 하나의 물수지가 4.6% 어긋나(docs/pipeline.md 14장) 시드 20 을 씁니다.
+    /// 시드 0~70 가운데 땅속으로 사라지는 개울이 생기는 시드는 20(1곳)과 30(5곳)입니다(2026-12-23). 시드 30 에는 동굴 방이 없어 시드 20 을 씁니다.
     /// </summary>
     public static readonly (string Key, object Value)[] Overrides =
     [
@@ -44,11 +43,15 @@ public sealed class FeatureRun
 
     public FeatureRun()
     {
-        Cfg = Config.LoadConfig("earth", "tiny").WithOverrides(Overrides.Select(o => new KeyValuePair<string, object?>(o.Key, o.Value)));
+        Cfg = ConfigFor(20L);
         Planet = Pipeline.GeneratePlanet(Cfg, null);
         Hero = Pipeline.GenerateHero(Cfg, Planet, null);
         Volume = new HeroVolume(Hero, Cfg);
     }
+
+    /// <summary>시드만 바꾼 이 시험의 설정.</summary>
+    public static Config ConfigFor(long seed) => Config.LoadConfig("earth", "tiny").WithOverrides(
+        Overrides.Select(o => new KeyValuePair<string, object?>(o.Key, o.Key == "planet.seed" ? seed : o.Value)));
 
     public Config Cfg { get; }
 
@@ -102,15 +105,30 @@ public sealed class FeatureRunTests(FeatureRun run) : IClassFixture<FeatureRun>
     }
 
     [Fact]
-    public void ClosedLakesOnThePlanetEvaporateNoMoreWaterThanFlowsIn()
+    public void ClosedLakesOnThePlanetEvaporateNoMoreWaterThanFlowsIn() => CheckClosedLakes(run.Planet);
+
+    /// <summary>
+    /// 넘친 물이 가는 호수를 물수지와 최종 물길이 다르게 고르면 들어온 물보다 많이 증발시키는 호수가 생깁니다. 시드 30 에서 4.6% 어긋났습니다.
+    /// </summary>
+    [Theory]
+    [InlineData(1L)]
+    [InlineData(4L)]
+    [InlineData(9L)]
+    [InlineData(15L)]
+    [InlineData(30L)]
+    [InlineData(1030L)]
+    public void ClosedLakesStayWithinTheirInflowForOtherSeeds(long seed) =>
+        CheckClosedLakes(Pipeline.GeneratePlanet(FeatureRun.ConfigFor(seed), null));
+
+    private static void CheckClosedLakes(PlanetState planet)
     {
-        OrderedDictionary<string, object?> hollows = Stage(run.Planet.Diag, "hollows");
+        OrderedDictionary<string, object?> hollows = Stage(planet.Diag, "hollows");
         long nClosed = (long)hollows["n_closed_lakes"]!;
         Assert.True(nClosed > 0, "덮어쓴 설정으로도 행성에 넘치지 못하는 호수가 생기지 않았습니다. 이 시험이 기능을 보지 못합니다");
         Assert.True((long)hollows["n_dry_basins"]! > 0, "덮어쓴 설정으로도 행성에 마른 분지가 생기지 않았습니다");
 
-        CellGraph g = run.Planet.Graph;
-        FieldSet f = run.Planet.Fields;
+        CellGraph g = planet.Graph;
+        FieldSet f = planet.Fields;
         int n = g.NCells;
         bool[] closed = f.Get<bool>("lake_closed");
         bool[] isLake = f.Get<bool>("is_lake");

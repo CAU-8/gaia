@@ -33,9 +33,19 @@ def test_steady_fields(bundle, request):
     # 물길이나 지나는 물·흙의 양이 바뀐 칸, 골짜기 바닥(7.8)에 걸친 칸, 바다로 물이 나가지 못하는
     # 분지(7.9)의 칸뿐입니다. 골짜기 바닥의 넓이는 히어로 유역을 지나는 강의 크기를 따라가므로
     # 빼고 셉니다. tiny 시드 0 은 큰 강 위에 놓여 폭 2.6 km 의 바닥이 유역의 절반을 덮습니다.
+    # 빙하기에 얼음이 덮였던 칸(7.10)도 얼음이 깎아 강의 정상상태가 아니므로 빼고 셉니다.
+    # 거기서 물이 흘러가는 아래쪽 칸도 지나는 흙의 양이 바뀌므로 함께 뺍니다.
     level = request.node.callspec.id
     floor = bundle.diag["stages"].get("valley_floor") or {}
-    rest = bundle["not_steady"].mean() - floor.get("n_floor_cells", 0) / bundle.graph.n_cells
+    left = bundle["not_steady"].copy()
+    if (bundle.diag["stages"].get("glacial_valleys") or {}).get("applied"):
+        iced = bundle["glaciated"] > 0
+        n_iced = -1
+        while iced.sum() != n_iced:
+            n_iced = iced.sum()
+            iced[bundle["receiver"][iced]] = True
+        left &= ~iced
+    rest = left.mean() - floor.get("n_floor_cells", 0) / bundle.graph.n_cells
     assert rest < {"planet": 0.2, "hero": 0.2, "flat_hero": 0.15}[level]
 
 

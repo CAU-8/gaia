@@ -181,7 +181,7 @@ public static class Corridor
     // 경사 등급의 경계 [m/m]: 완만(약 6° 아래), 보통(약 19° 아래), 가파름(약 33° 아래), 매우 가파름.
     private static readonly double[] SlopeClassEdges = [0.1, 0.35, 0.65];
     private const int ScoreClasses = 4;          // 고루 섞인 정도를 잴 때 '충분히 다양함'으로 보는 종류 수
-    private const double EnoughEntrances = 3.0;  // 통로에 닿는 동굴 입구가 이만큼이면 동굴 항의 입구 몫이 가득 참
+    private const double EnoughEntrances = 3.0;  // 걸어 들어갈 수 있는 동굴 입구가 이만큼이면 동굴 항의 입구 몫이 가득 참
     private const double EnoughRoomWidthM = 60.0;  // 회랑 안의 가장 넓은 동굴 방이 이만큼이면 방 몫이 가득 참
     private const double EnoughPassagePerLength = 1.0;  // 회랑 안의 동굴 통로 길이가 회랑 길이의 이 배수이면 통로 몫이 가득 참
     private const double RockShareMin = 0.02;    // 암석 종류 수를 셀 때 넓이 몫의 아래 한계
@@ -258,7 +258,7 @@ public static class Corridor
     /// 여러 항목을 더하는 이유: 동굴 입구 수만으로 고르면 회랑이 석회암 언덕 한가운데에 놓여, 6 km 를 걸어도
     /// 암석 한 종류와 같은 모양의 비탈만 보입니다. passageM (N,) 은 칸마다 그 칸을 지나는 동굴 통로의 길이 [m]
     /// (HeroVolume.PassageM)이고, 주지 않으면 동굴 층이 있는 칸마다 칸 간격만큼의 통로가 있다고 봅니다.
-    /// openEntrance (N,) 는 지표에서 동굴로 들어갈 수 있는 칸(입구 굴을 판 칸과 싱크홀 칸)이고,
+    /// openEntrance (N,) 는 걸어서 동굴로 들어갈 수 있는 입구가 있는 칸(HeroVolume.WalkInCells)이고,
     /// 주지 않으면 히어로 묶음의 입구 후보 칸(cave_entrance)을 모두 입구로 셉니다.
     /// extraAnchors 는 강이 아니어도 후보의 시작점으로 넣을 칸(용암 동굴의 어귀와 천창)입니다. 화산 비탈에는 강이 거의 없어, 강 칸만
     /// 후보로 두면 회랑이 용암 동굴을 비켜 갑니다.
@@ -586,7 +586,7 @@ public static class Corridor
                 long[] rocks, long[] slopes, double passage, long nCells, long nRiverSlices, long nLake, double room) = evals[e];
             double rockDiv = Evenness(rocks);
             double slopeDiv = Evenness(slopes);
-            // 동굴 항목: 지표에서 들어갈 수 있는 곳의 수와, 회랑 안 통로 길이를 회랑 길이와 비교한 값을 반씩 봅니다.
+            // 동굴 항목: 걸어 들어갈 수 있는 입구의 수와, 회랑 안 통로 길이를 회랑 길이와 비교한 값을 반씩 봅니다.
             double caves = (0.5 * Math.Min(nEnt / EnoughEntrances, 1.0)) + (0.5 * Math.Min(passage / (EnoughPassagePerLength * l), 1.0));
             // 방 항목: 회랑 안쪽에 가운데가 든 가장 넓은 동굴 방의 폭. 큰 방도 호수처럼 유역에 드뭅니다.
             double roomPart = Math.Min(room / EnoughRoomWidthM, 1.0);
@@ -687,21 +687,6 @@ public static class Corridor
     // 폭이 EnoughRoomWidthM 이상인 방이 있는 칸. 큰 방은 강에서 먼 산속에도 있어, 강 칸만 후보의 시작점으로 두면 놓칩니다.
     private static int[] BigRoomCells(double[] roomWidth) =>
         Enumerable.Range(0, roomWidth.Length).Where(c => roomWidth[c] >= EnoughRoomWidthM).ToArray();
-
-    /// <summary>
-    /// 입구 굴 e 가 땅 밖으로 열리는지 봅니다. 축을 따라 1 m 마다 지표를 읽어, 지표가 굴의 천장보다 낮은 곳이 있으면 열린 입구입니다.
-    /// 칸이 굵으면(tiny 프로필 100 m) 강둑의 샘 굴이 땅에 덮인 채 끝나기도 합니다. 그런 굴을 입구로 적으면 엔진에서 갈 수 없는 곳을 안내합니다.
-    /// </summary>
-    private static bool ReachesGround(HeroVolume vol, int e)
-    {
-        double[] a = vol.CapA[(e * 3)..((e * 3) + 3)];
-        double[] b = vol.CapB[(e * 3)..((e * 3) + 3)];
-        int n = Math.Max((int)Math.Ceiling(Math.Sqrt(((b[0] - a[0]) * (b[0] - a[0])) + ((b[1] - a[1]) * (b[1] - a[1])))), 1);
-        double[] At(int k) => Enumerable.Range(0, n + 1).Select(i => a[k] + ((b[k] - a[k]) * i / n)).ToArray();
-        double[] ground = vol.SurfaceHeight(At(0), At(1));
-        double[] axis = At(2);
-        return Enumerable.Range(0, n + 1).Any(i => ground[i] < axis[i] + vol.CapR[e]);
-    }
 
     /// <summary>
     /// 동굴 메시의 칸 [m]: 설정 profile.corridor.cave_voxel_m. 가는 통로는 폭이 2.4 m 라 땅의 높이맵보다 촘촘해야 토막 나지 않습니다.
@@ -952,20 +937,14 @@ public static class Corridor
                 + "아래에 샘까지 이어지는 동굴 층이 없어 싱크홀과 통로를 두지 않았습니다 (지표에서만 개울이 사라짐)");
         }
         t = Stopwatch.GetTimestamp();
-        // 지표에서 동굴로 들어갈 수 있는 칸: 입구 굴을 판 칸과 싱크홀 칸.
-        bool[] openings = new bool[vol.EntranceOpen.Length];
-        for (int c = 0; c < openings.Length; c++)
-        {
-            openings[c] = vol.EntranceOpen[c] || vol.SinkOpen[c];
-        }
         double[] roomWidth = vol.RoomWidthMap();
-        Choice cor = ChooseCorridor(heroState, cfg, vol.PassageM, openings, [.. vol.LavaOpeningCells, .. BigRoomCells(roomWidth)], roomWidth);
+        Choice cor = ChooseCorridor(heroState, cfg, vol.PassageM, vol.WalkInCells, [.. vol.LavaOpeningCells, .. BigRoomCells(roomWidth)], roomWidth);
         (double XMin, double XMax, double YMin, double YMax) rect = cor.Rect;
         sec["choose"] = Seconds(t);
         string apex = cor.ApexKind switch { "fan" => "선상지 꼭짓점", "river" => "출구 쪽 큰 강", _ => cor.ApexKind };
         double lakeHa = cor.NLakeCells * heroState.Graph.Spacing * heroState.Graph.Spacing / 1.0e4;
         log?.Invoke($"[굽기] 회랑: {LogText.Axis(cor.Axis)} 방향으로 긴 {cor.LengthM:F0} × {cor.WidthM:F0} m, 시작 칸 {cor.StartCell} (본류 기준점: {apex}), "
-            + $"동굴 입구와 싱크홀 {LogText.N(cor.NEntranceCells)}곳, 지표 암석 {cor.NRocks}종, 호수 {lakeHa:F1} ha, 점수 {cor.Score:F2}");
+            + $"걸어 들어갈 수 있는 동굴 입구 {LogText.N(cor.NEntranceCells)}곳, 지표 암석 {cor.NRocks}종, 호수 {lakeHa:F1} ha, 점수 {cor.Score:F2}");
         if (cor.LengthM != askedLength || cor.WidthM != askedWidth)
         {
             log?.Invoke($"[굽기] 설정한 회랑 크기를 줄였습니다: {LogText.Num(askedLength)} × {LogText.Num(askedWidth)} m → "
@@ -1097,11 +1076,11 @@ public static class Corridor
         // --- 입구 위치 (엔진 좌표)
         var entIn = new List<object?>();
         var entOut = new List<object?>();
-        foreach (int e in vol.EntranceCapsules.Concat(vol.LavaMouthCapsules))
+        foreach (int e in vol.WalkInCapsules)
         {
             double mx = 0.5 * (vol.CapA[e * 3] + vol.CapB[e * 3]);
             double my = 0.5 * (vol.CapA[(e * 3) + 1] + vol.CapB[(e * 3) + 1]);
-            if (mx >= rect.XMin && mx <= rect.XMax && my >= rect.YMin && my <= rect.YMax && ReachesGround(vol, e))
+            if (mx >= rect.XMin && mx <= rect.XMax && my >= rect.YMin && my <= rect.YMax)
             {
                 double[] ai = frame.ToEngine(vol.CapA[(e * 3)..((e * 3) + 3)]);
                 double[] bo = frame.ToEngine(vol.CapB[(e * 3)..((e * 3) + 3)]);
@@ -1169,6 +1148,7 @@ public static class Corridor
         caves["n_unopened_entrances"] = vol.NUnopened;
         caves["n_entrances_without_passage"] = vol.NNoPassage;
         // 입구 굴: 산비탈 밖으로 열리는 입구 후보에 판 굴. 강둑의 샘 구멍(n_bank_springs)은 따로 셉니다.
+        caves["n_walk_in_entrances"] = (long)vol.WalkInCapsules.Length;
         caves["n_entrances_dug"] = (long)(vol.EntranceCapsules.Length - vol.NBankSprings);
         caves["n_entrances"] = (long)entIn.Count;
         caves["n_sinkholes"] = (long)vol.Network.Sinks.Length;

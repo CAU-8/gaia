@@ -36,7 +36,8 @@ KIND_TEXT = {
 }
 
 CLIMATE_FORCED = (
-    "생성기의 강수는 위도 띠마다 정해 둔 식(climate.p_* 설정)에 무작위 흔들림을 곱한 값입니다. "
+    "생성기의 강수는 위도 띠의 식(climate.p_*)에 바람이 실어 온 물기(moisture.*)와 무작위 흔들림을 "
+    "곱한 값이고, 설정을 지구 강수에 맞춰 골랐습니다. "
     "그래서 지구와 닮았는지가 아니라, 기후 설정을 지구에 맞게 골랐는지를 봅니다."
 )
 
@@ -798,7 +799,7 @@ def _river_rows(
             note=(
                 "생성 쪽은 물길을 따라 내려가 끝나는 칸이 바다가 아닌 땅을 셉니다. 지구 쪽은 "
                 "RiverATLAS 끝 구간의 ENDORHEIC 표시와 상류 넓이로 셉니다. 생성 쪽의 넓이는 설정 "
-                "inland_basins.reach_myr 와 climate.p_base_m_per_yr 가 거의 정합니다."
+                "inland_basins.reach_myr 와 강수 설정(climate.*, moisture.*)이 거의 정합니다."
             )
             + (" 생성 값이 0 이라 배수 점수를 낼 수 없습니다." if g <= 0 else ""),
         )

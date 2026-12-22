@@ -93,7 +93,13 @@ public static class VolcanicCones
     private const long StreamRough = 9111;
     private const long StreamTube = 9112;
 
-    /// <summary>히어로 유역에 걸치는 화산을 행성 지도에서 찾습니다. 밑면이 유역에 닿으면 가운데가 밖에 있어도 넣습니다.</summary>
+    /// <summary>화산의 밑면과 유역의 변 사이에 두는 거리 [m]. 그 사이로 비탈에서 내려온 물이 안쪽으로 돌아 나갑니다 (가정).</summary>
+    public const double EdgeMarginM = 1_000.0;
+
+    /// <summary>
+    /// 히어로 유역 안에 있는 화산을 행성 지도에서 찾습니다. 밑면이 유역의 변에 잘리는 화산은 <see cref="AwayFromEdge"/> 로 안쪽에 옮깁니다.
+    /// 가운데가 유역 밖에 있는 화산은 넣지 않습니다.
+    /// </summary>
     public static List<SiteVolcano> InHero(PlanetState planet, Hero.HeroSite site, Config cfg)
     {
         var o = new List<SiteVolcano>();
@@ -107,9 +113,8 @@ public static class VolcanicCones
         double radius = cfg.F("planet.radius_m");
         byte[] count = planet.Fields.Get<byte>("volcano_count");
         double[] pos = planet.Graph.Pos;
-        // 가장 큰 화산의 밑면 반지름과 칸 하나를 더한 거리보다 먼 칸은 보지 않습니다.
-        (_, double rMax) = Volcanoes.SizeFromVolume(st.ConeVolumeM3 * Volcanoes.VolumeMaxRatio, st.ShieldHeightRatio, shield: true);
-        double cos = Math.Cos(Math.Min(((half * Math.Sqrt(2.0)) + rMax + planet.Graph.Spacing) / radius, 1.5));
+        // 유역의 모서리에서 칸 하나보다 먼 칸은 보지 않습니다.
+        double cos = Math.Cos(Math.Min(((half * Math.Sqrt(2.0)) + planet.Graph.Spacing) / radius, 1.5));
         for (int c = 0; c < planet.Graph.NCells; c++)
         {
             if (count[c] == 0
@@ -120,15 +125,24 @@ public static class VolcanicCones
             foreach (Volcano v in Volcanoes.InCell(planet.Graph, planet.Fields, c, st, cfg.I("planet.seed")))
             {
                 (double x, double y) = Hero.Domain.UnitToLocal(site, v.Unit, radius);
-                double ox = Math.Max(Math.Abs(x) - half, 0.0);
-                double oy = Math.Max(Math.Abs(y) - half, 0.0);
-                if ((ox * ox) + (oy * oy) < v.BaseRadiusM * v.BaseRadiusM)
+                if (Math.Abs(x) < half && Math.Abs(y) < half)
                 {
-                    o.Add(new SiteVolcano(v, x, y));
+                    o.Add(new SiteVolcano(v, AwayFromEdge(x, v.BaseRadiusM, half), AwayFromEdge(y, v.BaseRadiusM, half)));
                 }
             }
         }
         return o;
+    }
+
+    /// <summary>
+    /// 화산 가운데의 좌표 v [m] 를 밑면이 유역의 변에 닿지 않는 자리로 옮깁니다. half: 유역 한 변의 절반 [m]. 변에 잘린 화산을 그대로 두면
+    /// 비탈의 물이 지도 밖으로 나가지 못하고 변을 따라 흐릅니다. 행성 지도의 한 칸(약 20 km) 안에서 화산의 자리는 무작위로 정한 값이므로,
+    /// 몇 km 옮겨도 행성 지도와 어긋나지 않습니다. 예: half 16 km, 밑면 반지름 3.3 km 이면 가운데는 변에서 4.3 km 넘게 떨어집니다.
+    /// </summary>
+    public static double AwayFromEdge(double v, double baseRadiusM, double half)
+    {
+        double limit = Math.Max(half - baseRadiusM - EdgeMarginM, 0.0);
+        return Math.Clamp(v, -limit, limit);
     }
 
     /// <summary>

@@ -14,6 +14,8 @@ public sealed class SolverParallelTests
         [
             new KeyValuePair<string, object?>("planet.seed", 421L),
             new KeyValuePair<string, object?>("landscape.max_flow_iterations", 12L),
+            // 비탈의 넓이를 이웃에 나눠 보내는 동안에는 거의 모든 칸이 바뀌어 증분 계산을 쓰지 않습니다. 나누지 않게 하고 봅니다.
+            new KeyValuePair<string, object?>("landscape.hillslope_diffusivity_m2_per_yr", 0.0),
         ]);
         CellGraph graph = Graph.FlatGraph(64, 64, 1000.0);
         bool[] outlets = graph.BoundaryMask();
@@ -60,6 +62,8 @@ public sealed class SolverParallelTests
         [
             new KeyValuePair<string, object?>("planet.seed", 421L),
             new KeyValuePair<string, object?>("landscape.max_flow_iterations", 12L),
+            // 비탈의 넓이를 나눠 보내지 않게 해, 처음 몇 반복부터 증분 계산을 씁니다.
+            new KeyValuePair<string, object?>("landscape.hillslope_diffusivity_m2_per_yr", 0.0),
         ]);
         const int Side = 64;
         CellGraph graph = Graph.FlatGraph(Side, Side, 1000.0);
@@ -89,6 +93,22 @@ public sealed class SolverParallelTests
         {
             Parallelism.Configure(null);
         }
+    }
+
+    /// <summary>비탈의 넓이를 나눠 보내며 멎을 때까지 돌려도, 바뀐 칸만 다시 셈한 결과가 전부 다시 셈한 결과와 비트까지 같습니다.</summary>
+    [Fact]
+    public void SpreadHillAreaGivesTheSameAnswerIncrementally()
+    {
+        // 멈추는 문턱을 아주 작게 두어, 넓이가 멎고 증분 계산이 시작된 뒤까지 돌립니다.
+        Config cfg = Config.LoadConfig("earth", "tiny").WithOverrides([new KeyValuePair<string, object?>("landscape.stop_dz_m", 1.0e-9)]);
+        CellGraph graph = Graph.FlatGraph(96, 96, 25.0, 1.0, 7);
+        bool[] outlets = graph.BoundaryMask();
+        SolverResult legacy = Solver.SolveSteadyState(graph, outlets, [0.0], [0.0001], [0.5], null, cfg, maxIter: 700, useIncremental: false);
+        SolverResult incremental = Solver.SolveSteadyState(
+            graph, outlets, [0.0], [0.0001], [0.5], null, cfg, maxIter: 700, useIncremental: true, verifyIncremental: true);
+        Assert.Contains(incremental.History, row => Equals(row["incremental"], true));
+        Assert.Equal(legacy.Z, incremental.Z);
+        Assert.Equal(legacy.HillArea, incremental.HillArea);
     }
 
     [Fact]

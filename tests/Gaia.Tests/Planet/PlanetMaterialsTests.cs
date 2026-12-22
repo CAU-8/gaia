@@ -107,7 +107,7 @@ public sealed class PlanetMaterialsTests
         {
             axis.Add(v.GetDouble());
         }
-        Config cfg = Config.LoadConfig("earth", "tiny", [new("planet.axis", axis), new("climate.p_base_m_per_yr", PlanetGolden.PythonBaseRain)]);
+        Config cfg = Config.LoadConfig("earth", "tiny", [new("planet.axis", axis), .. PlanetGolden.PythonRain]);
         double[] z = g.In("z").AsDouble();
         double volume = g.In("water_volume").ScalarDouble();
         double probe = g.In("h_probe").ScalarDouble();
@@ -135,7 +135,7 @@ public sealed class PlanetMaterialsTests
         CellGraph fl = Graph.FlatGraph(
             gm.GetProperty("ny").GetInt32(), gm.GetProperty("nx").GetInt32(), gm.GetProperty("dx").GetDouble(),
             gm.GetProperty("jitter").GetDouble(), gm.GetProperty("seed").GetInt64(), (origin[0].GetDouble(), origin[1].GetDouble()));
-        Config cfg = Config.LoadConfig("earth", "tiny", [new("climate.p_base_m_per_yr", PlanetGolden.PythonBaseRain)]);
+        Config cfg = Config.LoadConfig("earth", "tiny", PlanetGolden.PythonRain);
         double lat = g.Meta.GetProperty("lat_deg").GetDouble();
         FieldSet ff = PlanetGolden.Fields(g, "in.ff.", PlanetGolden.Strings(g.Meta.GetProperty("field_order")));
 

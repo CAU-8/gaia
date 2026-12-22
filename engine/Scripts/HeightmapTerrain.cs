@@ -310,13 +310,13 @@ public partial class HeightmapTerrain : Node3D
     /// <summary>지형이 보이는지 (메시만 숨기고 충돌은 남깁니다).</summary>
     public void SetMeshVisible(bool on)
     {
-        if (GetNodeOrNull("Mesh") is Node3D mesh)
+        if (GetNodeOrNull(NodePaths.Of("Mesh")) is Node3D mesh)
         {
             mesh.Visible = on;
         }
     }
 
-    public bool IsMeshVisible() => GetNodeOrNull("Mesh") is Node3D mesh && mesh.Visible;
+    public bool IsMeshVisible() => GetNodeOrNull(NodePaths.Of("Mesh")) is Node3D mesh && mesh.Visible;
 
     /// <summary>지형 메시를 가장 고운 목록으로 그릴 때의 삼각형 수 (치마 포함). 메시가 없으면 0.</summary>
     public long MeshTriangles() => _built.TryGetValue(UsedStem, out Built? b) ? b.Triangles : 0;
@@ -326,7 +326,8 @@ public partial class HeightmapTerrain : Node3D
 
     /// <summary>
     /// 이 지형의 충돌면이 localPos (국소 x, z) 에 남아 있으면 그 높이, 비워 두었으면 NaN. <see cref="CollisionHole"/> 안쪽의 겹침 띠에서는
-    /// 고운 지형 위에 이 지형의 성긴 면이 겹쳐 있어, 플레이어는 둘 가운데 높은 면에 섭니다.
+    /// 고운 지형과 이 지형의 성긴 면이 겹쳐 있어, 플레이어는 둘 가운데 높은 면에 섭니다. 성긴 면은 고운 지형 아래로 낮춰
+    /// 두므로(<see cref="HeightmapLoader.LowerUnder"/>) 경계 가까이에서만 더 높을 수 있습니다.
     /// </summary>
     public float CollisionHeightAt(Vector3 localPos)
     {
@@ -353,7 +354,7 @@ public partial class HeightmapTerrain : Node3D
                 return float.NaN;
             }
         }
-        return hm.HeightAt(localPos);
+        return hm.CollisionHeightAt(localPos);
     }
 
     /// <summary>지형 가운데 지면 위 clearanceM 높이의 전역 좌표. 플레이어를 세울 때 씁니다.</summary>
@@ -444,7 +445,7 @@ public partial class HeightmapTerrain : Node3D
     /// </summary>
     private void ApplyHoles()
     {
-        if (GetNodeOrNull<StaticBody3D>("Body") is not StaticBody3D body || !_built.TryGetValue(UsedStem, out Built? built))
+        if (GetNodeOrNull<StaticBody3D>(NodePaths.Of("Body")) is not StaticBody3D body || !_built.TryGetValue(UsedStem, out Built? built))
         {
             return;
         }
@@ -462,7 +463,7 @@ public partial class HeightmapTerrain : Node3D
         for (int i = 0; i < built.Shapes.Length; i++)
         {
             Shape3D want = holes is not null && holes.Tiles.TryGetValue(i, out HeightMapShape3D? open) ? open : built.Shapes[i];
-            if (body.GetNodeOrNull<CollisionShape3D>($"Shape{i}") is CollisionShape3D node && node.Shape != want)
+            if (body.GetNodeOrNull<CollisionShape3D>(NodePaths.Of($"Shape{i}")) is CollisionShape3D node && node.Shape != want)
             {
                 node.Shape = want;
             }
@@ -498,7 +499,7 @@ public partial class HeightmapTerrain : Node3D
     /// <summary>body 아래 name 이라는 충돌 모양 노드를 shape 로 맞춥니다 (null 이면 노드를 뗌).</summary>
     private static void SetChildShape(StaticBody3D body, string name, Shape3D? shape)
     {
-        CollisionShape3D? node = body.GetNodeOrNull<CollisionShape3D>(name);
+        CollisionShape3D? node = body.GetNodeOrNull<CollisionShape3D>(NodePaths.Of(name));
         if (shape is null)
         {
             if (node is not null)

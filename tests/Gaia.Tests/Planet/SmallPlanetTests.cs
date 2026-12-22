@@ -212,7 +212,7 @@ public sealed class SmallPlanetTests
         FieldSet f = planet.Fields;
         long[] rcv = f.Get<long>("receiver");
         double[] law = Gaia.Metrics.Drainage.LawSlopeFromFields(
-            planet.Graph, rcv, f.GetFloat64("discharge_m3_per_yr"), f.GetFloat64("drainage_area_m2"),
+            planet.Graph, rcv, f.GetFloat64("discharge_m3_per_yr"), f.GetFloat64("drainage_area_m2"), f.GetFloat64("drainage_area_m2"),
             f.GetFloat64("sediment_flux_m3_per_yr"), f.GetFloat64("uplift_m_per_yr"), f.GetFloat64("k_s"), f.GetFloat64("s_crit"), cfg);
         bool[] ocean = f.Get<bool>("is_ocean");
         bool[] notSteady = f.Get<bool>("not_steady");

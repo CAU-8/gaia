@@ -52,7 +52,7 @@ public partial class Perf : Node
         }),
     ];
 
-    private static DirectionalLight3D Sun(Main main) => main.GetNode<DirectionalLight3D>("Sun");
+    private static DirectionalLight3D Sun(Main main) => main.GetNode<DirectionalLight3D>(NodePaths.Of("Sun"));
 
     /// <summary>설정마다 재기 전에 장면을 처음 상태로 돌립니다.</summary>
     private static void Reset(Main main)
@@ -113,12 +113,12 @@ public partial class Perf : Node
             Finish(false, "구운 묶음이 없습니다 (--baked-dir=<회랑 폴더>)");
             return;
         }
-        var sun = main.GetNode<DirectionalLight3D>("Sun");
+        var sun = main.GetNode<DirectionalLight3D>(NodePaths.Of("Sun"));
         Window window = GetWindow();
         GD.Print($"[그리기] 기기: {RenderingServer.GetVideoAdapterName()} ({RenderingServer.GetCurrentRenderingDriverName()}), "
             + $"창 {window.Size.X}×{window.Size.Y} px, 화면 배율 {UiScale.ScreenFactor(window):0.##}, 수직 동기화 끔, "
             + $"그림자 거리 {sun.DirectionalShadowMaxDistance:F0} m, 굽기 폴더 {baked.BakedDir}");
-        GD.Print($"[그리기] 회랑 장면 불러오기 끝: 지형 메시 노드 {LogText.N(main.Terrain.GetNode("Mesh").GetChildCount())}개, "
+        GD.Print($"[그리기] 회랑 장면 불러오기 끝: 지형 메시 노드 {LogText.N(main.Terrain.GetNode(NodePaths.Of("Mesh")).GetChildCount())}개, "
             + $"가장 긴 프레임 {main.LongestLoadFrameMs.ToString("F0", CultureInfo.InvariantCulture)} ms, "
             + $"{main.LoadSeconds.ToString("F1", CultureInfo.InvariantCulture)} s");
 

@@ -20,8 +20,12 @@ import pytest
 from bundles import Bundle, build_cli, load_bundle, run_cli
 
 # tests/test_engine.py 와 같은 까닭: 선상지 호수와 동굴이 생기는 조건을 고정합니다 (강 문턱을 작은
-# 영역에 맞추고 n = 1 로 산지 앞 경사 차이를 키움).
-CAVE_OVERRIDES = ("landscape.slope_exponent_n=1.0", "rivers.min_discharge_m3_per_s=0.02")
+# 영역에 맞추고 n = 1 로 산지 앞 경사 차이를 키움). 빙하는 동굴이 열리는 비탈을 깎으므로 끕니다.
+CAVE_OVERRIDES = (
+    "landscape.slope_exponent_n=1.0",
+    "rivers.min_discharge_m3_per_s=0.02",
+    "glacial_valleys.enabled=false",
+)
 
 # 엔진 시험은 걸어서 들어갈 수 있는 동굴 입구가 회랑에 있어야 합니다.
 # 이 작은 회랑에는 입구가 몇 곳뿐이라 시드마다 다릅니다. 시드 0~47 가운데 시드 9 는 입구가

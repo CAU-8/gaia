@@ -432,7 +432,7 @@ public partial class SmokeTest : Node
         GD.Print($"불러오기: {main.LoadSeconds * 1000.0:F0} ms, 장면 붙이기 {addMs} ms, 가장 긴 프레임 {main.LongestLoadFrameMs:F0} ms, "
             + $"프레임 {frames}개, 첫 진행 글 '{firstStage}'");
 
-        HeightmapTerrain? terrain = main.GetNodeOrNull<HeightmapTerrain>("Terrain");
+        HeightmapTerrain? terrain = main.GetNodeOrNull<HeightmapTerrain>(NodePaths.Of("Terrain"));
         if (terrain?.Heightmap is null || !terrain.Heightmap.IsValid())
         {
             Fail("Terrain 노드가 없거나 높이맵을 읽지 못했습니다");
@@ -443,12 +443,12 @@ public partial class SmokeTest : Node
             Fail($"회랑에 들어가며 지형 메시와 충돌면을 {terrain.BuildCount}번 만들었습니다 (1번이어야 함, 지형 {terrain.UsedStem})");
             return null;
         }
-        if (terrain.GetNodeOrNull("Mesh") is not Node3D meshRoot || meshRoot.GetNodeOrNull("Chunk0") is not MeshInstance3D)
+        if (terrain.GetNodeOrNull(NodePaths.Of("Mesh")) is not Node3D meshRoot || meshRoot.GetNodeOrNull(NodePaths.Of("Chunk0")) is not MeshInstance3D)
         {
             Fail("Terrain 아래 Mesh (지형 조각을 담는 노드) 나 첫 조각 Mesh/Chunk0 이 없습니다");
             return null;
         }
-        if (terrain.SkirtM > 0.0f && (terrain.GetNodeOrNull("Mesh/Skirt") is not MeshInstance3D skirt
+        if (terrain.SkirtM > 0.0f && (terrain.GetNodeOrNull(NodePaths.Of("Mesh/Skirt")) is not MeshInstance3D skirt
             || !skirt.GetInstanceShaderParameter("is_skirt").AsBool()))
         {
             Fail("치마 노드 Mesh/Skirt 가 없거나, 치마의 층 색을 그린 높이로 고르는 is_skirt 가 꺼져 있습니다");
@@ -463,12 +463,12 @@ public partial class SmokeTest : Node
             Fail("Terrain 재질이 단면 셰이더가 아닙니다");
             return null;
         }
-        if (main.GetNodeOrNull("Player/Head/Camera") is not Camera3D camera || camera.Far < 10000.0f)
+        if (main.GetNodeOrNull(NodePaths.Of("Player/Head/Camera")) is not Camera3D camera || camera.Far < 10000.0f)
         {
             Fail("플레이어 카메라가 없거나 far 가 10000 m 보다 짧습니다");
             return null;
         }
-        if (main.GetNodeOrNull("WorldEnvironment") is not WorldEnvironment envNode || envNode.Environment?.Sky is null)
+        if (main.GetNodeOrNull(NodePaths.Of("WorldEnvironment")) is not WorldEnvironment envNode || envNode.Environment?.Sky is null)
         {
             Fail("WorldEnvironment 나 하늘(Sky)이 없습니다");
             return null;
@@ -478,17 +478,17 @@ public partial class SmokeTest : Node
             Fail("안개가 꺼져 있습니다");
             return null;
         }
-        if (main.GetNodeOrNull("Sun") is not DirectionalLight3D)
+        if (main.GetNodeOrNull(NodePaths.Of("Sun")) is not DirectionalLight3D)
         {
             Fail("DirectionalLight3D (Sun) 가 없습니다");
             return null;
         }
-        if (main.GetNodeOrNull("Baked") is not BakedLayers)
+        if (main.GetNodeOrNull(NodePaths.Of("Baked")) is not BakedLayers)
         {
             Fail("Baked (BakedLayers) 노드가 없습니다");
             return null;
         }
-        if (main.GetNodeOrNull("Hud") is not Hud)
+        if (main.GetNodeOrNull(NodePaths.Of("Hud")) is not Hud)
         {
             Fail("Hud 노드가 없습니다");
             return null;
@@ -498,7 +498,7 @@ public partial class SmokeTest : Node
             Fail($"M·N 키로 가는 장면이 없습니다: {Main.GlobeScene}, {Main.StartScene}");
             return null;
         }
-        if (main.GetNodeOrNull("Player/Head/Camera/Lamp") is not Light3D)
+        if (main.GetNodeOrNull(NodePaths.Of("Player/Head/Camera/Lamp")) is not Light3D)
         {
             Fail("손전등 (Player/Head/Camera/Lamp) 이 없습니다");
             return null;
@@ -514,7 +514,7 @@ public partial class SmokeTest : Node
     private bool CheckCollisionTiles(HeightmapTerrain terrain)
     {
         HeightmapLoader hm = terrain.Heightmap!;
-        if (terrain.GetNodeOrNull("Body") is not StaticBody3D body)
+        if (terrain.GetNodeOrNull(NodePaths.Of("Body")) is not StaticBody3D body)
         {
             return Fail("Terrain 아래 Body (StaticBody3D) 가 없습니다");
         }
@@ -579,7 +579,7 @@ public partial class SmokeTest : Node
     {
         // 주변 25 m 지형의 충돌면은 회랑 경계 안쪽 한 칸까지 겹치므로 광선에서 뺍니다.
         var exclude = new Godot.Collections.Array<Rid> { main.Player.GetRid() };
-        if (main.GetNodeOrNull("Baked/Surround/Body") is StaticBody3D surroundBody)
+        if (main.GetNodeOrNull(NodePaths.Of("Baked/Surround/Body")) is StaticBody3D surroundBody)
         {
             exclude.Add(surroundBody.GetRid());
         }
@@ -680,7 +680,7 @@ public partial class SmokeTest : Node
         int seam = starts[1];
         int reach = Math.Max(1, Mathf.CeilToInt(4.0f / hm.SpacingM));
         // 주변 지형의 충돌면은 회랑 가장자리 안쪽으로 한 칸 겹칩니다. 그 띠에서는 성긴 면을 밟을 수 있어 솔기만 따로 볼 수 없습니다.
-        float overlapM = main.Baked.GetNodeOrNull("Surround") is HeightmapTerrain { Heightmap: { } around } ? around.SpacingM + 2.0f : 0.0f;
+        float overlapM = main.Baked.GetNodeOrNull(NodePaths.Of("Surround")) is HeightmapTerrain { Heightmap: { } around } ? around.SpacingM + 2.0f : 0.0f;
         int first = Math.Max(hm.Height / 4, Mathf.CeilToInt(overlapM / hm.SpacingM));
         int row = -1;
         for (int r = first; r < hm.Height - first && row < 0; r++)
@@ -862,7 +862,7 @@ public partial class SmokeTest : Node
                 return Fail($"동굴 삼각형 {baked.CaveFaces} 개가 manifest 의 {faces} 와 다릅니다");
             }
         }
-        var water = baked.GetNode<MeshInstance3D>("Water");
+        var water = baked.GetNode<MeshInstance3D>(NodePaths.Of("Water"));
         int nWet = Json.Get(Json.Obj(meta["water"]), "n_wet") is object nw ? Json.I(nw) : 0;
         if ((nWet > 0) != (water.Mesh.GetSurfaceCount() > 0))
         {
@@ -939,17 +939,22 @@ public partial class SmokeTest : Node
         {
             return Fail($"지형 재질에 회랑 높이맵({heightSize.X} × {heightSize.Y})이 들어가지 않았습니다");
         }
-        var surround = baked.GetNode<HeightmapTerrain>("Surround");
-        int edgeChunks = terrain.GetNode("Mesh").GetChildren()
+        var surround = baked.GetNode<HeightmapTerrain>(NodePaths.Of("Surround"));
+        int edgeChunks = terrain.GetNode(NodePaths.Of("Mesh")).GetChildren()
             .Count(n => n is GeometryInstance3D g && Mathf.IsEqualApprox(g.LodBias, HeightmapLoader.EdgeLodBias));
-        GD.Print($"지형 조각: 회랑 {terrain.GetNode("Mesh").GetChildCount()} 노드 (가장자리 {edgeChunks} 조각은 거친 메시 전환 거리 "
-            + $"{HeightmapLoader.EdgeLodBias:F0}배), 주변 지형 {surround.GetNode("Mesh").GetChildCount()} 노드, "
+        GD.Print($"지형 조각: 회랑 {terrain.GetNode(NodePaths.Of("Mesh")).GetChildCount()} 노드 (가장자리 {edgeChunks} 조각은 거친 메시 전환 거리 "
+            + $"{HeightmapLoader.EdgeLodBias:F0}배), 주변 지형 {surround.GetNode(NodePaths.Of("Mesh")).GetChildCount()} 노드, "
             + $"가장 고운 삼각형 회랑 {terrain.MeshTriangles()} · 주변 {surround.MeshTriangles()}");
+
+        if (!CheckSurroundUnder(terrain, surround))
+        {
+            return false;
+        }
 
         // 단면: 켜면 판이 보이고 지형 재질의 자르는 면이 바뀝니다.
         Vector3 cg = terrain.ToGlobal(c);
         baked.SetSection(true, cg, Vector3.Back);
-        var section = baked.GetNode<MeshInstance3D>("Section");
+        var section = baked.GetNode<MeshInstance3D>(NodePaths.Of("Section"));
         float offset = m.GetShaderParameter("plane_offset_m").AsSingle();
         if (!section.Visible || Math.Abs(offset - Vector3.Back.Dot(cg)) > 1e-3f)
         {
@@ -976,6 +981,38 @@ public partial class SmokeTest : Node
             return Fail($"노이즈 비교본 표시가 맞지 않습니다: 노이즈 비교본 {main.IsNoiseWorld}, 상태 글 첫 줄 '{first}'");
         }
         GD.Print($"만든 방법: {(main.IsNoiseWorld ? "노이즈 비교본" : "Gaia")}, 상태 글 첫 줄 '{first}'");
+        return true;
+    }
+
+    /// <summary>회랑 안쪽 한 칸 띠에서 주변 지형의 충돌면이 회랑 지형보다 높아 플레이어를 띄우지 않는지 봅니다.</summary>
+    private bool CheckSurroundUnder(HeightmapTerrain terrain, HeightmapTerrain surround)
+    {
+        HeightmapLoader fine = terrain.Heightmap!;
+        HeightmapLoader coarse = surround.Heightmap!;
+        Rect2 rect = surround.CollisionHole;
+        Rect2 deep = rect.Grow(-coarse.SpacingM);
+        int seen = 0;
+        float worst = 0.0f;
+        for (int i = 0; i < coarse.Heights.Length; i++)
+        {
+            Vector3 p = coarse.SamplePosition(i);
+            bool inside = p.X > rect.Position.X && p.X < rect.End.X && p.Z > rect.Position.Y && p.Z < rect.End.Y;
+            bool isDeep = p.X > deep.Position.X && p.X < deep.End.X && p.Z > deep.Position.Y && p.Z < deep.End.Y;
+            float ground = fine.HeightAt(p);
+            if (!inside || isDeep || !float.IsFinite(ground))
+            {
+                continue;
+            }
+            seen++;
+            float over = coarse.CollisionHeightAt(p) - ground;
+            if (over > 0.01f)
+            {
+                return Fail($"회랑 안쪽 띠에서 주변 지형의 충돌면이 회랑 지형보다 {over:F2} m 높습니다: x {p.X:F0} m, z {p.Z:F0} m. "
+                    + "플레이어가 땅 위에 떠 있게 됩니다");
+            }
+            worst = Math.Max(worst, coarse.HeightAt(p) - ground);
+        }
+        GD.Print($"회랑 안쪽 띠: 주변 지형 표본 {seen}개의 충돌면이 모두 회랑 지형 아래 (낮추기 전 가장 높은 곳 {worst:F1} m)");
         return true;
     }
 
@@ -1049,7 +1086,7 @@ public partial class SmokeTest : Node
             return Fail("heightmap_detail 이 heightmap 과 같습니다");
         }
         Vector3 probe = detail.Origin + (new Vector3(worst.X, 0.0f, worst.Y) * detail.SpacingM);
-        var section = baked.GetNodeOrNull<MeshInstance3D>("Section");
+        var section = baked.GetNodeOrNull<MeshInstance3D>(NodePaths.Of("Section"));
         var sectionM = section?.MaterialOverride as ShaderMaterial;
         GodotObject? detailSurface = sectionM?.GetShaderParameter("surface_height").AsGodotObject();
         var m = (ShaderMaterial)terrain.Material!;
@@ -1306,7 +1343,7 @@ public partial class SmokeTest : Node
     {
         BakedLayers baked = main.Baked;
         HeightmapTerrain terrain = main.Terrain;
-        if (baked.CaveEdgeWall is not StaticBody3D wall || wall.GetNodeOrNull<CollisionShape3D>("Shape")?.Shape is not ConcavePolygonShape3D shape)
+        if (baked.CaveEdgeWall is not StaticBody3D wall || wall.GetNodeOrNull<CollisionShape3D>(NodePaths.Of("Shape"))?.Shape is not ConcavePolygonShape3D shape)
         {
             return Fail("동굴이 있는데 회랑 가장자리 땅속 벽이 없습니다");
         }
@@ -1330,18 +1367,22 @@ public partial class SmokeTest : Node
         Godot.Collections.Array<Rid> others = [main.Player.GetRid(), baked.CaveBody!.GetRid()];
         foreach (string path in new[] { "Terrain/Body", "Baked/Surround/Body" })
         {
-            if (main.GetNodeOrNull(path) is StaticBody3D body)
+            if (main.GetNodeOrNull(NodePaths.Of(path)) is StaticBody3D body)
             {
                 others.Add(body.GetRid());
             }
         }
         PhysicsDirectSpaceState3D space = terrain.GetWorld3D().DirectSpaceState;
+        float CorridorY(Vector3 p) => terrain.ToGlobal(new Vector3(0.0f, terrain.HeightAt(terrain.ToLocal(p)), 0.0f)).Y;
         int nChecked = 0;
         // 벽은 표본 간격마다 이어 붙인 사각형이라, 0.3 m 비켜서 이음매가 아닌 곳을 쏩니다.
         for (float z = rect.Position.Y + 0.3f; z < rect.End.Y; z += EdgeWallCheckStepM)
         {
             Vector3 inner = new(rect.Position.X + 1.0f, 0.0f, z);
-            float top = main.GroundY(inner) - CaveCollision.EdgeWallCoverM;
+            // 벽은 회랑 지형의 가장자리 높이로 세우므로 여기서도 회랑 지형만 읽습니다. Main.GroundY 는 둘레 25 m 지형과 비교해 높은 쪽을
+            // 돌려주는데, 깊은 강이 가장자리를 지나면 강바닥을 파지 않은 둘레 지형이 20 m 넘게 높아 벽 위의 빈 곳을 쏘게 됩니다.
+            Vector3 edge = new(rect.Position.X + 0.01f, 0.0f, z);
+            float top = Math.Min(CorridorY(inner), CorridorY(edge)) - CaveCollision.EdgeWallCoverM;
             // 광선이 벽 위 끝을 스치지 않게, 벽 높이가 2 m 넘는 자리만 봅니다.
             if (!float.IsFinite(top) || top - caveMinY < 2.0f)
             {
@@ -1420,7 +1461,7 @@ public partial class SmokeTest : Node
         baked.SetLayerVisible("entrance_holes", false);
         await PhysicsFrame();
         ulong offMs = Time.GetTicksMsec() - t;
-        if (terrain.Holes is not null || terrain.GetNodeOrNull("Body/HolePlug") is null)
+        if (terrain.Holes is not null || terrain.GetNodeOrNull(NodePaths.Of("Body/HolePlug")) is null)
         {
             return Fail("'동굴 입구 구멍' 을 껐는데 지형 충돌면에 마개(Body/HolePlug)가 붙지 않았습니다");
         }
@@ -1434,7 +1475,7 @@ public partial class SmokeTest : Node
         await PhysicsFrame();
         ulong onMs = Time.GetTicksMsec() - t;
         await PhysicsFrame();
-        if (terrain.Holes?.Open.Length != holes.Open.Length || terrain.GetNodeOrNull("Body/HolePlug") is not null
+        if (terrain.Holes?.Open.Length != holes.Open.Length || terrain.GetNodeOrNull(NodePaths.Of("Body/HolePlug")) is not null
             || TerrainHitY(main, local) is not null)
         {
             return Fail("'동굴 입구 구멍' 을 다시 켰는데 지형 충돌면 구멍이 돌아오지 않았습니다");
@@ -1454,7 +1495,7 @@ public partial class SmokeTest : Node
         Godot.Collections.Array<Rid> exclude = [main.Player.GetRid()];
         foreach (string path in new[] { "Baked/Surround/Body", "Baked/Caves/" + CaveCollision.BodyName })
         {
-            if (main.GetNodeOrNull(path) is StaticBody3D body)
+            if (main.GetNodeOrNull(NodePaths.Of(path)) is StaticBody3D body)
             {
                 exclude.Add(body.GetRid());
             }
@@ -1465,7 +1506,8 @@ public partial class SmokeTest : Node
     }
 
     /// <summary>
-    /// 걷기로 T(다음 동굴 입구)를 눌러 입구 아래 가장자리 앞에 서고, 앞으로 WalkInFrames 동안 걸어 굴 안 통로 바닥에 서는지
+    /// 입구 목록의 입구마다 설 자리가 있는지 먼저 봅니다. 굽기는 걸어 들어갈 수 있는 입구만 적습니다(HeroVolume.OpensToWalker).
+    /// 그 뒤 걷기로 T(다음 동굴 입구)를 눌러 입구 아래 가장자리 앞에 서고, 앞으로 WalkInFrames 동안 걸어 굴 안 통로 바닥에 서는지
     /// 입구마다 봅니다. 하나라도 되면 그 결과 글, 모두 안 되면 실패를 알리고 null.
     /// </summary>
     private async Task<string?> WalkIntoEntrance(Main main)
@@ -1476,6 +1518,14 @@ public partial class SmokeTest : Node
         var reasons = new List<string>();
         int n = baked.EntrancesInside.Count;
         var tried = new HashSet<int>();
+        int[] noStand = Enumerable.Range(0, n).Where(i => main.EntranceStand(i) is null).ToArray();
+        string stand = $"입구 앞 자리: 입구 {n}곳 가운데 {n - noStand.Length}곳에 설 수 있음";
+        if (noStand.Length > 0)
+        {
+            Fail($"{stand}. 굽기가 걸어 들어갈 수 있다고 적은 입구인데 설 수 없는 번호: {string.Join(", ", noStand.Select(i => i + 1))}");
+            return null;
+        }
+        GD.Print(stand);
         for (int attempt = 0; attempt < n; attempt++)
         {
             // 걷는 중의 T 는 설 자리가 없는 입구를 건너뛰므로, 실제로 선 입구 번호를 Main 에서 읽습니다.

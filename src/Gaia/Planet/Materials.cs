@@ -136,7 +136,7 @@ public static class Materials
         sec["uplift"] = Seconds(t);
 
         t = Stopwatch.GetTimestamp();
-        fields.Update(Climate.GenerateClimate(graph, cfg, z: PositivePart(bathymetry)));
+        fields.Update(Climate.GenerateClimate(graph, cfg, z: PositivePart(bathymetry), ocean: isOcean));
         sec["climate"] = Seconds(t);
         sec["total"] = Seconds(t0);
         Fields.CheckFields(fields.Names);
@@ -439,7 +439,7 @@ public static class Materials
 
         t = Stopwatch.GetTimestamp();
         output.Update(Uplift.GenerateUplift(fineGraph, output, cfg));
-        output.Update(Climate.GenerateClimate(fineGraph, cfg, z: PositivePart(bathymetry)));
+        output.Update(Climate.GenerateClimate(fineGraph, cfg, z: PositivePart(bathymetry), ocean: isOcean));
         double tRest = Seconds(t);
         Fields.CheckFields(output.Names);
 

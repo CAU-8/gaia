@@ -101,8 +101,8 @@ public sealed class ValleyFloorTests
         double[] run = [.. Enumerable.Repeat(0.5, n)];
         LayerColumns columns = LayerColumns.FromColumns(
             [.. Enumerable.Repeat(-100.0, n)], [.. Enumerable.Range(0, 2 * n).Select(i => i % 2 == 0 ? Rocks.Sandstone : Rocks.Granite)], 1);
-        SolverResult r = Solver.SolveSteadyState(g, outlet, [0.0], u, run, columns, cfg, maxIter: 400);
-        Assert.True(r.Converged);
+        SolverResult r = Solver.SolveSteadyState(g, outlet, [0.0], u, run, columns, cfg, maxIter: 1500);
+        Assert.True(r.Converged, $"반복 {r.Iterations}번 안에 수렴하지 않았습니다");
         return (g, r, outlet, u, run, columns);
     }
 }

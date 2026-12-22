@@ -80,8 +80,8 @@ public partial class Player : CharacterBody3D
 
     public override void _Ready()
     {
-        Head = GetNode<Node3D>("Head");
-        Shape = GetNode<CollisionShape3D>("Shape");
+        Head = GetNode<Node3D>(NodePaths.Of("Head"));
+        Shape = GetNode<CollisionShape3D>(NodePaths.Of("Shape"));
         _gravityMS2 = (float)ProjectSettings.GetSetting("physics/3d/default_gravity");
         Shape.Disabled = Noclip;
         // Main 이 위치를 정한 다음 프레임에 처음 자리를 기억합니다.

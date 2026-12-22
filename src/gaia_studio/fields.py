@@ -84,13 +84,20 @@ FIELDS: dict[str, FieldInfo] = {
     "biome": _f("climate", "", "uint8", "바이옴 번호 (Biomes: 0 바다, 1 빙원 … 9 열대우림)"),
     "runoff_m_per_yr": _f("climate", "m/yr", "float32", "Budyko 유출"),
     "runoff_eff_m_per_yr": _f("climate", "m/yr", "float32", "침식에 쓰는 유출 (바닥값 적용)"),
-    "glaciated": _f(
-        "climate", "", "uint8", "얼음이 덮였던 땅: 0 없음, 1 빙하기에만, 2 지금도 (L0)"
-    ),
+    "glaciated": _f("climate", "", "uint8", "얼음이 덮였던 땅: 0 없음, 1 빙하기에만, 2 지금도"),
     # --- 사슬 2: 지질 (geology/)
     "template_id": _f("geology", "", "uint8", "0 탄산염 탁상지, 1 습곡충상대, 2 기반암 + 화산호"),
     "basement_top_m": _f(
         "geology", "m", "float32", "기반암 꼭대기의 높이 (대륙 안쪽에서 이 위로 퇴적층이 쌓임)"
+    ),
+    "lava_thickness_m": _f(
+        "geology", "m", "float32", "지표를 덮은 용암층의 두께 (용암이 없으면 0)"
+    ),
+    "lava_base_m": _f(
+        "geology",
+        "m",
+        "float32",
+        "용암층 바닥의 높이. 이보다 높은 땅은 화산암 (용암이 없는 칸은 어느 산보다 높음)",
     ),
     "fold_phase": _f("geology", "rad", "float32", "습곡 위상"),
     "prospect_lode": _f(
@@ -115,6 +122,9 @@ FIELDS: dict[str, FieldInfo] = {
     "relief_m": _f("surface", "m", "float32", "칸 안의 아격자 기복 (L0)"),
     "receiver": _f("surface", "", "int32", "물을 보내는 이웃 (바다·출구는 자기 자신)"),
     "drainage_area_m2": _f("surface", "m2", "float64", "상류 면적"),
+    "hillslope_area_m2": _f(
+        "surface", "m2", "float64", "비탈의 상류 면적 (낮은 이웃 모두에게 나눠 보냄, 히어로만)"
+    ),
     "discharge_m3_per_yr": _f("surface", "m3/yr", "float64", "유량 Q (유효 유출 기준)"),
     "sediment_flux_m3_per_yr": _f("surface", "m3/yr", "float64", "퇴적물 흐름 Qs"),
     "slope": _f("surface", "m/m", "float32", "수신 셀까지 경사"),
@@ -199,7 +209,7 @@ FIELDS: dict[str, FieldInfo] = {
 GROUPS = ("plates", "geology", "climate", "surface", "water", "subsurface")
 
 # 히어로 유역(L2)에서만 만드는 필드. 행성 지도(L0) 묶음에는 없습니다.
-HERO_ONLY = frozenset({"karst_exchange_m3_per_yr"})
+HERO_ONLY = frozenset({"hillslope_area_m2", "karst_exchange_m3_per_yr"})
 
 
 def check_fields(fields: dict) -> None:
