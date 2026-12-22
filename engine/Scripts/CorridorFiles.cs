@@ -196,6 +196,15 @@ public sealed class CorridorFiles
         progress.Enter(3);
         if (ReadOptional("surround25", "주변 지형") is HeightmapLoader surround)
         {
+            if (Terrain is { IsValid: true } fine)
+            {
+                surround.LowerUnder(fine.Heightmap, CorridorRect);
+                if (BaseHeightmap is { } plain && plain.IsValid())
+                {
+                    // 프랙탈 디테일을 끄고 걸을 때 밟는 지형입니다.
+                    surround.LowerUnder(plain, CorridorRect);
+                }
+            }
             Surround = HeightmapTerrain.Prepare(surround, 0.0f, CorridorRect);
         }
         Lap("surround", ref t);

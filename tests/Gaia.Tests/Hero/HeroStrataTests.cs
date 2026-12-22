@@ -17,7 +17,9 @@ public sealed class HeroStrataTests
 {
     private static readonly Lazy<PlanetState> Planet = new(() => Pipeline.GeneratePlanet(Tiny(), null));
 
-    private static Config Tiny() => Config.LoadConfig("earth", "tiny");
+    // 용암층(LavaFieldsTests 가 따로 봄)은 끕니다. 여기서는 그 아래의 지층만 봅니다.
+    private static Config Tiny() =>
+        Config.LoadConfig("earth", "tiny", [new KeyValuePair<string, object?>("lava_fields.enabled", false)]);
 
     private static FieldSet GeologyInputs(FieldSet f, string upliftField) => new()
     {

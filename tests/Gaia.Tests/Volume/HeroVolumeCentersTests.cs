@@ -115,7 +115,7 @@ public sealed class HeroVolumeCentersTests
             }
             return true;
         }
-        // 칸 값 − 둘레 여덟 칸 평균의 RMS (맨 위 층 바닥, 3 × 3 이 모두 같은 지층 순서인 칸). 기운 평면이면 0 입니다.
+        // 칸 값 − 둘레 여덟 칸 평균의 RMS (가장 아래 층의 바닥, 3 × 3 이 모두 같은 지층 순서인 칸). 기운 평면이면 0 입니다.
         double Rms(double[] bottom)
         {
             double s2 = 0.0;
@@ -133,12 +133,12 @@ public sealed class HeroVolumeCentersTests
                         {
                             int k = ((j + dj) * nx) + i + di;
                             ok = SameColumn(c, k);
-                            mean += k == c ? 0.0 : bottom[k * nL];
+                            mean += k == c ? 0.0 : bottom[(k * nL) + nL - 1];
                         }
                     }
                     if (ok)
                     {
-                        double r = bottom[c * nL] - (mean / 8.0);
+                        double r = bottom[(c * nL) + nL - 1] - (mean / 8.0);
                         s2 += r * r;
                         count++;
                     }

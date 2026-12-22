@@ -43,7 +43,11 @@ public sealed record LakeBudget(
 /// <param name="Lakes">호수마다의 물수지 (합친 뒤의 호수 하나에 한 줄, 웅덩이 바닥 번호 순).</param>
 public sealed record LakeBalanceResult(
     double[] Level, bool[] Closed, bool[] Sink, int NOpen, int NClosed, int NDry, int NShallow, int NPits, int NSpills, int NMerges,
-    IReadOnlyList<LakeBudget> Lakes);
+    IReadOnlyList<LakeBudget> Lakes)
+{
+    /// <summary>(N,) 칸마다 그 칸의 물이 고인 호수의 번호 (<see cref="Lakes"/> 의 자리). 마른 분지는 물길이 끝나는 칸에만 적고, 호수가 아니면 −1.</summary>
+    public int[] LakeOf { get; init; } = [];
+}
 
 /// <summary>
 /// 호수 물수지 (docs/pipeline.md 8.1). 우묵한 자리마다 물이 넘칠 때까지 차는지, 차다가 마는지를 정합니다.
@@ -97,10 +101,11 @@ public static class LakeBalance
     /// <summary>
     /// 위와 같되 물길을 route 로 정합니다. route 는 '물이 끝나는 칸'(출구와 웅덩이 바닥)을 받아 (receiver, 하류가 먼저 오는 순서)를
     /// 돌려줍니다. 생성 단계가 뒤에서 쓸 물길과 같은 규칙을 넘겨야, 여기서 센 '들어오는 물'이 결과의 강과 맞습니다.
+    /// spillTo: 넘치는 호수(바닥 칸 번호) → 넘친 물이 실제로 가는 호수의 바닥 칸(바다면 −1). <see cref="SpillTargets"/> 가 만듭니다.
     /// </summary>
     public static LakeBalanceResult Solve(
         CellGraph graph, double[] z, bool[] isOutlet, double[] runoff, double[] precip, double[] pet, double[]? inflow,
-        Func<bool[], (long[] Receiver, long[] Order)> route, double minDepthM = 0.0)
+        Func<bool[], (long[] Receiver, long[] Order)> route, double minDepthM = 0.0, IReadOnlyDictionary<int, int>? spillTo = null)
     {
         int n = graph.NCells;
         if (z.Length != n || isOutlet.Length != n || runoff.Length != n || precip.Length != n || pet.Length != n
@@ -125,8 +130,7 @@ public static class LakeBalance
             {
                 throw new ArgumentException($"칸 {c} 의 runoff, precip, pet 에 NaN 이나 inf 가 있습니다: {runoff[c]}, {precip[c]}, {pet[c]}");
             }
-            double aet = Math.Max(precip[c] - Math.Max(runoff[c], 0.0), 0.0);
-            cost[c] = Math.Max(pet[c] - aet, 0.0) * area[c];
+            cost[c] = Cost(graph, c, runoff, precip, pet);
             source[c] = (Math.Max(runoff[c], 0.0) * area[c]) + (inflow is null ? 0.0 : Math.Max(inflow[c], 0.0));
         }
 
@@ -174,12 +178,163 @@ public static class LakeBalance
         }
 
         // --- 2. 채우고 넘치고 합치기
-        var s = new State(graph, z, isOutlet, cost, term, lakeOfPit, pits, direct);
+        var s = new State(graph, z, isOutlet, cost, term, lakeOfPit, pits, direct, spillTo);
         s.Run();
 
         // --- 3. 결과
         return s.Finish(minDepthM);
     }
+
+    /// <summary>
+    /// 넘치는 호수마다 최종 물길이 넘친 물을 보내는 곳: 호수의 바닥 칸 → 물을 받는 호수의 바닥 칸(바다나 출구면 −1).
+    /// 물수지가 고른 곳(LakeBudget.Target)과 다른 호수만 담습니다. receiver 는 물수지가 정한 끝 칸으로 다시 정한 물길입니다.
+    /// </summary>
+    /// <remarks>
+    /// 턱 높이가 같은 칸이 여럿이면 물수지와 최종 물길이 서로 다른 칸으로 넘칠 수 있습니다. 그러면 물수지에서 물을 받기로 한 호수에
+    /// 물이 오지 않아, 들어온 물보다 많은 물을 증발시키는 호수가 남습니다. 이 결과를 spillTo 로 넘겨 물수지를 다시 풀면 둘이 맞습니다.
+    /// </remarks>
+    public static Dictionary<int, int> SpillTargets(LakeBalanceResult result, long[] receiver, bool[] isOutlet)
+    {
+        var found = new Dictionary<int, int>();
+        for (int i = 0; i < result.Lakes.Count; i++)
+        {
+            LakeBudget b = result.Lakes[i];
+            if (b.State != LakeState.Open)
+            {
+                continue;
+            }
+            int c = b.Pit;
+            int to = -1;
+            while (receiver[c] != c)
+            {
+                c = (int)receiver[c];
+                if (result.LakeOf[c] >= 0 && result.LakeOf[c] != i)
+                {
+                    to = result.LakeOf[c];
+                    break;
+                }
+            }
+            if (to != b.Target && (to >= 0 || isOutlet[c]))
+            {
+                found[b.Pit] = to < 0 ? -1 : result.Lakes[to].Pit;
+            }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// 최종 물길로 모은 물보다 많이 증발시키는 넘치지 못하는 호수의 수면을, 들어오는 물로 버틸 수 있는 높이까지 낮춥니다. 높은 칸부터
+    /// 물 밖으로 냅니다. 남는 칸이 없으면 마른 분지가 됩니다. 반환: (고친 결과, 수면을 낮춘 호수 수).
+    /// </summary>
+    public static (LakeBalanceResult Result, int Lowered) FitToInflow(
+        CellGraph graph, LakeBalanceResult result, double[] z, long[] receiver, long[] order, double[] runoff, double[] precip, double[] pet,
+        double[]? inflow)
+    {
+        int n = graph.NCells;
+        double[] made = new double[n];
+        for (int c = 0; c < n; c++)
+        {
+            made[c] = (Math.Max(runoff[c], 0.0) * graph.Area[c]) + (inflow is null ? 0.0 : Math.Max(inflow[c], 0.0));
+        }
+        foreach (LakeBudget b in result.Lakes)
+        {
+            // 넘치는 호수가 증발시킨 물은 아래로 가지 않습니다.
+            made[b.Pit] -= b.State == LakeState.Open ? b.EvaporationM3PerYr : 0.0;
+        }
+        double[] q = AccumulateModule.Accumulate(receiver, order, made);
+        var cells = new Dictionary<int, List<int>>();
+        for (int c = 0; c < n; c++)
+        {
+            if (result.Closed[c])
+            {
+                if (!cells.TryGetValue(result.LakeOf[c], out List<int>? list))
+                {
+                    cells[result.LakeOf[c]] = list = [];
+                }
+                list.Add(c);
+            }
+        }
+        double[] level = (double[])result.Level.Clone();
+        bool[] closed = (bool[])result.Closed.Clone();
+        bool[] sink = (bool[])result.Sink.Clone();
+        int[] lakeOf = (int[])result.LakeOf.Clone();
+        var lakes = new List<LakeBudget>(result.Lakes);
+        int lowered = 0;
+        int dried = 0;
+        foreach ((int i, List<int> list) in cells)
+        {
+            double arrive = 0.0;
+            double spend = 0.0;
+            foreach (int c in list)
+            {
+                arrive += q[c];
+                spend += Cost(graph, c, runoff, precip, pet);
+            }
+            if (spend <= arrive * (1.0 + 1e-9))
+            {
+                continue;
+            }
+            lowered++;
+            list.Sort((a, b) => z[a] != z[b] ? z[b].CompareTo(z[a]) : b.CompareTo(a));
+            int k = 0;
+            double top = lakes[i].Level;
+            while (k < list.Count && spend > arrive)
+            {
+                int c = list[k++];
+                spend -= Cost(graph, c, runoff, precip, pet);
+                top = z[c];
+                closed[c] = false;
+                sink[c] = false;
+                level[c] = double.NaN;
+                lakeOf[c] = -1;
+            }
+            for (int j = k; j < list.Count; j++)
+            {
+                if (top - z[list[j]] <= PondedM)
+                {
+                    // 수면과 거의 같은 높이의 칸도 물 밖입니다.
+                    closed[list[j]] = false;
+                    sink[list[j]] = false;
+                    level[list[j]] = double.NaN;
+                    lakeOf[list[j]] = -1;
+                    k = j + 1;
+                    continue;
+                }
+                level[list[j]] = top;
+            }
+            int wet = list.Count - k;
+            if (wet == 0)
+            {
+                int end = list[^1];
+                sink[end] = true;
+                lakeOf[end] = i;
+                top = z[end];
+                dried++;
+            }
+            lakes[i] = lakes[i] with
+            {
+                Cells = wet,
+                Level = top,
+                InflowM3PerYr = Math.Max(arrive, 0.0),
+                EvaporationM3PerYr = Math.Max(arrive, 0.0),
+                State = wet == 0 ? LakeState.Dry : LakeState.Closed,
+            };
+        }
+        return (result with
+        {
+            Level = level,
+            Closed = closed,
+            Sink = sink,
+            NClosed = result.NClosed - dried,
+            NDry = result.NDry + dried,
+            Lakes = lakes,
+            LakeOf = lakeOf,
+        }, lowered);
+    }
+
+    // 칸이 물에 잠기면 한 해에 더 드는 물 [m³/yr] = (PET − AET) × 넓이, AET = P − R.
+    private static double Cost(CellGraph graph, int c, double[] runoff, double[] precip, double[] pet) =>
+        Math.Max(pet[c] - Math.Max(precip[c] - Math.Max(runoff[c], 0.0), 0.0), 0.0) * graph.Area[c];
 
     /// <summary>
     /// 물수지가 맞지 않는 정도: 호수마다 |들어온 물 − 증발 − 넘친 물| ÷ 들어온 물 의 가장 큰 값 (들어온 물이 1 m³/yr 보다 적으면
@@ -294,12 +449,15 @@ public static class LakeBalance
         private readonly int[] _queued;
         private readonly List<(int From, int To, double Amount)> _edges = [];
         private readonly Queue<int> _work = new();
+        private readonly IReadOnlyDictionary<int, int>? _spillTo;
         private int _nSpills;
         private int _nMerges;
 
         public State(
-            CellGraph graph, double[] z, bool[] isOutlet, double[] cost, int[] term, int[] lakeOfPit, List<int> pits, double[] direct)
+            CellGraph graph, double[] z, bool[] isOutlet, double[] cost, int[] term, int[] lakeOfPit, List<int> pits, double[] direct,
+            IReadOnlyDictionary<int, int>? spillTo)
         {
+            _spillTo = spillTo;
             _graph = graph;
             _z = z;
             _isOutlet = isOutlet;
@@ -471,6 +629,12 @@ public static class LakeBalance
         /// </summary>
         private void Spill(int r, int target, double key)
         {
+            if (_spillTo is not null && _spillTo.TryGetValue(_firstPit[r], out int cell) && (cell < 0 || _lakeOfPit[cell] >= 0))
+            {
+                // 최종 물길이 물을 보내는 호수. 그 호수가 이 호수로 물을 되돌려 보내는 사이면 물이 돌기만 하므로 쓰지 않습니다.
+                int to = cell < 0 ? -1 : Find(_lakeOfPit[cell]);
+                target = to < 0 || (to != r && !FlowsInto(to, r)) ? to : target;
+            }
             _state[r] = Spilled;
             _level[r] = Math.Max(_level[r], key);
             _target[r] = target;
@@ -563,6 +727,8 @@ public static class LakeBalance
             Array.Fill(levelOut, double.NaN);
             bool[] closed = new bool[n];
             bool[] sink = new bool[n];
+            int[] lakeOf = new int[n];
+            Array.Fill(lakeOf, -1);
             // 합친 호수 사이에 오간 물은 안에서 돈 물이라 빼고, 밖과 주고받은 물만 셉니다.
             double[] inExt = new double[nl];
             double[] outExt = new double[nl];
@@ -613,6 +779,10 @@ public static class LakeBalance
                 {
                     int tgt = _target[r] < 0 ? -1 : index[Find(_target[r])];
                     nOpen += cells.Count > 0 ? 1 : 0;
+                    foreach (int c in cells)
+                    {
+                        lakeOf[c] = lakes.Count;
+                    }
                     lakes.Add(new LakeBudget(_firstPit[r], cells.Count, _level[r], inflow, _paid[r], outExt[r], tgt, LakeState.Open));
                     continue;
                 }
@@ -640,6 +810,7 @@ public static class LakeBalance
                     // 마른 분지: 물길은 가장 낮은 칸에서 끝나고, 들어온 물은 모두 그 바닥에서 증발합니다.
                     int end = lowest >= 0 ? lowest : _firstPit[r];
                     sink[end] = true;
+                    lakeOf[end] = lakes.Count;
                     nDry++;
                     nShallow += nWet > 0 ? 1 : 0;
                     lakes.Add(new LakeBudget(_firstPit[r], 0, z[end], inflow, evaporation, outExt[r], -2, LakeState.Dry));
@@ -651,13 +822,17 @@ public static class LakeBalance
                     {
                         closed[c] = true;
                         sink[c] = true;
+                        lakeOf[c] = lakes.Count;
                         levelOut[c] = h;
                     }
                 }
                 nClosed++;
                 lakes.Add(new LakeBudget(_firstPit[r], nWet, h, inflow, evaporation, outExt[r], -2, LakeState.Closed));
             }
-            return new LakeBalanceResult(levelOut, closed, sink, nOpen, nClosed, nDry, nShallow, nl, _nSpills, _nMerges, lakes);
+            return new LakeBalanceResult(levelOut, closed, sink, nOpen, nClosed, nDry, nShallow, nl, _nSpills, _nMerges, lakes)
+            {
+                LakeOf = lakeOf,
+            };
         }
     }
 }

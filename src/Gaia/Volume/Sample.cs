@@ -478,7 +478,9 @@ public sealed class HeroVolume
         NLayers = columns.NLayers;
         StrataBottom = columns.Bottom;
         StrataRock = columns.Rock;
-        StrataBottomCenter = StrataAtCenters(graph, StrataBottom, StrataRock, NLayers);
+        StrataBottomCenter = fields.Contains(LavaFields.BaseField)
+            ? StrataUnderLavaAtCenters(graph, StrataBottom, StrataRock, NLayers)
+            : StrataAtCenters(graph, StrataBottom, StrataRock, NLayers);
         _detailSeed = SubSeed(Seed, StreamDetail);
         BuildRivers(heroState.Rivers, fields, Img, ImgB, graph.Pos, cfg);
         BuildCaveNetwork(fields, graph, columns.Bottom, heroState.Diag, cfg);
@@ -541,7 +543,11 @@ public sealed class HeroVolume
     /// 층 두께는 그대로 둡니다. 지층 순서나 층 두께가 다른 이웃(다른 지질 템플릿)의 층 바닥은 다른 면이라 기울기 계산에 쓰지 않습니다.
     /// 예: 동쪽으로 0.5 기운 지층에서 대표점이 칸 중심보다 동쪽으로 10 m 가 있으면, 칸 중심의 모든 층 바닥은 5 m 낮습니다.
     /// </summary>
-    internal static double[] StrataAtCenters(CellGraph graph, double[] bottom, byte[] rock, int nL)
+    internal static double[] StrataAtCenters(CellGraph graph, double[] bottom, byte[] rock, int nL) =>
+        StrataAtCenters(graph, bottom, rock, nL, reference: 0, cap: null);
+
+    // reference: 기울기를 재는 층. cap: (N,) 위를 덮은 용암층의 바닥 [m] 또는 null. 용암층에 잘린 층의 두께는 견주지 않습니다.
+    private static double[] StrataAtCenters(CellGraph graph, double[] bottom, byte[] rock, int nL, int reference, double[]? cap)
     {
         if (nL == 0)
         {
@@ -551,7 +557,7 @@ public sealed class HeroVolume
         double[] top = new double[n];
         for (int c = 0; c < n; c++)
         {
-            top[c] = bottom[c * nL];
+            top[c] = bottom[(c * nL) + reference];
         }
         double[] moved = NodeResample.SurfaceToCellCenters(graph, top, sameSurface: SameColumn);
         double[] output = (double[])bottom.Clone();
@@ -578,10 +584,14 @@ public sealed class HeroVolume
                     return false;
                 }
             }
-            for (int i = 1; i < nL; i++)
+            for (int i = 0; i < nL; i++)
             {
-                double ta = bottom[(a * nL) + i] - bottom[a * nL];
-                double tb = bottom[(b * nL) + i] - bottom[b * nL];
+                if (cap is not null && (bottom[(a * nL) + i] >= cap[a] || bottom[(b * nL) + i] >= cap[b]))
+                {
+                    continue;
+                }
+                double ta = bottom[(a * nL) + i] - bottom[(a * nL) + reference];
+                double tb = bottom[(b * nL) + i] - bottom[(b * nL) + reference];
                 if (!(Math.Abs(ta - tb) <= ColumnThicknessTolM))
                 {
                     return false;
@@ -589,6 +599,37 @@ public sealed class HeroVolume
             }
             return true;
         }
+    }
+
+    /// <summary>
+    /// 맨 위에 용암층(5.4)이 있는 층 바닥을 칸 중심의 값으로 옮깁니다. 용암층의 바닥은 아래의 지층과 따로 기울어 있으므로,
+    /// 용암층과 나머지 지층을 저마다의 기울기로 옮깁니다. 옮긴 뒤에도 아래 지층이 용암층 바닥보다 높아지지 않게 합니다.
+    /// </summary>
+    internal static double[] StrataUnderLavaAtCenters(CellGraph graph, double[] bottom, byte[] rock, int nL)
+    {
+        int n = bottom.Length / nL;
+        double[] lava = new double[n];
+        double[] below = new double[n * (nL - 1)];
+        byte[] belowRock = new byte[n * nL];
+        for (int c = 0; c < n; c++)
+        {
+            lava[c] = bottom[c * nL];
+            Array.Copy(bottom, (c * nL) + 1, below, c * (nL - 1), nL - 1);
+            Array.Copy(rock, (c * (nL + 1)) + 1, belowRock, c * nL, nL);
+        }
+        // 위쪽 층은 용암층에 잘린 곳이 있으므로 가장 아래 층의 기울기를 씁니다.
+        below = StrataAtCenters(graph, below, belowRock, nL - 1, reference: nL - 2, cap: lava);
+        lava = NodeResample.SurfaceToCellCenters(graph, lava);
+        double[] output = new double[bottom.Length];
+        for (int c = 0; c < n; c++)
+        {
+            output[c * nL] = lava[c];
+            for (int i = 1; i < nL; i++)
+            {
+                output[(c * nL) + i] = Math.Min(below[(c * (nL - 1)) + i - 1], lava[c]);
+            }
+        }
+        return output;
     }
 
     /// <summary>꺼진 땅의 반지름 아래 한계 [m]. 2 m 지표에서 그릇 모양이 보이려면 지름이 칸 여러 개여야 합니다.</summary>

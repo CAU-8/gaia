@@ -90,8 +90,9 @@ public static class Climate
     /// <summary>
     /// 가벼운 기후 필드 (generate_climate): precip_m_per_yr, temperature_c, pet_m_per_yr, runoff_m_per_yr, runoff_eff_m_per_yr.
     /// z: 해수면 기준 고도 [m] 또는 null(0), seed: 강수 노이즈 시드(null 이면 cfg.planet.seed).
+    /// ocean: (N,) 바다. 주면 바람이 나르는 물기(<see cref="Moisture"/>)를 강수에 곱합니다.
     /// </summary>
-    public static FieldSet GenerateClimate(CellGraph graph, Config cfg, double[]? z = null, long? seed = null, double? latDeg = null)
+    public static FieldSet GenerateClimate(CellGraph graph, Config cfg, double[]? z = null, long? seed = null, double? latDeg = null, bool[]? ocean = null)
     {
         double[] phi = LatitudeRad(graph, cfg, latDeg);
         int n = graph.NCells;
@@ -129,6 +130,11 @@ public static class Climate
         else
         {
             precip = (double[])band.Clone();
+        }
+        // 바다에서 실어 온 물기: 바람이 땅과 산을 지나며 마른 곳은 비가 적습니다 ([moisture] 가 없으면 위도로만 정함).
+        if (ocean is not null && Moisture.Factor(graph, ocean, z, cfg) is double[] wet)
+        {
+            Parallelism.For(0, n, c => precip[c] *= wet[c]);
         }
         foreach (double v in precip)
         {

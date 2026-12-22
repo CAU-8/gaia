@@ -16,8 +16,14 @@ internal static class PlanetGolden
     public static readonly TheoryData<string> TransferCases =
         new() { "transfer_c16_f32", "transfer_c8_f12", "transfer_c8_f12_noinfo" };
 
-    /// <summary>파이썬 판이 정답 자료를 만들 때의 기본 강수 [m/yr]. 지금 설정(0.05)은 사막이 생기도록 줄인 값입니다.</summary>
-    public const double PythonBaseRain = 0.25;
+    /// <summary>
+    /// 파이썬 버전이 정답 자료를 만들 때의 강수 설정 [m/yr, °]. 지금 설정은 바람이 나르는 물기(MoistureTests 가 따로 봄)를 곱하는 값이라 더 큽니다.
+    /// </summary>
+    public static readonly KeyValuePair<string, object?>[] PythonRain =
+    [
+        new("moisture.enabled", false), new("climate.p_base_m_per_yr", 0.25), new("climate.p_equator", 1.8), new("climate.p_midlat", 0.9),
+        new("climate.p_midlat_center_deg", 50.0), new("climate.p_midlat_sigma_deg", 12.0),
+    ];
 
     /// <summary>golden 의 config 메타 (["earth", "tiny"]) 와 overrides 로 설정을 읽습니다.</summary>
     public static Config Cfg(GoldenCase g)
@@ -33,7 +39,7 @@ internal static class PlanetGolden
         }
         // 대륙 조각(FragmentsTests 가 따로 봄)은 정답 자료를 만든 뒤 더했습니다.
         overrides.Add(new("fragments.enabled", false));
-        overrides.Add(new("climate.p_base_m_per_yr", PythonBaseRain));
+        overrides.AddRange(PythonRain);
         return Config.LoadConfig(c[0], c[1], overrides);
     }
 

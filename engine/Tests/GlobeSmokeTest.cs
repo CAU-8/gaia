@@ -93,15 +93,15 @@ public partial class GlobeSmokeTest : Node
         GetTree().Root.AddChild(main);
         await ProcessFrame();
         await ProcessFrame();
-        GlobeView? globe = main.GetNodeOrNull<GlobeView>("Globe");
-        GlobeHud? hud = main.GetNodeOrNull<GlobeHud>("Hud");
-        Camera3D? camera = main.GetNodeOrNull<Camera3D>("Camera");
+        GlobeView? globe = main.GetNodeOrNull<GlobeView>(NodePaths.Of("Globe"));
+        GlobeHud? hud = main.GetNodeOrNull<GlobeHud>(NodePaths.Of("Hud"));
+        Camera3D? camera = main.GetNodeOrNull<Camera3D>(NodePaths.Of("Camera"));
         if (globe is null || hud is null || camera is not GlobeCamera globeCamera)
         {
             Fail("장면에 Globe(GlobeView), Hud(GlobeHud), Camera(GlobeCamera) 가 없습니다");
             return;
         }
-        if (main.GetNodeOrNull("WorldEnvironment") is not WorldEnvironment)
+        if (main.GetNodeOrNull(NodePaths.Of("WorldEnvironment")) is not WorldEnvironment)
         {
             Fail("WorldEnvironment 가 없습니다");
             return;
@@ -188,7 +188,7 @@ public partial class GlobeSmokeTest : Node
         }
         for (int f = 0; f < GlobeData.FaceCount; f++)
         {
-            if (globe.GetNodeOrNull<MeshInstance3D>($"Face{f}") is not MeshInstance3D mi || mi != globe.Faces[f] || mi.Mesh is not ArrayMesh mesh)
+            if (globe.GetNodeOrNull<MeshInstance3D>(NodePaths.Of($"Face{f}")) is not MeshInstance3D mi || mi != globe.Faces[f] || mi.Mesh is not ArrayMesh mesh)
             {
                 return Fail($"Face{f} 메시(ArrayMesh)가 없습니다");
             }

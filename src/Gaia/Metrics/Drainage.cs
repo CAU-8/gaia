@@ -238,9 +238,9 @@ public static class Drainage
         return bad;
     }
 
-    /// <summary>솔버 결과 필드로 경사 법칙을 다시 계산합니다 (law_slope_from_fields). 출구는 NaN.</summary>
+    /// <summary>솔버 결과 필드로 경사 법칙을 다시 계산합니다 (law_slope_from_fields). hillArea: 비탈의 상류 넓이 [m²]. 출구는 NaN.</summary>
     public static double[] LawSlopeFromFields(
-        CellGraph graph, long[] receiver, double[] discharge, double[] drainageArea, double[] sedimentFlux,
+        CellGraph graph, long[] receiver, double[] discharge, double[] drainageArea, double[] hillArea, double[] sedimentFlux,
         double[] uplift, double[] kS, double[] sCrit, Config cfg)
     {
         int n = graph.NCells;
@@ -259,7 +259,8 @@ public static class Drainage
             double q = discharge[c];
             double e = uplift[c] + (gDep * rRef * sedimentFlux[c] / q);
             bool good = e > 0.0 && kS[c] > 0.0 && q > 0.0;
-            double inv = (NpMath.Power(q, theta) / kS[c]) + (diff / (e * (drainageArea[c] / width)));
+            double qLaw = Landscape.Solver.LawDischarge(q, drainageArea[c], hillArea[c], graph.Area[c]);
+            double inv = (NpMath.Power(qLaw, theta) / kS[c]) + (diff / (e * (hillArea[c] / width)));
             double v = good ? 1.0 / inv : sMin;
             v = Math.Max(Math.Min(v, sCrit[c]), sMin);
             v = Math.Max(v, eps / d[c]);

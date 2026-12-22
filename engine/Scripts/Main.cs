@@ -111,11 +111,11 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         UiScale.Apply(GetWindow());
-        Terrain = GetNode<HeightmapTerrain>("Terrain");
-        Baked = GetNode<BakedLayers>("Baked");
-        Player = GetNode<Player>("Player");
-        Hud = GetNode<Hud>("Hud");
-        Lamp = GetNode<Light3D>("Player/Head/Camera/Lamp");
+        Terrain = GetNode<HeightmapTerrain>(NodePaths.Of("Terrain"));
+        Baked = GetNode<BakedLayers>(NodePaths.Of("Baked"));
+        Player = GetNode<Player>(NodePaths.Of("Player"));
+        Hud = GetNode<Hud>(NodePaths.Of("Hud"));
+        Lamp = GetNode<Light3D>(NodePaths.Of("Player/Head/Camera/Lamp"));
 
         Baked.SectionAnchor = SectionInFront;
         Player.GroundHeightAt = GroundY;

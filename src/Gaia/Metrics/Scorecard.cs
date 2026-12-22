@@ -468,7 +468,8 @@ public static class Scorecard
             double[] lawS = lawGiven
                 ? FieldSet.ToFloat64((Array)l.Diag["law_slope"]!)
                 : Drainage.LawSlopeFromFields(
-                    l.Graph!, l.Rcv(), l.D("discharge_m3_per_yr"), l.D("drainage_area_m2"), l.D("sediment_flux_m3_per_yr"),
+                    l.Graph!, l.Rcv(), l.D("discharge_m3_per_yr"), l.D("drainage_area_m2"),
+                    l.D(l.F.Contains("hillslope_area_m2") ? "hillslope_area_m2" : "drainage_area_m2"), l.D("sediment_flux_m3_per_yr"),
                     l.D("uplift_m_per_yr"), l.D("k_s"), l.D("s_crit"), l.Cfg!);
             bool[] land = l.Land(n);
             bool[] root = l.Root();
