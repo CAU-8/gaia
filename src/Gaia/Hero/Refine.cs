@@ -335,7 +335,8 @@ public static class Refine
             graph, isOutlet, zOutlet, sampled.Get<double>("uplift_m_per_yr"), sampled.Get<double>("runoff_eff_m_per_yr"),
             sampled.Get<double>("precip_m_per_yr"), columns, cfg, extraInflow: inflow, latDeg: site.LatDeg, log: log,
             runoff: sampled.Get<double>("runoff_m_per_yr"), maxIter: maxIter, zInit: zInit,
-            pet: sampled.Contains("pet_m_per_yr") ? sampled.GetFloat64("pet_m_per_yr") : null);
+            pet: sampled.Contains("pet_m_per_yr") ? sampled.GetFloat64("pet_m_per_yr") : null,
+            volcanoes: VolcanicCones.InHero(planet, site, cfg));
         st.Diag["warm_start"] = warm;
         sec["stages"] = Seconds(t);
 
@@ -348,6 +349,16 @@ public static class Refine
             }
         }
         fields["template_id"] = tid;
+        // 판이 누르는 방향은 유역 전체에 하나입니다. 행성 묶음의 방향은 거친 칸(수십 km)마다 한 값이라, 유역 안에서 나누지 않습니다.
+        if (planet.Fields.Contains("stress_azimuth_deg"))
+        {
+            double[] az = new double[n];
+            Array.Fill(az, planet.Fields.GetReal("stress_azimuth_deg")[(int)site.L0Cell]);
+            fields["stress_azimuth_deg"] = az;
+            byte[] regime = new byte[n];
+            Array.Fill(regime, planet.Fields.Get<byte>("stress_regime")[(int)site.L0Cell]);
+            fields["stress_regime"] = regime;
+        }
         fields["is_ocean"] = new bool[n];
         fields.Update(st.Fields);
 
@@ -395,6 +406,6 @@ public static class Refine
             ["scorecard_summary"] = summary,
             ["extra_inflow_m3_per_yr"] = bc["extra_inflow"],
         };
-        return new HeroState(graph, fields, columns, site, st.Rivers, st.FanApexes, diag);
+        return new HeroState(graph, fields, st.Columns, site, st.Rivers, st.FanApexes, diag);
     }
 }

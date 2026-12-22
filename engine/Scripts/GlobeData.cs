@@ -79,7 +79,7 @@ public sealed class GlobeData
     /// <summary>필드 설명 (globe.json 의 fields 순서).</summary>
     public List<OrderedDictionary<string, object?>> Fields { get; } = [];
 
-    /// <summary>겹쳐 보기 설명 (강, 호수).</summary>
+    /// <summary>겹쳐 보기 설명 (강, 호수, 작은 화산섬).</summary>
     public List<OrderedDictionary<string, object?>> Overlays { get; } = [];
 
     /// <summary>히어로 유역 (globe.json 의 hero). 없으면 빈 사전.</summary>
@@ -493,9 +493,6 @@ public sealed class GlobeData
         return arr[CellIndex(cell.Face, cell.Row, cell.Col)];
     }
 
-    /// <summary>방향이 가리키는 칸에 겹쳐 보기(강, 호수)가 있는지.</summary>
-    public bool OverlayAt(string name, Vector3 dir) => OverlayValueAt(name, dir) != 0;
-
     /// <summary>겹쳐 보기 값의 이름 (overlays[].categories, 없으면 '있음'/'없음').</summary>
     public string OverlayValueLabel(string name, int value)
     {
@@ -684,7 +681,8 @@ public sealed class GlobeData
     }
 
     /// <summary>
-    /// 면별 겹쳐 보기 텍스처 6장 (RGBA8, N × N). R = 강 값(유량 등급 0~4), G = 호수 값(0, 1)을 바이트 그대로 넣습니다.
+    /// 면별 겹쳐 보기 텍스처 6장 (RGBA8, N × N). R = 강 값(유량 등급 0~4), G = 호수 값(0, 1),
+    /// B = 작은 화산섬 값(0, 1)을 바이트 그대로 넣습니다.
     /// 셰이더가 등급별 색과 '몇 등급부터 그릴지'를 정합니다.
     /// </summary>
     public ImageTexture[] OverlayTextures()
@@ -696,6 +694,7 @@ public sealed class GlobeData
         int nn = FaceRes * FaceRes;
         byte[] rivers = _overlayValues.GetValueOrDefault("rivers", []);
         byte[] lakes = _overlayValues.GetValueOrDefault("lakes", []);
+        byte[] islets = _overlayValues.GetValueOrDefault("islets", []);
         var outTex = new ImageTexture[FaceCount];
         for (int f = 0; f < FaceCount; f++)
         {
@@ -706,6 +705,7 @@ public sealed class GlobeData
                 int k = i * 4;
                 bytes[k] = rivers.Length == 0 ? (byte)0 : rivers[b + i];
                 bytes[k + 1] = lakes.Length == 0 ? (byte)0 : lakes[b + i];
+                bytes[k + 2] = islets.Length == 0 ? (byte)0 : islets[b + i];
                 bytes[k + 3] = 255;
             }
             outTex[f] = ImageTexture.CreateFromImage(Image.CreateFromData(FaceRes, FaceRes, false, Image.Format.Rgba8, bytes));

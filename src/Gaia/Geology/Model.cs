@@ -84,6 +84,30 @@ public sealed class LayerColumns
         return new LayerColumns(strataBottom, strataRock, nLayers, null, null);
     }
 
+    /// <summary>
+    /// covered 가 참인 칸의 맨 위에 rock 층을 하나 얹은 기둥. 그 층의 바닥은 얹기 전의 지표(baseZ)이고, 이미 깎여 없어진 층(바닥이 옛 지표보다
+    /// 높은 층)은 두께 0 이 됩니다. 덮이지 않은 칸은 맨 위층을 두께 0 으로 한 번 더 적으므로, 어느 높이에서 읽어도 전과 같은 암석이
+    /// 나옵니다. 행성 칸의 높이는 평균이라 그 위의 능선까지 암석을 읽기 때문에(Finder.CarbonateFraction) 이 약속이 필요합니다.
+    /// </summary>
+    public LayerColumns WithCover(byte rock, bool[] covered, double[] baseZ)
+    {
+        int nl = NLayers;
+        double[] bottom = new double[NCells * (nl + 1)];
+        byte[] rocks = new byte[NCells * (nl + 2)];
+        Parallelism.For(0, NCells, c =>
+        {
+            double top = covered[c] ? baseZ[c] : nl > 0 ? Bottom[c * nl] : baseZ[c];
+            bottom[c * (nl + 1)] = top;
+            rocks[c * (nl + 2)] = covered[c] ? rock : Rock[c * (nl + 1)];
+            for (int k = 0; k < nl; k++)
+            {
+                bottom[(c * (nl + 1)) + 1 + k] = Math.Min(Bottom[(c * nl) + k], top);
+            }
+            Array.Copy(Rock, c * (nl + 1), rocks, (c * (nl + 2)) + 1, nl + 1);
+        });
+        return FromColumns(bottom, rocks, nl + 1);
+    }
+
     /// <summary>고도 z ((N,) 또는 (N, M) 행 우선) 가 속한 층 번호.</summary>
     public int[] LayerIndex(double[] z) => Model.LayerIndex(Bottom, NLayers, z);
 
@@ -186,6 +210,8 @@ public static class Model
         double foldW = cfg.F("geology.fold_belt_width_m");
         double arcHalf = ArcBeltFraction * cfg.F("geology.arc_belt_width_m");
         double arcFoldGap = cfg.FOr("geology.arc_fold_gap_m", ArcFoldGapM);
+        // 바다 지각 위로 솟은 화산섬은 화산암입니다.
+        double[]? island = fields.Contains("volcano_rise_m") ? FieldSet.ToFloat64(Field(fields, "volcano_rise_m", n)) : null;
         byte[] output = new byte[n];
         for (int c = 0; c < n; c++)
         {
@@ -197,7 +223,7 @@ public static class Model
             {
                 output[c] = FoldThrust;
             }
-            if (isArc)
+            if (isArc || (island is not null && island[c] > 0.0))
             {
                 output[c] = Arc;
             }

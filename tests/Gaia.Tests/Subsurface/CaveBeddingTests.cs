@@ -80,6 +80,15 @@ public sealed class CaveBeddingTests
         return (g, z, levels, outlet, allowed, area);
     }
 
+    /// <summary>
+    /// 물길 하나에서 기울기를 막은 깊이의 정답: 칸마다, 물길 위의 모든 칸의 (그 칸의 깊이 + 0.25 × 두 칸 사이의 거리) 가운데 가장 얕은 값.
+    /// raw 는 샘에서 상류로 늘어놓은 깊이, along 은 샘까지의 거리입니다.
+    /// </summary>
+    private static double[] Gentle(double[] raw, double[] along) =>
+        raw.Select((_, i) => raw.Select((d, j) => d + (CaveNetwork.LoopMaxSlope * Math.Abs(along[i] - along[j]))).Min()).ToArray();
+
+    private static double[] RowGentle(double[] raw) => Gentle(raw, Enumerable.Range(0, raw.Length).Select(col => col * Dx).ToArray());
+
     [Fact]
     public void BedDipFromJitteredNodesMatchesTheHandMadePlane()
     {
@@ -188,23 +197,31 @@ public sealed class CaveBeddingTests
         double span = CaveNetwork.LoopDepth(toSpring[sink], PlaneDipSin);
         Assert.InRange(span, 5.0, 40.0);
 
-        // 층리면은 폭 간격으로 겹겹이 있습니다. 통로 깊이 = (물 높이 − 층리면) 을 폭으로 나눈 나머지이고, 샘까지 거리의 0.5배를 넘지 않습니다.
-        foreach (int c in path)
+        // 층리면은 폭 간격으로 겹겹이 있습니다. 통로 깊이 = (물 높이 − 층리면) 을 폭으로 나눈 나머지이고, 샘까지 거리의 0.25배를 넘지 않습니다.
+        // 면을 바꿔 타는 자리에서도 이웃 칸보다 (거리 × 0.25) 넘게 깊어지지 않습니다.
+        int[] up = path.AsEnumerable().Reverse().ToArray();
+        double[] raw = up.Select(c =>
         {
             double above = levels[c] - bedZ[c];
             double saw = above - (span * Math.Floor(above / span));
-            double drop = Math.Min(saw, CaveNetwork.SpringRiseSlope * toSpring[c]);
-            Assert.Equal(levels[c] + (CaveNetwork.StreamLift * R) - drop, net.AxisZ[c], tolerance: 1e-6);
+            return Math.Min(saw, CaveNetwork.SpringRiseSlope * toSpring[c]);
+        }).ToArray();
+        double[] gentle = Gentle(raw, up.Select(c => toSpring[c]).ToArray());
+        for (int i = 0; i < up.Length; i++)
+        {
+            Assert.Equal(levels[up[i]] + (CaveNetwork.StreamLift * R) - gentle[i], net.AxisZ[up[i]], tolerance: 1e-6);
         }
+        HashSet<int> onBed = up.Where((_, i) => Math.Abs(raw[i] - gentle[i]) < 1e-9).ToHashSet();
+        Assert.True(onBed.Count > up.Length / 2, $"면 위에 놓인 칸이 {up.Length}칸 가운데 {onBed.Count}칸뿐입니다");
         // 그래서 칸 사이에서 통로의 높이 차는 층리면의 높이 차와 같거나(면을 따라감), 폭만큼 다릅니다(세로 틈을 타고 다른 면으로 옮겨 탐).
-        // 옮겨 타는 자리는 (물 높이 − 층리면) 이 폭의 배수를 지나는 자리뿐입니다. 샘 쪽 자르기가 걸리지 않는 칸만 봅니다.
+        // 옮겨 타는 자리는 (물 높이 − 층리면) 이 폭의 배수를 지나는 자리뿐입니다. 샘 쪽 자르기와 기울기 막기가 걸리지 않는 칸만 봅니다.
         int moves = 0;
         int crossings = 0;
         for (int i = 0; i < path.Count - 1; i++)
         {
             int c = path[i];
             int q = path[i + 1];
-            if (toSpring[q] < 2.0 * span)
+            if (toSpring[q] < 2.0 * span || !onBed.Contains(c) || !onBed.Contains(q))
             {
                 continue;
             }
@@ -214,7 +231,7 @@ public sealed class CaveBeddingTests
             crossings += Math.Floor((levels[c] - bedZ[c]) / span) != Math.Floor((levels[q] - bedZ[q]) / span) ? 1 : 0;
         }
         Assert.Equal(crossings, moves);
-        Assert.True(moves >= 2, $"통로가 층리면을 바꿔 탄 자리가 {moves}곳뿐이라 톱니를 시험하지 못합니다");
+        Assert.True(moves >= 1, $"통로가 층리면을 바꿔 탄 자리가 {moves}곳뿐이라 톱니를 시험하지 못합니다");
     }
 
     [Fact]
@@ -259,18 +276,30 @@ public sealed class CaveBeddingTests
             double above = levels[Cell(Row, col)] - bed[Cell(Row, col)];
             return above - (Span(col) * Math.Floor(above / Span(col)));
         }
+        // 칸마다의 깊이를 물길을 따라 이어 구한 값. 통로는 이 깊이에서 기울기만 막은 자리에 놓입니다.
+        double[] saw = new double[SinkCol + 1];
+        for (int col = 0; col <= SinkCol; col++)
+        {
+            int c = Cell(Row, col);
+            saw[col] = col == 0
+                ? CaveNetwork.SawtoothDepth(Span(col), levels[c] - bed[c], double.NaN, double.NaN)
+                : CaveNetwork.SawtoothDepth(Span(col), levels[c] - bed[c], levels[c - 1] - bed[c - 1], saw[col - 1]);
+        }
+        double[] gentle = RowGentle(saw.Select((d, col) => Math.Min(d, CaveNetwork.SpringRiseSlope * Dx * col)).ToArray());
+        for (int col = 0; col <= SinkCol; col++)
+        {
+            Assert.Equal(levels[Cell(Row, col)] + (CaveNetwork.StreamLift * R) - gentle[col], net.AxisZ[Cell(Row, col)], tolerance: 1e-9);
+        }
         int moves = 0;
         int foldedMoves = 0;
-        // 1열과 그 위는 샘까지 25 m 넘게 떨어져 샘 쪽 자르기(거리 × 0.5)가 폭보다 깊어 걸리지 않습니다.
         for (int col = 2; col <= SinkCol; col++)
         {
             int c = Cell(Row, col);
             int q = Cell(Row, col - 1);
             Assert.Equal(q, net.Parent[c]);
-            double drop = levels[c] + (CaveNetwork.StreamLift * R) - net.AxisZ[c];
-            Assert.InRange(drop, 0.0, Span(col));
-            // 통로의 높이 차는 층리면의 높이 차와 같거나, 이 칸의 폭의 배수만큼 다릅니다.
-            double k = ((net.AxisZ[q] - net.AxisZ[c]) - (bed[q] - bed[c])) / Span(col);
+            Assert.InRange(saw[col], 0.0, Span(col));
+            // 면을 따라간 높이의 차는 층리면의 높이 차와 같거나, 이 칸의 폭의 배수만큼 다릅니다.
+            double k = ((levels[q] - saw[col - 1]) - (levels[c] - saw[col]) - (bed[q] - bed[c])) / Span(col);
             Assert.Equal(Math.Round(k), k, tolerance: 1e-9);
             moves += Math.Round(k) != 0.0 ? 1 : 0;
             // 칸마다 따로 구한 나머지로 놓으면, 두 칸의 통로 높이 차가 층리면의 높이 차와 어긋나는 자리.
@@ -285,7 +314,7 @@ public sealed class CaveBeddingTests
     [Fact]
     public void PassageRisesToTheSpringNoSteeperThanTheLimit()
     {
-        // 샘 높이 자르기: 샘에서는 물이 지표로 나와야 하므로, 샘에서 거리 D 떨어진 통로는 물 높이 아래 0.5·D 보다 깊지 않습니다.
+        // 샘 높이 자르기: 샘에서는 물이 지표로 나와야 하므로, 샘에서 거리 D 떨어진 통로는 물 높이 아래 0.25·D 보다 깊지 않습니다.
         (CellGraph g, double[] z, double[] levels, bool[] outlet, bool[] allowed, double[] area) = RowWorld();
         int n = N * N;
         const double sin = 0.4;
@@ -305,11 +334,11 @@ public sealed class CaveBeddingTests
         for (int col = 0; col <= SinkCol; col++)
         {
             int c = Cell(Row, col);
-            // 0열(샘) 0 m, 1열(25 m) 12.5 m, 2열(50 m)부터 20 m.
+            // 0열(샘) 0 m, 1열(25 m) 6.25 m, 2열 12.5 m, 3열 18.75 m, 4열(100 m)부터 20 m.
             double drop = Math.Min(deep, CaveNetwork.SpringRiseSlope * Dx * col);
             Assert.Equal(levels[c] + (CaveNetwork.StreamLift * R) - drop, net.AxisZ[c], tolerance: 1e-9);
         }
-        // 샘으로 올라오는 마지막 조각의 기울기는 0.5 에서 물 높이가 샘 쪽으로 낮아지는 몫(0.002)을 뺀 값입니다.
+        // 샘으로 올라오는 마지막 조각의 기울기는 0.25 에서 물 높이가 샘 쪽으로 낮아지는 몫(0.002)을 뺀 값입니다.
         double rise = (net.AxisZ[Cell(Row, 0)] - net.AxisZ[Cell(Row, 1)]) / Dx;
         Assert.Equal(CaveNetwork.SpringRiseSlope - 0.002, rise, tolerance: 1e-9);
     }
@@ -317,10 +346,10 @@ public sealed class CaveBeddingTests
     [Fact]
     public void CaveLakesAreRunsOfDeepWaterUnderAnAirGap()
     {
-        // 동굴 호수 규칙: 물 깊이가 2.5 m 이상이고 천장 아래에 0.5 m 이상 빈 통로 칸을 물길을 따라 이어 묶고, 묶음마다 물이 가장
-        // 깊은 칸 하나를 호수의 자리로 셉니다. 반지름 2 m 통로의 가운데 선은 물 높이 + 0.8 m − (내려간 깊이 d) 라,
-        // 물 깊이는 d + 1.2 m, 천장 아래 빈 높이는 2.8 m − d 입니다. 그래서 d 가 1.3~2.3 m 인 칸이 호수 칸이고,
-        // d 가 2.8 m 이상인 칸은 천장까지 잠깁니다.
+        // 동굴 호수 규칙: 물 깊이가 1.5 m 이상이고 천장 아래에 0.5 m 이상 빈 통로 칸을 물길을 따라 이어 묶고, 묶음마다 물이 가장
+        // 깊은 칸 하나를 호수의 자리로 셉니다. 반지름 1.2 m 통로의 가운데 선은 물 높이 + 0.48 m − (내려간 깊이 d) 라,
+        // 물 깊이는 d + 0.72 m, 천장 아래 빈 높이는 1.68 m − d 입니다. 그래서 d 가 0.78~1.18 m 인 칸이 호수 칸이고,
+        // d 가 1.68 m 이상인 칸은 천장까지 잠깁니다.
         (CellGraph g, double[] z, double[] levels, bool[] outlet, bool[] allowed, double[] area) = RowWorld();
         int n = N * N;
         const double sin = 0.4;
@@ -328,8 +357,8 @@ public sealed class CaveBeddingTests
         // 열마다 내려간 깊이 d [m] (0열은 샘이라 0 으로 자름).
         double[] d =
         [
-            0.3, 0.5, 0.8, 1.5, 2.0, 2.2, 0.4, 0.3, 1.8, 0.2, 5.0, 6.0,
-            1.4, 1.9, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+            0.3, 0.5, 0.7, 0.8, 0.9, 1.1, 0.4, 0.3, 1.0, 0.2, 5.0, 6.0,
+            0.8, 1.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
         ];
         Assert.Equal(SinkCol + 1, d.Length);
         double[] bed = Enumerable.Repeat(double.NaN, n).ToArray();
@@ -352,7 +381,7 @@ public sealed class CaveBeddingTests
             Assert.Equal(levels[Cell(Row, lakeCols[i])], net.LakeXyz[(i * 3) + 2]);
         }
 
-        // 천장까지 잠긴 조각은 양 끝이 모두 d ≥ 2.8 m 인 11열 → 10열 하나입니다.
+        // 천장까지 잠긴 조각은 양 끝이 모두 d ≥ 1.68 m 인 11열 → 10열 하나입니다.
         double Axis(int col) => levels[Cell(Row, col)] + (CaveNetwork.StreamLift * R) - (col == 0 ? 0.0 : d[col]);
         double Segment(int col) => Math.Sqrt((Dx * Dx) + Math.Pow(Axis(col - 1) - Axis(col), 2));
         Assert.Equal(Segment(11), net.FloodedM, tolerance: 1e-9);
@@ -415,6 +444,7 @@ public sealed class CaveBeddingTests
         CaveNetwork net = CaveNetwork.Build(
             g, z, levels, outlet, allowed, area, Params, new CaveNetworkFields(BedZ: bed, DipSin: dip, SolubleFloorAt: FloorAt));
         Assert.Equal(SinkCol + 1, asked);
+        double[] raw = new double[SinkCol + 1];
         for (int col = 0; col <= SinkCol; col++)
         {
             int c = Cell(Row, col);
@@ -423,16 +453,24 @@ public sealed class CaveBeddingTests
             double floor = Floor(col, levels[c]);
             if (double.IsFinite(floor))
             {
-                // 15열부터: 12 − 0.6·R = 10.8 m 까지만 내려가 통로 바닥이 녹는 암석의 바닥에 닿습니다. 10~14열: 내려가지 않습니다.
+                // 15열부터: 12 − 0.6·R = 11.28 m 까지만 내려가 통로 바닥이 녹는 암석의 바닥에 닿습니다. 10~14열: 내려가지 않습니다.
                 drop = Math.Min(drop, Math.Max(top - R - floor, 0.0));
             }
-            Assert.Equal(top - drop, net.AxisZ[c], tolerance: 1e-9);
-            if (col >= 15)
+            raw[col] = drop;
+        }
+        // 바닥이 갑자기 얕아지는 10열과 14열 둘레에서는 통로가 0.25 의 기울기로 올라옵니다: 9열과 15열은 6.25 m, 8열과 16열은 12.5 m(또는 11.28 m)보다 깊지 않습니다.
+        double[] gentle = RowGentle(raw);
+        for (int col = 0; col <= SinkCol; col++)
+        {
+            int c = Cell(Row, col);
+            Assert.Equal(levels[c] + (CaveNetwork.StreamLift * R) - gentle[col], net.AxisZ[c], tolerance: 1e-9);
+            if (col >= 16)
             {
                 Assert.Equal(levels[c] - 12.0, net.AxisZ[c] - R, tolerance: 1e-9);
             }
         }
-        Assert.Equal(levels[Cell(Row, 7)] + (CaveNetwork.StreamLift * R) - deep, net.AxisZ[Cell(Row, 7)], tolerance: 1e-9);
+        // 5열(샘에서 125 m, 바닥 모름)은 얕은 자리에서 멀어 층리면을 그대로 따라갑니다. 7열은 10열에서 75 m 라 18.75 m 까지만 내려갑니다.
+        Assert.Equal(levels[Cell(Row, 7)] + (CaveNetwork.StreamLift * R) - 18.75, net.AxisZ[Cell(Row, 7)], tolerance: 1e-9);
         Assert.Equal(levels[Cell(Row, 5)] + (CaveNetwork.StreamLift * R) - deep, net.AxisZ[Cell(Row, 5)], tolerance: 1e-9);
     }
 

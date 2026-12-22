@@ -339,7 +339,7 @@ def planet_rows(b: Bundle, ref: dict) -> list[dict]:
                 )
             )
 
-    # 4. 대륙붕 몫 (emergent)
+    # 4. 대륙붕 몫 (forced)
     title, what = "대륙붕 넓이 몫", "바다 가운데 200 m 보다 얕은 곳(대륙붕)의 몫"
     if et:
         g = float(area[ocean & (z >= -200.0)].sum() / max(area[ocean].sum(), 1e-300))
@@ -348,7 +348,7 @@ def planet_rows(b: Bundle, ref: dict) -> list[dict]:
                 "planet.shelf_fraction",
                 "planet",
                 "etopo",
-                "emergent",
+                "forced",
                 title,
                 what,
                 g,
@@ -357,8 +357,9 @@ def planet_rows(b: Bundle, ref: dict) -> list[dict]:
                 f"{et['shelf_fraction_of_ocean']:.3f}",
                 how="두 막대가 같을수록 닮았습니다. 지구는 바다 넓이의 약 7%가 대륙붕입니다.",
                 note=(
-                    "대륙 가장자리가 얼마나 천천히 깊어지는지를 봅니다. 점수표 planet.shelf_area "
-                    "와 같은 성질입니다."
+                    "얕은 바다의 폭과 깊이는 설정([shelf])에서 받은 지구 값이라 "
+                    "닮음의 근거가 아닙니다. "
+                    "해안선이 길수록 이 몫도 커집니다. 점수표 planet.shelf_area 와 같은 성질입니다."
                 ),
             )
         )
@@ -368,7 +369,7 @@ def planet_rows(b: Bundle, ref: dict) -> list[dict]:
                 "planet.shelf_fraction",
                 "planet",
                 "etopo",
-                "emergent",
+                "forced",
                 title,
                 what,
                 "no_reference",

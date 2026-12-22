@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Gaia.Core;
 
@@ -8,77 +7,10 @@ namespace Gaia.Core;
 /// </summary>
 /// <remarks>
 /// 힙의 키는 출발 칸까지의 현 길이 제곱이고, 같은 키면 셀 번호로 순서를 정합니다. 꺼내는 순서가 결과를
-/// 정하므로 numba 의 이진 힙을 그대로 옮겼습니다(<c>PriorityQueue</c> 를 쓰지 않음, docs/csharp_port.md 6장 core ②).
+/// 정하지만 (키, 셀 번호) 순서는 하나뿐이라, 이 순서로 꺼내는 힙이면 모두 결과가 같습니다 (docs/csharp_port.md 6장 core ②).
 /// </remarks>
 public static class Distance
 {
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool HeapLess(double[] hkey, long[] hcell, int a, int b)
-    {
-        if (hkey[a] < hkey[b])
-        {
-            return true;
-        }
-        if (hkey[a] > hkey[b])
-        {
-            return false;
-        }
-        return hcell[a] < hcell[b];
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void HeapSwap(double[] hkey, long[] hcell, long[] hsrc, int a, int b)
-    {
-        (hkey[a], hkey[b]) = (hkey[b], hkey[a]);
-        (hcell[a], hcell[b]) = (hcell[b], hcell[a]);
-        (hsrc[a], hsrc[b]) = (hsrc[b], hsrc[a]);
-    }
-
-    private static void SiftUp(double[] hkey, long[] hcell, long[] hsrc, int k)
-    {
-        while (k > 0)
-        {
-            int parent = (k - 1) >> 1;
-            if (HeapLess(hkey, hcell, k, parent))
-            {
-                HeapSwap(hkey, hcell, hsrc, k, parent);
-                k = parent;
-            }
-            else
-            {
-                break;
-            }
-        }
-    }
-
-    private static void SiftDown(double[] hkey, long[] hcell, long[] hsrc, int size)
-    {
-        int k = 0;
-        while (true)
-        {
-            int left = (2 * k) + 1;
-            if (left >= size)
-            {
-                break;
-            }
-            int best = left;
-            int right = left + 1;
-            if (right < size && HeapLess(hkey, hcell, right, left))
-            {
-                best = right;
-            }
-            if (HeapLess(hkey, hcell, best, k))
-            {
-                HeapSwap(hkey, hcell, hsrc, k, best);
-                k = best;
-            }
-            else
-            {
-                break;
-            }
-        }
-    }
-
     /// <summary>
     /// 벡터 전파 다익스트라 (_propagate_sources). pos (N,3) [m], nbr (N,K), isSource (N,).
     /// 반환: key (N,) 출발 칸까지 현 길이 제곱 [m²] (닿지 않으면 +∞), src (N,) (없으면 −1).
@@ -93,37 +25,40 @@ public static class Distance
         Array.Fill(key, double.PositiveInfinity);
         Array.Fill(src, -1L);
 
-        int cap = Math.Max(16, nCells + (nCells / 2));
-        double[] hkey = new double[cap];
-        long[] hcell = new long[cap];
-        long[] hsrc = new long[cap];
-        int size = 0;
-        // 출발 칸은 키 0, 셀 번호 순으로 넣으므로 그대로 힙 순서입니다.
         for (int c = 0; c < nCells; c++)
         {
             if (isSource[c])
             {
                 key[c] = 0.0;
                 src[c] = c;
-                hkey[size] = 0.0;
-                hcell[size] = c;
-                hsrc[size] = c;
-                size++;
             }
         }
 
-        while (size > 0)
+        var heap = new CellHeap(nCells / 4);
+        int nextSource = 0;
+        while (true)
         {
-            double k0 = hkey[0];
-            long c = hcell[0];
-            long s = hsrc[0];
-            size--;
-            if (size > 0)
+            // 출발 칸은 키가 0 이고 셀 번호 순으로 이미 줄 서 있으므로 힙에 넣지 않고, 힙의 맨 위와 견줘 앞선 쪽을 꺼냅니다.
+            while (nextSource < nCells && !isSource[nextSource])
             {
-                hkey[0] = hkey[size];
-                hcell[0] = hcell[size];
-                hsrc[0] = hsrc[size];
-                SiftDown(hkey, hcell, hsrc, size);
+                nextSource++;
+            }
+            double k0;
+            int c;
+            int s;
+            if (nextSource < nCells
+                && (heap.Count == 0 || heap.Top.Key > 0.0 || heap.Top.Cell > nextSource))
+            {
+                (k0, c, s) = (0.0, nextSource, nextSource);
+                nextSource++;
+            }
+            else if (heap.Count > 0)
+            {
+                (k0, c, s) = heap.Pop();
+            }
+            else
+            {
+                break;
             }
             // 그 사이 더 가까운 출발 칸으로 바뀐 칸이면 낡은 원소이므로 건너뜁니다.
             if (k0 != key[c] || s != src[c])
@@ -136,7 +71,8 @@ public static class Distance
             for (int slot = 0; slot < nSlots; slot++)
             {
                 int v = nbr[(c * nSlots) + slot];
-                if (v < 0)
+                // 이미 같은 출발 칸이 적힌 이웃은 거리도 같으므로 다시 재지 않습니다.
+                if (v < 0 || src[v] == s)
                 {
                     continue;
                 }
@@ -152,18 +88,7 @@ public static class Distance
                 {
                     key[v] = d2;
                     src[v] = s;
-                    if (size == cap)
-                    {
-                        cap *= 2;
-                        Array.Resize(ref hkey, cap);
-                        Array.Resize(ref hcell, cap);
-                        Array.Resize(ref hsrc, cap);
-                    }
-                    hkey[size] = d2;
-                    hcell[size] = v;
-                    hsrc[size] = s;
-                    SiftUp(hkey, hcell, hsrc, size);
-                    size++;
+                    heap.Push(d2, v, s);
                 }
             }
         }

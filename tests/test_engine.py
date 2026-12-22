@@ -370,6 +370,10 @@ def test_engine_loads_console_bake(engine, cave_run, tmp_path):
     # 플레이어가 지나갈 만큼 넓은 입구 구멍마다 떨어져 동굴 바닥에 섭니다.
     # 떨어져 보는 구멍은 6곳까지입니다.
     faces = man["file_meta"]["caves"]["faces"]
+    edge = re.search(
+        r"가장자리 벽: 서쪽 가장자리에서 지표가 동굴 최저점보다 높은 (\d+)곳이 모두 막힘", out
+    )
+    assert edge and int(edge.group(1)) > 0, out
     assert f"동굴 걷기: 충돌 삼각형 {faces} " in out
     walked = r"\d+번 입구로 [\d.]+ m 걸어 들어가 지표 [\d.]+ m 아래 통로 바닥에 섬"
     assert re.search(walked, out), out

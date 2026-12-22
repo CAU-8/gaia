@@ -10,7 +10,8 @@ namespace Gaia.Subsurface;
 /// 동굴 층과 입구 (docs/pipeline.md 8.4).
 /// </summary>
 /// <remarks>
-/// 0층은 녹는 암석 안의 지금 물 높이(아래 지하수면), 위층은 가까운 강 수면 + k·f_k·골짜기 깊이(옛 강 높이)입니다.
+/// 0층은 녹는 암석 안의 지금 물 높이(아래 지하수면), 위층 k 는 가까운 강 수면 + k·Δ(옛 강 높이)입니다. Δ 는 땅이 솟는 속도와
+/// 강이 파기를 쉬는 간격으로 정합니다(LevelGap).
 /// 위층은 그 물 높이보다 통로 반지름 넘게 높아야(마른 층) 남깁니다. 두 층 모두 지표 아래 groundwater.max_depth_m
 /// 안에만 둡니다(회랑 재질 부피를 굽는 깊이). 입구 칸은 entrance_spacing_m 안에 하나만 남깁니다.
 /// </remarks>
@@ -293,11 +294,29 @@ public static class Caves
         return floor;
     }
 
+    /// <summary>강이 파기를 쉬는 간격 [yr] (caves.level_period_yr 가 없을 때). 스위스 지벤헹스테 동굴 14층의 평균 간격이 약 30만 년입니다.</summary>
+    public const double LevelPeriodYr = 3.0e5;
+
+    /// <summary>위층을 두는, 가까운 강에서 가장 먼 거리 [m] (caves.level_reach_m 이 없을 때).</summary>
+    public const double LevelReachM = 2_500.0;
+
+    /// <summary>
+    /// 위아래로 이웃한 동굴 층 사이의 높이 차 Δ [m].
+    /// 강이 쉬지 않고 파 내려가면 깊은 협곡 하나만 생기고, 파기를 쉴 때마다 그 높이에 가로로 긴 통로가 하나 생깁니다 (Audra 외 2007).
+    /// 쉬는 간격을 T 년으로 두면 강은 그 사이에 U·T 만큼 내려가므로 Δ = U·T 입니다. 이 값이 통로가 자라는 높이 범위(activeZoneM)와
+    /// 통로 지름을 더한 것보다 작으면 위아래 통로가 겹쳐 한 층으로 보이므로, 그 합보다 작아지지 않게 합니다. 솟지 않는 땅은 옛 강
+    /// 높이가 위에 남지 않아 NaN 입니다.
+    /// 예: U = 0.1 mm/yr, T = 30만 년이면 30 m 입니다. U = 0.01 mm/yr 면 3 m 라서 10 + 6 = 16 m 로 올립니다.
+    /// </summary>
+    public static double LevelGap(double upliftMPerYr, double periodYr, double activeZoneM, double radiusM) =>
+        upliftMPerYr > 0.0 ? Math.Max(upliftMPerYr * periodYr, activeZoneM + (2.0 * radiusM)) : NpMath.NaN;
+
     /// <summary>
     /// 동굴 층 높이와 입구 비트 (cave_levels). 반환: cave_level_&lt;k&gt;_m (동굴 없으면 NaN), cave_entrance.
     /// </summary>
     public static FieldSet CaveLevels(
-        CellGraph graph, double[] z, double[] zGw, double[] baseLevel, double[] valleyDepth, LayerColumns columns, Config cfg)
+        CellGraph graph, double[] z, double[] zGw, double[] baseLevel, double[] valleyDepth, double[] uplift,
+        double[]? riverDist, LayerColumns columns, Config cfg)
     {
         int n = graph.NCells;
         double[] zz = Water.AsVector(z, n, "z");
@@ -309,6 +328,10 @@ public static class Caves
         if (baseLevel.Length != n)
         {
             throw new ArgumentException($"base_level 은 ({n},) 배열이어야 합니다 (받은 길이: {baseLevel.Length})");
+        }
+        if (uplift.Length != n || (riverDist is not null && riverDist.Length != n))
+        {
+            throw new ArgumentException($"uplift, riverDist 는 ({n},) 배열이어야 합니다 (받은 길이: {uplift.Length}, {riverDist?.Length})");
         }
         foreach (double v in valleyDepth)
         {
@@ -322,12 +345,14 @@ public static class Caves
             throw new ArgumentException($"columns 의 칸 수 {columns.NCells} 가 그래프 칸 수 {n} 과 다릅니다");
         }
         int levels = (int)cfg.I("caves.levels");
-        double fK = cfg.F("caves.incision_fraction");
+        double period = cfg.FOr("caves.level_period_yr", LevelPeriodYr);
+        double reach = cfg.FOr("caves.level_reach_m", LevelReachM);
+        double active = cfg.FOr("caves.active_zone_m", 0.0);
         double r = cfg.F("caves.passage_radius_m");
         double tol = cfg.F("caves.entrance_tolerance_m");
         double spacing = cfg.F("caves.entrance_spacing_m");
         double maxDepth = cfg.F("groundwater.max_depth_m");
-        // 층마다 필드 cave_level_<k>_m 가 있어야 저장할 수 있습니다. 지금 필드 표에는 0층과 1층뿐입니다.
+        // 층마다 필드 cave_level_<k>_m 가 있어야 저장할 수 있습니다. 지금 필드 표에는 0층부터 3층까지 있습니다.
         int supported = 0;
         while (supported < MaxLevels && Fields.All.ContainsKey(LevelFieldName(supported)))
         {
@@ -339,11 +364,11 @@ public static class Caves
                 $"caves.levels 는 1..{supported} 이어야 합니다: {levels}. 층을 더 두려면 src/Gaia/Core/Fields.cs 에 "
                 + $"{LevelFieldName(supported)} 필드를 먼저 더하세요");
         }
-        if (!(fK >= 0.0 && r > 0.0 && tol >= 0.0 && spacing >= 0.0))
+        if (!(period > 0.0 && reach > 0.0 && r > 0.0 && tol >= 0.0 && spacing >= 0.0))
         {
             throw new ArgumentException(
-                "caves 설정은 incision_fraction ≥ 0, passage_radius_m > 0, entrance_tolerance_m ≥ 0, entrance_spacing_m ≥ 0 "
-                + $"이어야 합니다. 받은 값: {fK}, {r}, {tol}, {spacing}");
+                "caves 설정은 level_period_yr > 0, level_reach_m > 0, passage_radius_m > 0, entrance_tolerance_m ≥ 0, entrance_spacing_m ≥ 0 "
+                + $"이어야 합니다. 받은 값: {period}, {reach}, {r}, {tol}, {spacing}");
         }
         var names = new List<string>();
         for (int k = 0; k < levels; k++)
@@ -353,15 +378,19 @@ public static class Caves
         Fields.CheckFields(names);
 
         // 0층: 녹는 암석 안의 지금 물 높이(zGw 로 받는 아래 지하수면). 지표 아래 최대 깊이 안일 때만.
-        // 위층: 옛 강 높이 = 가까운 강 수면 + k·f_k·골짜기 깊이. 0층 물 높이보다 r 넘게 높고(마른 층) 최대 깊이 안일 때만.
+        // 위층: 옛 강 높이 = 가까운 강 수면 + k·Δ (LevelGap). 옛 강은 골짜기 가장자리보다 높이 흐를 수 없으므로 k·Δ 가 골짜기 깊이를
+        // 넘지 않고, 0층 물 높이보다 r 넘게 높고(마른 층) 최대 깊이 안일 때만. 강에서 먼 땅의 물은 옛 강 높이를 따르지 않아서
+        // (프랑스 그랑코스에서는 강에서 2.5~5 km 떨어진 동굴이 이 규칙에 어긋남) riverDist 가 level_reach_m 안일 때만 둡니다.
         double[] zk = new double[n * levels];
         for (int c = 0; c < n; c++)
         {
             zk[c * levels] = zz[c] - gw[c] <= maxDepth ? gw[c] : NpMath.NaN;
             for (int k = 1; k < levels; k++)
             {
-                double v = baseLevel[c] + (k * fK * valleyDepth[c]);
-                zk[(c * levels) + k] = v > gw[c] + r && zz[c] - v <= maxDepth ? v : NpMath.NaN;
+                double rise = k * LevelGap(uplift[c], period, active, r);
+                double v = baseLevel[c] + rise;
+                bool near = riverDist is null || riverDist[c] <= reach;
+                zk[(c * levels) + k] = near && rise <= valleyDepth[c] && v > gw[c] + r && zz[c] - v <= maxDepth ? v : NpMath.NaN;
             }
         }
         byte[] rock = Model.RockAt(columns.Bottom, columns.Rock, columns.NLayers, zk);

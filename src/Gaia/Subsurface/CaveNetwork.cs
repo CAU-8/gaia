@@ -39,10 +39,12 @@ public sealed record CaveNetworkParams(
 /// 바닥(가운데 선 − 반지름)이 이 높이 아래로 가지 않습니다. 통로의 꺾임을 다듬은 뒤의 자리에서 묻습니다. NaN 을 돌려준 자리와
 /// 주지 않은 경우는 막지 않습니다.
 /// </param>
+/// <param name="Joints">판이 누르는 힘으로 바위에 난 금과 파쇄대. 통로가 금의 방향을 따르게 합니다 (없으면 방향을 따지지 않음).</param>
 public sealed record CaveNetworkFields(
     double[]? DischargeM3PerYr = null, long[]? Receiver = null, double[]? UpliftMPerYr = null, double[]? BedZ = null,
     double[]? DipSin = null, double[]? StreamLossM3PerYr = null, Func<int[], double[]>? GroundAtNodes = null,
-    double[]? StreamRouteLevel0 = null, Func<double[], double[], double[], double[]>? SolubleFloorAt = null);
+    double[]? StreamRouteLevel0 = null, Func<double[], double[], double[], double[]>? SolubleFloorAt = null,
+    JointSystem? Joints = null);
 
 /// <summary>
 /// 통로 그물의 모양을 잰 값. 실제 동굴 지도 34개에서 잰 범위 (Collon 외 2017, 정정 2021): 마디에 이어진 가지 수의 평균 1.75~2.57
@@ -88,10 +90,11 @@ public sealed class CaveNetwork
     public const double ShaftAboveGroundM = 10.0;
 
     /// <summary>
-    /// 통로 반지름의 아래 한계 [m]. 동굴 메시는 2 m 칸으로 만듭니다. 반지름이 2 m 보다 작은 관은 칸 사이로 빠져
-    /// 메시가 토막 나므로 이보다 가늘게 두지 않습니다. 지구의 작은 통로는 이보다 가는 것이 많습니다.
+    /// 통로 반지름의 아래 한계 [m]. 사람이 들어가 잰 동굴 49개의 반지름은 가운데값이 1.20 m 입니다 (Frantz 외 2021). 물의 양으로
+    /// 셈한 굵기는 이보다 가는 것이 많지만, 그런 통로는 사람이 들어가지 못해 동굴 지도에 나오지 않습니다. 그리는 굵기는 이 값
+    /// 둘레로 굵어졌다 가늘어졌다 합니다 (<see cref="CaveForms"/>).
     /// </summary>
-    public const double RadiusMinM = 2.0;
+    public const double RadiusMinM = 1.2;
 
     /// <summary>싱크홀을 둘 수 있는 가장 얕은 깊이 [m]: 지표에서 동굴 층까지 이만큼 이상일 때만 둡니다.</summary>
     public const double SinkMinDepthM = 10.0;
@@ -125,12 +128,21 @@ public sealed class CaveNetwork
     /// <summary>오르내리는 폭의 위 한계 [m]. Audra &amp; Palmer 2011 은 가장 큰 폭이 200 m 를 넘기도 한다고 적었습니다.</summary>
     public const double LoopMaxM = 200.0;
 
-    /// <summary>샘으로 올라오는 통로의 가장 가파른 기울기 (가정). 0.5 면 샘에서 100 m 떨어진 곳의 통로는 물 높이 아래 50 m 보다 깊지 않습니다.</summary>
-    public const double SpringRiseSlope = 0.5;
+    /// <summary>샘으로 올라오는 통로의 가장 가파른 기울기 (가정). 0.25 면 샘에서 100 m 떨어진 곳의 통로는 물 높이 아래 25 m 보다 깊지 않습니다.</summary>
+    public const double SpringRiseSlope = LoopMaxSlope;
+
+    /// <summary>
+    /// 아래층 통로가 물 높이 아래로 내려가거나 올라오는 가장 가파른 기울기 (가정). 0.25 는 약 14° 입니다. 층리면은 지층이 바뀌는 칸에서
+    /// 높이가 수십~수백 m 건너뛰므로, 막지 않으면 통로가 한 칸 만에 그만큼 꺼졌다 솟습니다.
+    /// </summary>
+    public const double LoopMaxSlope = 0.25;
 
     /// <summary>동굴 호수로 세는 물의 가장 얕은 깊이 [m] 와, 물 위에 남아야 하는 빈 높이 [m].</summary>
-    public const double LakeMinWaterM = 2.5;
+    public const double LakeMinWaterM = 1.5;
     public const double LakeMinAirM = 0.5;
+
+    /// <summary>호수로 세는 칸은 통로가 물 높이를 따라가는 자리보다 이만큼은 꺼져 있어야 합니다 [m]. 굵은 통로를 흐르는 개울과 가릅니다.</summary>
+    public const double LakeMinDropM = 0.5;
 
     private const int PathOctaves = 3;
     private const int SmoothPasses = 2;
@@ -193,6 +205,9 @@ public sealed class CaveNetwork
     /// <summary>(K·N) 통로 가운데 선의 높이 [m]. 통로가 없으면 NaN.</summary>
     public double[] AxisZ { get; private init; } = [];
 
+    /// <summary>(K·N, 2) 통로가 칸을 지나는 자리의 동쪽·북쪽 좌표 [m].</summary>
+    public double[] NodeXy { get; private init; } = [];
+
     /// <summary>(N,) 칸마다 그 칸에서 하류로 나가는 층 통로의 길이 합 [m].</summary>
     public double[] PassageM { get; private init; } = [];
 
@@ -207,6 +222,15 @@ public sealed class CaveNetwork
 
     /// <summary>물이 나오는 샘 수 (통로가 닿은 샘 칸, 층마다 따로 셈).</summary>
     public int NSprings { get; private init; }
+
+    /// <summary>파쇄대를 따라가는 층 통로의 길이 [m].</summary>
+    public double CorridorM { get; private init; }
+
+    /// <summary>
+    /// 층 통로가 바위 금과 나란한 정도 (길이로 무게를 둔 cos 4θ 의 평균, θ 는 통로와 첫째 금의 사잇각). 1 이면 모두 금과 나란하고,
+    /// 0 이면 금과 상관없는 방향입니다. 금을 따르도록 정한 규칙이 그대로 나오는 값(forced)이라 지구다움의 근거로 쓰지 않습니다.
+    /// </summary>
+    public double JointAlignment { get; private init; }
 
     /// <summary>그물의 모양을 잰 값 (Shape). 실제 동굴 지도에서 잰 범위와 비교합니다.</summary>
     public CaveShape Shape { get; private init; } = new(0, 0, 0, 0.0, 0.0, 0.0);
@@ -557,6 +581,7 @@ public sealed class CaveNetwork
         const int nSlots = CellGraph.NSlots;
         double[] discharge = more.DischargeM3PerYr ?? drainageAreaM2;
         double[]? streamLoss = more.StreamLossM3PerYr;
+        JointSystem? joints = more.Joints;
 
         // --- 1. 층마다 샘에서 거꾸로 닿는 칸. 아래층은 물 높이가 샘 쪽으로 낮아지는 길만 셉니다 (위층은 옛 물길이라 따지지 않음).
         bool[] reach = Reach(graph, levels, outlet);
@@ -755,7 +780,8 @@ public sealed class CaveNetwork
                                 continue;
                             }
                         }
-                        double next = pr.Cost + (dist[(v * nSlots) + slot] * 0.5 * (resist[v] + resist[u]));
+                        double step = dist[(v * nSlots) + slot] * 0.5 * (resist[v] + resist[u]);
+                        double next = pr.Cost + (joints is null ? step : step * joints.StepFactor(v, u));
                         if (stamp[u] != search || next < cost[u] || (next == cost[u] && v < pred[u]))
                         {
                             stamp[u] = search;
@@ -791,6 +817,7 @@ public sealed class CaveNetwork
         }
 
         // --- 5. 통로가 지나는 자리: 칸의 대표점(흔들어 둔 점)을 잇고, 꺾임을 두 번 다듬습니다. 샘 칸은 칸 한가운데에 둡니다.
+        //        같은 파쇄대를 따라가는 칸들은 그 선 위로 옮겨, 통로가 칸의 여덟 방향이 아니라 금의 방향으로 곧게 뻗게 합니다.
         double[] xy = new double[kN * n * 2];
         for (int k = 0; k < kN; k++)
         {
@@ -800,6 +827,26 @@ public sealed class CaveNetwork
                 bool atOutlet = outlet[off + c];
                 xy[(off + c) * 2] = atOutlet ? graph.Origin.East + (((c % nx) + 0.5) * dx) : pos[c * 3];
                 xy[((off + c) * 2) + 1] = atOutlet ? graph.Origin.North - (((c / nx) + 0.5) * dx) : pos[(c * 3) + 1];
+            }
+            bool[] onLine = new bool[n];
+            if (joints is not null)
+            {
+                for (int c = 0; c < n; c++)
+                {
+                    int q = parent[off + c];
+                    if (flow[off + c] > 0.0 && q >= 0 && joints.SameCorridor(c, q))
+                    {
+                        onLine[c] = !isSink[c] && !outlet[off + c];
+                        onLine[q] = !isSink[q] && !outlet[off + q];
+                    }
+                }
+                for (int c = 0; c < n; c++)
+                {
+                    if (onLine[c])
+                    {
+                        (xy[(off + c) * 2], xy[((off + c) * 2) + 1]) = joints.OntoCorridor(c, pos[c * 3], pos[(c * 3) + 1]);
+                    }
+                }
             }
             for (int pass = 0; pass < SmoothPasses; pass++)
             {
@@ -822,8 +869,8 @@ public sealed class CaveNetwork
                     double x = xy[(off + c) * 2];
                     double y = xy[((off + c) * 2) + 1];
                     int q = parent[off + c];
-                    // 샘 칸, 싱크홀 칸, 상류 끝은 그대로 둡니다 (입구 굴과 수직굴이 그 자리에 이어집니다).
-                    if (flow[off + c] > 0.0 && q >= 0 && count[c] > 0 && !isSink[c])
+                    // 샘 칸, 싱크홀 칸, 상류 끝은 그대로 둡니다 (입구 굴과 수직굴이 그 자리에 이어집니다). 파쇄대 위의 칸도 그대로 둡니다.
+                    if (flow[off + c] > 0.0 && q >= 0 && count[c] > 0 && !isSink[c] && !onLine[c])
                     {
                         x = ((2.0 * x) + xy[(off + q) * 2] + (sumX[c] / count[c])) / 4.0;
                         y = ((2.0 * y) + xy[((off + q) * 2) + 1] + (sumY[c] / count[c])) / 4.0;
@@ -934,6 +981,7 @@ public sealed class CaveNetwork
             double[]? floor = more.SolubleFloorAt?.Invoke(
                 cells.ConvertAll(c => xy[c * 2]).ToArray(), cells.ConvertAll(c => xy[(c * 2) + 1]).ToArray(),
                 cells.ConvertAll(c => routeLevels[c]).ToArray());
+            double[] drops = new double[n];
             for (int t = 0; t < cells.Count; t++)
             {
                 int c = cells[t];
@@ -943,8 +991,28 @@ public sealed class CaveNetwork
                 {
                     drop = Math.Min(drop, Math.Max(axis[c] - radius[c] - floor[t], 0.0));
                 }
-                axis[c] -= drop;
-                meanLoop += drop;
+                drops[c] = drop;
+            }
+            // 통로가 LoopMaxSlope 보다 가파르게 꺼지거나 솟지 않게, 물길로 이어진 칸들보다 (거리 × 기울기) 넘게 깊은 칸을 얕게 합니다.
+            // 상류 끝에서 하류로 한 번, 하류에서 상류로 한 번 넘기면 이어진 모든 칸에 맞습니다 (통로가 나뭇가지 꼴이라).
+            foreach (int c in cells)
+            {
+                int q = parent[c];
+                if (q >= 0)
+                {
+                    drops[q] = Math.Min(drops[q], drops[c] + (LoopMaxSlope * Step(c, q)));
+                }
+            }
+            for (int t = cells.Count - 1; t >= 0; t--)
+            {
+                int c = cells[t];
+                int q = parent[c];
+                if (q >= 0)
+                {
+                    drops[c] = Math.Min(drops[c], drops[q] + (LoopMaxSlope * Step(c, q)));
+                }
+                axis[c] -= drops[c];
+                meanLoop += drops[c];
                 nLower++;
             }
 
@@ -964,6 +1032,9 @@ public sealed class CaveNetwork
         double[] passageM = new double[n];
         double floodedM = 0.0;
         double lowerM = 0.0;
+        double corridorM = 0.0;
+        double alignedM = 0.0;
+        double totalM = 0.0;
         for (int k = 0; k < kN; k++)
         {
             int off = k * n;
@@ -987,6 +1058,20 @@ public sealed class CaveNetwork
                 segShaft.Add(false);
                 double len = Math.Sqrt(((bx - ax) * (bx - ax)) + ((by - ay) * (by - ay)) + ((bz - az) * (bz - az)));
                 passageM[c] += len;
+                if (joints is not null)
+                {
+                    double ex = bx - ax;
+                    double ey = by - ay;
+                    double flat2 = (ex * ex) + (ey * ey);
+                    if (flat2 > 0.0)
+                    {
+                        double along = (ex * joints.AxisX[c]) + (ey * joints.AxisY[c]);
+                        double cos2 = along * along / flat2;
+                        totalM += len;
+                        alignedM += len * (1.0 - (8.0 * cos2 * (1.0 - cos2)));
+                        corridorM += joints.SameCorridor(c, q) ? len : 0.0;
+                    }
+                }
                 if (k == 0)
                 {
                     lowerM += len;
@@ -1047,7 +1132,8 @@ public sealed class CaveNetwork
             }
             double water = routeLevels[c] - (axis[c] - radius[c]);
             double air = (axis[c] + radius[c]) - routeLevels[c];
-            lakeLike[c] = water >= LakeMinWaterM && air >= LakeMinAirM;
+            double sunk = routeLevels[c] + (StreamLift * radius[c]) - axis[c];
+            lakeLike[c] = water >= LakeMinWaterM && air >= LakeMinAirM && sunk >= LakeMinDropM;
         }
         bool[] counted = new bool[n];
         for (int c0 = 0; c0 < n; c0++)
@@ -1107,11 +1193,14 @@ public sealed class CaveNetwork
             Parent = parent,
             CellRadius = radius,
             AxisZ = axis,
+            NodeXy = xy,
             PassageM = passageM,
             FloodedM = floodedM,
             LowerLevelM = lowerM,
             MeanLoopDepthM = nLower > 0 ? meanLoop / nLower : 0.0,
             NSprings = nSprings,
+            CorridorM = corridorM,
+            JointAlignment = totalM > 0.0 ? alignedM / totalM : 0.0,
         };
 
         // 칸 c 의 물이 층 k 로 들어갈 수 있는지: 그 층이 있고, 샘까지 길이 닿고, 샘 칸이 아니고, 지표에서 충분히 깊을 때.

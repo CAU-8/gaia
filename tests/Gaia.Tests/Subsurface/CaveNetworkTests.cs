@@ -160,9 +160,9 @@ public sealed class CaveNetworkTests
         // 한 해 평균 2 m³/s 인 통로: 큰비 때 60 m³/s 라 3.42 m 가 필요하지만 그리는 위 한계 3 m 로 자릅니다.
         double q = 2.0 * Constants.SecondsPerYear;
         Assert.Equal(RadiusMax, CaveNetwork.Radius(q, 0.0, Params));
-        // 평균 0.2 m³/s: 큰비 때 6 m³/s → (0.1 × 36 ÷ 0.77457)^0.2 ≈ 1.36 m 라 아래 한계 2 m.
-        Assert.Equal(CaveNetwork.RadiusMinM, CaveNetwork.Radius(0.2 * Constants.SecondsPerYear, 0.0, Params));
-        // 평균 1 m³/s: 큰비 때 30 m³/s → 약 2.59 m. 강이 한 해 1 mm 파 내려가는 곳이면 벽이 1 m 만 물러나 아래 한계 2 m.
+        // 평균 0.1 m³/s: 큰비 때 3 m³/s → (0.1 × 9 ÷ 0.77457)^0.2 ≈ 1.03 m 라 아래 한계 1.2 m.
+        Assert.Equal(CaveNetwork.RadiusMinM, CaveNetwork.Radius(0.1 * Constants.SecondsPerYear, 0.0, Params));
+        // 평균 1 m³/s: 큰비 때 30 m³/s → 약 2.59 m. 강이 한 해 1 mm 파 내려가는 곳이면 벽이 1 m 만 물러나 아래 한계 1.2 m.
         var timed = Params with { WallRetreatMPerYr = 1.0e-4, ActiveZoneM = 10.0 };
         Assert.Equal(2.588, CaveNetwork.Radius(Constants.SecondsPerYear, 0.0, timed), 3);
         Assert.Equal(2.588, CaveNetwork.Radius(Constants.SecondsPerYear, 2.0e-4, timed), 3);
@@ -253,7 +253,10 @@ public sealed class CaveNetworkTests
         int n = N * N;
         double[] bed = Enumerable.Range(0, n).Select(c => 50.0 - (0.2 * (((c % N) + 0.5) * Dx))).ToArray();
         double[] dip = Enumerable.Repeat(0.2 / Math.Sqrt(1.04), n).ToArray();
-        CaveNetwork net = CaveNetwork.Build(g, z, levels, outlet, allowed, area, Params, new CaveNetworkFields(BedZ: bed, DipSin: dip));
+        // 싱크홀마다 한 해 평균 1 m³/s 가 들어가 통로 반지름이 2.6~3 m 입니다.
+        double[] q = area.Select(a => a > 0.0 ? Constants.SecondsPerYear : 0.0).ToArray();
+        CaveNetwork net = CaveNetwork.Build(
+            g, z, levels, outlet, allowed, area, Params, new CaveNetworkFields(DischargeM3PerYr: q, BedZ: bed, DipSin: dip));
         int spring = Cell(N / 2, 0);
         double deepest = 0.0;
         for (int c = 0; c < n; c++)
@@ -272,7 +275,18 @@ public sealed class CaveNetworkTests
         Assert.True(deepest > 5.0, $"가장 깊이 내려간 곳이 {deepest} m 입니다");
         Assert.True(net.MeanLoopDepthM > 0.5 && net.MeanLoopDepthM < deepest);
         Assert.True(net.FloodedM > 0.0 && net.FloodedM < net.LowerLevelM);
-        // 호수: 물이 2.5 m 넘게 깊고 천장 아래에 0.5 m 넘게 빈 곳이 남은 통로 칸.
+        // 통로는 LoopMaxSlope 보다 가파르게 꺼지거나 솟지 않습니다 (물 높이의 기울기 0.002 만큼은 더 가파를 수 있음).
+        for (int e = 0; e < net.NSegments; e++)
+        {
+            if (!net.SegIsShaft[e])
+            {
+                double ex = net.SegB[e * 3] - net.SegA[e * 3];
+                double ey = net.SegB[(e * 3) + 1] - net.SegA[(e * 3) + 1];
+                double slope = Math.Abs(net.SegB[(e * 3) + 2] - net.SegA[(e * 3) + 2]) / Math.Sqrt((ex * ex) + (ey * ey));
+                Assert.True(slope < CaveNetwork.LoopMaxSlope + 0.02, $"조각 {e} 의 기울기가 {slope} 입니다");
+            }
+        }
+        // 호수: 물이 1.5 m 넘게 깊고 천장 아래에 0.5 m 넘게 빈 곳이 남은 통로 칸.
         Assert.NotEmpty(net.Lakes);
         for (int i = 0; i < net.Lakes.Length; i++)
         {

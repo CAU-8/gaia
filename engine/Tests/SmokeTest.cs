@@ -80,10 +80,10 @@ public partial class SmokeTest : Node
     public const int MaxDropHoles = 6;
 
     /// <summary>
-    /// 동굴 걷기: 떨어져 볼 만큼 넓은 입구 구멍의 기준 (m). 입구 지도(cave_mouth) 값이 이보다 작은 (동굴 안으로 0.6 m 넘게 든)
-    /// 표본이 있는 구멍만 떨어져 봅니다. 더 얕은 구멍은 지름이 1 m 안팎이라, 몸 반지름 0.4 m 인 플레이어가 가장자리에 걸립니다.
+    /// 동굴 걷기: 떨어져 볼 만큼 넓은 입구 구멍의 기준 (m). 입구 지도(cave_mouth) 값이 이보다 작은 (동굴 안으로 1 m 넘게 든)
+    /// 표본이 있는 구멍만 떨어져 봅니다. 더 얕은 구멍은 가장 좁은 쪽이 1 m 안팎이라, 몸 반지름 0.4 m 인 플레이어가 가장자리에 걸립니다.
     /// </summary>
-    public const float WideHoleMouthM = -0.6f;
+    public const float WideHoleMouthM = -1.0f;
 
     /// <summary>동굴 걷기 동안 물리 시간을 빠르게 돌리는 배수 (물리 한 걸음의 길이는 그대로).</summary>
     public const float CaveTimeScale = 4.0f;
@@ -1246,10 +1246,10 @@ public partial class SmokeTest : Node
             return false;
         }
         HeightmapLoader hm = terrain.Heightmap!;
-        if (hm.SpacingM > Gaia.Subsurface.CaveNetwork.RadiusMinM + 1e-3f || nOpen == 0)
+        if (hm.SpacingM > Gaia.Volume.HeroVolume.MouthRadiusMinM + 1e-3f || nOpen == 0 || baked.EntrancesInside.Count == 0)
         {
             GD.Print($"동굴 걷기: 충돌 삼각형 {baked.CaveCollisionFaces} (조각 {baked.CaveCollisionTiles}), 입구 구멍 표본 {nOpen}. "
-                + $"걸어 들어가기는 건너뜀 (회랑 간격 {hm.SpacingM:F0} m, 가장 가는 통로 반지름 {Gaia.Subsurface.CaveNetwork.RadiusMinM:F0} m, 입구 구멍 {nOpen})");
+                + $"걸어 들어가기는 건너뜀 (회랑 간격 {hm.SpacingM:F0} m, 가장 가는 입구 반지름 {Gaia.Volume.HeroVolume.MouthRadiusMinM:F0} m, 입구 구멍 {nOpen})");
             return true;
         }
 
@@ -1291,9 +1291,13 @@ public partial class SmokeTest : Node
         return true;
     }
 
+    // 회랑 가장자리 땅속 벽을 확인하는 간격 (m).
+    private const float EdgeWallCheckStepM = 10.0f;
+
     /// <summary>
     /// 회랑 가장자리 땅속 벽: 있고, 위 끝이 어디서나 회랑 지표보다 EdgeWallCoverM 아래이고(지표를 걷는 플레이어가 걸리지 않음),
-    /// 서쪽 가장자리 가운데에서 땅속을 밖으로 쏜 광선을 막는지 봅니다.
+    /// 서쪽 가장자리를 따라 지표가 동굴 최저점보다 높은 자리마다, 땅속을 밖으로 쏜 광선을 막는지 봅니다.
+    /// 지표가 동굴 최저점보다 낮은 골짜기에는 막을 통로가 없어 벽도 없습니다.
     /// </summary>
     private bool CheckEdgeWall(Main main, float caveMinY)
     {
@@ -1319,9 +1323,6 @@ public partial class SmokeTest : Node
             return Fail($"회랑 가장자리 땅속 벽이 지표 {CaveCollision.EdgeWallCoverM} m 아래보다 {worst:F2} m 높이 올라옵니다");
         }
         Rect2 rect = baked.CorridorRect;
-        Vector3 inner = new(rect.Position.X + 1.0f, 0.0f, rect.GetCenter().Y);
-        float top = main.GroundY(inner) - CaveCollision.EdgeWallCoverM;
-        inner.Y = 0.5f * (top + caveMinY);
         // 동굴·지형 충돌면이 우연히 먼저 맞지 않도록 벽 말고는 모두 뺍니다.
         Godot.Collections.Array<Rid> others = [main.Player.GetRid(), baked.CaveBody!.GetRid()];
         foreach (string path in new[] { "Terrain/Body", "Baked/Surround/Body" })
@@ -1331,12 +1332,28 @@ public partial class SmokeTest : Node
                 others.Add(body.GetRid());
             }
         }
-        var query = PhysicsRayQueryParameters3D.Create(inner, inner + (Vector3.Left * 3.0f), 1u, others);
-        Godot.Collections.Dictionary hit = terrain.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count == 0 || hit["collider"].AsGodotObject() != wall)
+        PhysicsDirectSpaceState3D space = terrain.GetWorld3D().DirectSpaceState;
+        int nChecked = 0;
+        // 벽은 표본 간격마다 이어 붙인 사각형이라, 0.3 m 비켜서 이음매가 아닌 곳을 쏩니다.
+        for (float z = rect.Position.Y + 0.3f; z < rect.End.Y; z += EdgeWallCheckStepM)
         {
-            return Fail($"회랑 서쪽 가장자리 땅속 ({inner}) 에서 밖으로 쏜 광선이 가장자리 벽에 맞지 않았습니다");
+            Vector3 inner = new(rect.Position.X + 1.0f, 0.0f, z);
+            float top = main.GroundY(inner) - CaveCollision.EdgeWallCoverM;
+            // 광선이 벽 위 끝을 스치지 않게, 벽 높이가 2 m 넘는 자리만 봅니다.
+            if (!float.IsFinite(top) || top - caveMinY < 2.0f)
+            {
+                continue;
+            }
+            inner.Y = 0.5f * (top + caveMinY);
+            Godot.Collections.Dictionary hit = space.IntersectRay(
+                PhysicsRayQueryParameters3D.Create(inner, inner + (Vector3.Left * 3.0f), 1u, others));
+            if (hit.Count == 0 || hit["collider"].AsGodotObject() != wall)
+            {
+                return Fail($"회랑 서쪽 가장자리 땅속 ({inner}) 에서 밖으로 쏜 광선이 가장자리 벽에 맞지 않았습니다");
+            }
+            nChecked++;
         }
+        GD.Print($"가장자리 벽: 서쪽 가장자리에서 지표가 동굴 최저점보다 높은 {nChecked}곳이 모두 막힘");
         return true;
     }
 
@@ -1380,7 +1397,16 @@ public partial class SmokeTest : Node
         HeightmapTerrain terrain = main.Terrain;
         BakedLayers baked = main.Baked;
         HeightmapLoader.HoleSet holes = terrain.Holes!;
-        int deepest = holes.Open.MinBy(i => holes.Mouth[i]);
+        // 높이맵 맨 가장자리 표본은 충돌면의 모서리라 광선이 스쳐 지나가므로 안쪽 표본만 봅니다.
+        int wide = terrain.Heightmap!.Width;
+        int high = terrain.Heightmap.Height;
+        int[] inner = [.. holes.Open.Where(i => i % wide > 0 && i % wide < wide - 1 && i / wide > 0 && i / wide < high - 1)];
+        if (inner.Length == 0)
+        {
+            GD.Print("입구 구멍 충돌면: 구멍이 모두 높이맵 가장자리에 있어 끄고 켜 보기는 건너뜀");
+            return true;
+        }
+        int deepest = inner.MinBy(i => holes.Mouth[i]);
         Vector3 local = terrain.Heightmap!.SamplePosition(deepest);
         float expected = terrain.ToGlobal(local).Y;
         if (TerrainHitY(main, local) is float y)
@@ -1498,6 +1524,45 @@ public partial class SmokeTest : Node
     }
 
     /// <summary>
+    /// 몸 바로 아래의 동굴 면 높이. 발 한가운데와 몸 둘레 여덟 곳에서 아래로 쏜 광선 가운데 가장 높이 맞은 곳, 없으면 NaN.
+    /// 울퉁불퉁한 벽의 턱에는 몸 가장자리만 걸치고 서므로 한가운데만 보면 놓칩니다.
+    /// </summary>
+    private static float CaveFloorUnderBody(PhysicsDirectSpaceState3D space, Vector3 p)
+    {
+        float best = float.NaN;
+        for (int i = -1; i < 8; i++)
+        {
+            Vector3 side = i < 0 ? Vector3.Zero : new Vector3(0.35f, 0.0f, 0.0f).Rotated(Vector3.Up, i * Mathf.Pi / 4.0f);
+            float y = CaveCollision.FloorBelow(space, p + side + (Vector3.Up * 0.5f), 0.5f + CaveFloorToleranceM);
+            best = float.IsFinite(y) && !(best >= y) ? y : best;
+        }
+        return best;
+    }
+
+    /// <summary>동굴 걷기: 떨어진 자리에서 이만큼은 움직일 수 있어야 벽 사이에 끼지 않은 것입니다 [m].</summary>
+    public const float FreeStepM = 1.0f;
+
+    /// <summary>선 자리에서 여덟 방향으로 걸어 보고, 가장 멀리 간 거리 [m]. FreeStepM 을 넘으면 바로 멈춥니다.</summary>
+    private async Task<float> FarthestStep(Player player)
+    {
+        Vector3 start = player.GlobalPosition;
+        float best = 0.0f;
+        float yaw = player.Rotation.Y;
+        for (int k = 0; k < 8 && best < FreeStepM; k++)
+        {
+            player.Rotation = new Vector3(player.Rotation.X, yaw + (k * Mathf.Pi / 4.0f), player.Rotation.Z);
+            Input.ActionPress("move_forward");
+            for (int i = 0; i < 40 && best < FreeStepM; i++)
+            {
+                await PhysicsFrame();
+                best = Math.Max(best, (player.GlobalPosition - start).Length());
+            }
+            Input.ActionRelease("move_forward");
+        }
+        return best;
+    }
+
+    /// <summary>
     /// 입구 구멍(지형 충돌면에서 비운 표본이 이어진 덩어리) 가운데 플레이어가 지나갈 만큼 넓은 구멍(WideHoleMouthM)마다,
     /// 가장 깊이 동굴 안인 표본 1 m 위에서 걷는 플레이어를 떨어뜨려 지형에 서지 않고 그 아래 동굴 바닥에 서는지 봅니다
     /// (구멍 MaxDropHoles 개까지). 결과 글, 실패하면 null.
@@ -1509,7 +1574,9 @@ public partial class SmokeTest : Node
         HeightmapLoader hm = terrain.Heightmap!;
         PhysicsDirectSpaceState3D space = main.GetWorld3D().DirectSpaceState;
         List<int> holes = DeepestPerHole(terrain.Holes!, hm.Width);
-        List<int> wide = holes.Where(s => terrain.Holes!.Mouth[s] <= WideHoleMouthM).ToList();
+        // 높이맵 맨 가장자리의 구멍은 반쪽만 있어 뺍니다.
+        List<int> wide = holes.Where(s => terrain.Holes!.Mouth[s] <= WideHoleMouthM
+            && s % hm.Width > 0 && s % hm.Width < hm.Width - 1 && s / hm.Width > 0 && s / hm.Width < hm.Height - 1).ToList();
         if (wide.Count == 0)
         {
             return $"입구 구멍 {holes.Count}곳이 모두 플레이어보다 좁아(입구 지도 값 {WideHoleMouthM} m 이하인 표본 없음) 떨어져 보기를 건너뜀";
@@ -1523,11 +1590,12 @@ public partial class SmokeTest : Node
             bool landed = await Land(player);
             Vector3 p = player.GlobalPosition;
             float cover = main.GroundY(p) - p.Y;
-            float floor = CaveCollision.FloorBelow(space, p + (Vector3.Up * 0.5f), 0.5f + CaveFloorToleranceM);
-            if (!landed || cover < 0.5f || !float.IsFinite(floor))
+            float floor = CaveFloorUnderBody(space, p);
+            float moved = landed ? await FarthestStep(player) : 0.0f;
+            if (!landed || cover < 0.5f || !float.IsFinite(floor) || moved < FreeStepM)
             {
                 Fail($"입구 구멍 ({top.X:F1}, {top.Z:F1}) 위에서 떨어졌는데 동굴 바닥에 서지 않았습니다: 바닥에 섬 {landed}, "
-                    + $"발 {p.Y:F2} m, 지표 아래 {cover:F2} m, 발 아래 동굴 면 {floor:F2}");
+                    + $"발 ({p.X:F1}, {p.Y:F2}, {p.Z:F1}) m, 지표 아래 {cover:F2} m, 몸 아래 동굴 면 {floor:F2}, 걸어서 움직인 거리 {moved:F2} m");
                 return null;
             }
             depths.Add(top.Y - 1.0f - p.Y);

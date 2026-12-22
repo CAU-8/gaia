@@ -363,6 +363,39 @@ public sealed class LakeBalanceTests
     }
 
     [Fact]
+    public void RoutesThatClimbAMillimetreDoNotLoopWaterBetweenTwoLakes()
+    {
+        // 생성 단계의 물길은 솔버가 웅덩이를 1 mm 씩 높여 메운 지표에서 정한 것이라, 여기서 받는 지표에서는 1 mm 쯤 오르막일 때가 있습니다.
+        // 그러면 두 호수의 수면이 만난 높이가 1 mm 어긋납니다. 이때도 물이 두 호수 사이를 돌지 않고 하나로 합쳐져야 합니다
+        // (laptop 시드 15 의 히어로 유역에서 실제로 돌았습니다, 2026-12-22).
+        const int n = 24;
+        CellGraph g = Graph.FlatGraph(n, n, Dx);
+        for (int variant = 0; variant < 400; variant++)
+        {
+            double[] z = new double[n * n];
+            double[] routed = new double[n * n];
+            bool[] outlet = new bool[n * n];
+            double a = 0.3 + (0.05 * (variant % 8));
+            double b = 0.25 + (0.04 * (variant / 8 % 8));
+            for (int c = 0; c < z.Length; c++)
+            {
+                int j = c / n;
+                int i = c % n;
+                outlet[c] = i == 0 || j == 0;
+                double raw = 10.0 + (0.5 * i) + (6.0 * Math.Sin(a * i) * Math.Cos(b * j)) + (3.0 * Math.Sin((b * i) + (a * j)));
+                z[c] = outlet[c] ? 0.0 : Math.Round(raw * 0.2) * 5.0 + (1e-3 * Math.Floor(4.0 * Hashing.HashUnit(variant, 1, c)));
+                routed[c] = outlet[c] ? 0.0 : z[c] + (1e-3 * Math.Floor(4.0 * Hashing.HashUnit(variant, 2, c)));
+            }
+            LakeBalanceResult r = LakeBalance.Solve(g, z, outlet, Fill(n * n, 0.1), Fill(n * n, 0.6), Fill(n * n, 1.0), null, ends =>
+            {
+                (long[] rcv, _, _) = Routing.D8Receivers(Depressions.FillEpsilon(routed, g.Nbr, ends, 1e-3), g.Nbr, g.Dist, ends);
+                return (rcv, Routing.TopoOrder(rcv));
+            }, minDepthM: 0.5);
+            AssertConserved(r);
+        }
+    }
+
+    [Fact]
     public void WrongLengthsAndValuesAreRejected()
     {
         (CellGraph g, double[] z, bool[] outlet) = Funnel();

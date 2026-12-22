@@ -95,6 +95,13 @@ public static class Domain
         return (e, [north[0] / nn, north[1] / nn, north[2] / nn]);
     }
 
+    /// <summary>단위 벡터를 히어로 국소 좌표 (동쪽, 북쪽) [m] 로 (<see cref="LocalToUnit"/> 의 역). 히어로와 같은 반구의 점만 받습니다.</summary>
+    public static (double X, double Y) UnitToLocal(HeroSite site, double[] unit, double radiusM)
+    {
+        double t = radiusM / LinAlg.Dot3Np(unit, site.CenterUnit);
+        return (t * LinAlg.Dot3Np(unit, site.East), t * LinAlg.Dot3Np(unit, site.North));
+    }
+
     internal static int ArgMinAbs(double[] v)
     {
         int best = 0;

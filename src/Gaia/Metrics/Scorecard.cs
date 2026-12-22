@@ -360,12 +360,12 @@ public static class Scorecard
                 + $"지구 {PyFormat.Repr(th["earth_ocean_fraction"])}";
             return (v, null, note);
         });
-        Run(jobs, $"{p}.shelf_area", Emergent, "km2", l.Missing(["z_m", "crust_type", "is_ocean"], graph: true), () =>
+        Run(jobs, $"{p}.shelf_area", Forced, "km2", l.Missing(["z_m", "crust_type", "is_ocean"], graph: true), () =>
         {
             (double a, double frac) = Hypsometry.ShelfArea(
                 l.D("z_m"), l.Graph!.Area, l.Long("crust_type"), l.Bool("is_ocean"), th["shelf_depth_m"]);
             string note = $"대륙 지각 위 수심 < {G(th["shelf_depth_m"])} m, 바다의 {PyFormat.Fixed(frac, 4)}. "
-                + "지각평형 흉내로 나온 값이고 퇴적물이 대륙붕에 쌓이는 과정은 없음";
+                + "폭과 깊이를 설정([shelf])에서 받아 만든 값이라 지구다움의 근거가 아님";
             return (a / 1.0e6, null, note);
         });
         string zname = l.F.Contains("z_mean_m") ? "z_mean_m" : "z_m";
@@ -608,7 +608,7 @@ public static class Scorecard
             return (v, v == 1.0, $"{src} {nS}점, 기준 100%. 지표 암석을 정한 같은 조회로 다시 견주는 코드 자기 검사");
         });
 
-        List<string> caveNames = new[] { "cave_level_0_m", "cave_level_1_m" }.Where(l.F.Contains).ToList();
+        List<string> caveNames = Enumerable.Range(0, 8).Select(Subsurface.Caves.LevelFieldName).Where(l.F.Contains).ToList();
         var caveMissing = new List<string>();
         if (caveNames.Count == 0)
         {
@@ -733,10 +733,6 @@ public static class Scorecard
         }
         return RunJobs(jobs);
     }
-
-    /// <summary>점수표에서 pass 가 False 인 항목 이름 (failed_checks).</summary>
-    public static List<string> FailedChecks(OrderedDictionary<string, object?> card) =>
-        card.Where(kv => ((OrderedDictionary<string, object?>)kv.Value!)["pass"] is false).Select(kv => kv.Key).ToList();
 
     /// <summary>계산이 예외로 끝난 항목 이름 (note 가 ErrorPrefix 로 시작). 종류와 상관없이 모두 셉니다.</summary>
     public static List<string> ComputeErrors(OrderedDictionary<string, object?> card) =>

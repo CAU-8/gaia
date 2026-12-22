@@ -351,9 +351,6 @@ public partial class HeightmapTerrain : Node3D
         ApplyHoles();
     }
 
-    /// <summary><see cref="HoleMouth"/> 를 넣거나 바꾼 뒤 지금 충돌면에 구멍을 뚫거나 없앱니다.</summary>
-    public void RefreshHoles() => ApplyHoles();
-
     /// <summary>동굴 입구 구멍을 열거나(마개를 뗌) 닫습니다(마개를 붙임).</summary>
     public void SetHolesOpen(bool open)
     {

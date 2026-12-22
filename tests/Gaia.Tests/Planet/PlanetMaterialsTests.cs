@@ -13,6 +13,11 @@ namespace Gaia.Tests.Planet;
 /// </summary>
 public sealed class PlanetMaterialsTests
 {
+    // 정답 자료를 만든 뒤에 생긴 필드. 정답이 없으므로 이름과 값을 여기서 빼고, StressTests 와 VolcanoesTests 가 따로 봅니다.
+    private static readonly string[] Newer =
+        ["stress_azimuth_deg", "stress_regime", "volcano_count", "volcano_kind", "volcano_age_yr", "volcano_rise_m",
+         "islet_count", "islet_area_m2", "islet_peak_m", "continental_fragment"];
+
     // 거친 격자(면당 8칸, 16칸)에서 재료 전체를 만듭니다. 흔들기 없는 구면 격자입니다.
     [Theory]
     [MemberData(nameof(PlanetGolden.MaterialsCases), MemberType = typeof(PlanetGolden))]
@@ -27,7 +32,7 @@ public sealed class PlanetMaterialsTests
         Compare.Equal(g.Out("continental").AsBool(), Crust.ContinentMask(gr, cfg), $"{name}.continental");
 
         (FieldSet fields, OrderedDictionary<string, object?> info) = Materials.BuildMaterials(gr, cfg);
-        PlanetGolden.AssertFields(g, "out.f.", fields, name);
+        PlanetGolden.AssertFields(g, "out.f.", fields, name, skip: Newer);
         PlanetGolden.AssertInfoArrays(g, "out.info.", info, $"{name}.info");
         PlanetGolden.AssertInfoArrays(g, "out.plates_info.", (IReadOnlyDictionary<string, object?>)info["plates"]!, $"{name}.plates");
         foreach (string key in new[] { "sea_level_m", "ocean_fraction", "continental_fraction" })
@@ -42,12 +47,15 @@ public sealed class PlanetMaterialsTests
     public void TransferMaterialsMatchesPython(string name)
     {
         GoldenCase g = Golden.Load("planet", name);
-        Config cfg = PlanetGolden.Cfg(g);
+        // 바다의 화산 줄과 대륙 둘레의 얕은 바다는 정답 자료를 만든 뒤 더했습니다. 옮기는 계산만 대조하려고 끕니다 (IslandArcsTests, ShelfTests 가 따로 봄).
+        Config cfg = PlanetGolden.Cfg(g).WithOverrides([new("island_arcs.enabled", false), new("shelf.enabled", false)]);
         JsonElement m = g.Meta;
         double r = cfg.F("planet.radius_m");
         CellGraph coarse = Graph.SphereGraph(m.GetProperty("n_coarse").GetInt32(), r);
         CellGraph fine = Graph.SphereGraph(m.GetProperty("n_fine").GetInt32(), r, m.GetProperty("jitter").GetDouble(), m.GetProperty("seed").GetInt64());
         FieldSet coarseFields = PlanetGolden.Fields(g, "in.cf.");
+        coarseFields["stress_azimuth_deg"] = new double[coarse.NCells];
+        coarseFields["stress_regime"] = new byte[coarse.NCells];
         Dictionary<string, object?>? coarseInfo = m.GetProperty("with_info").GetBoolean()
             ? new Dictionary<string, object?> { ["z_platform_base_m"] = g.In("coarse_z_platform_base_m").AsDouble() }
             : null;
@@ -55,7 +63,7 @@ public sealed class PlanetMaterialsTests
         (FieldSet fields, OrderedDictionary<string, object?> info) = Materials.TransferMaterials(coarse, coarseFields, coarseInfo, fine, cfg);
         // dist_divergent_m 은 정답 자료를 만든 뒤 일부러 바꿨습니다. 경계 양쪽에 반대 부호를 붙여 보간해, 경계선 위에서 거리가
         // 0 에 닿게 했습니다 (docs/pipeline.md 4.1, Materials.DivergentDistanceToFine). 그래서 이 필드는 따로 봅니다.
-        PlanetGolden.AssertFields(g, "out.f.", fields, name, skip: ["dist_divergent_m"]);
+        PlanetGolden.AssertFields(g, "out.f.", fields, name, skip: [.. Newer, "dist_divergent_m"]);
         AssertSignedDivergentDistance(g.Out("f.dist_divergent_m").AsDouble(), fields.GetFloat64("dist_divergent_m"),
             coarseFields.Get<byte>("boundary_type"), Cubesphere.CellOf(fine.Unit(), m.GetProperty("n_coarse").GetInt32()), name);
         PlanetGolden.AssertInfoArrays(g, "out.info.", info, $"{name}.info");

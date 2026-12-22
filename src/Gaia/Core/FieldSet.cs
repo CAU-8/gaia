@@ -439,10 +439,4 @@ public readonly struct RealView
     public int Length => _d?.Length ?? _f!.Length;
 
     public double this[int i] => _d is not null ? _d[i] : _f![i];
-
-    /// <summary>double[] 로 담긴 창이면 그 배열 (아니면 null).</summary>
-    public double[]? AsDoubles => _d;
-
-    /// <summary>float[] 로 담긴 창이면 그 배열 (아니면 null).</summary>
-    public float[]? AsFloats => _f;
 }

@@ -171,47 +171,6 @@ public static class Hypsometry
         };
     }
 
-    /// <summary>두 고도 분포의 면적 가중 누적 분포 최대 차이 (hypsometry_distance, KS 거리).</summary>
-    public static double HypsometryDistance(double[] zA, double[] areaA, double[] zB, double[] areaB)
-    {
-        static (double[] Z, double[] C) CdfParts(double[] z, double[] area)
-        {
-            double[] a = Area(area, z.Length);
-            bool[] ok = Array.ConvertAll(z, double.IsFinite);
-            double s = NpStats.SumWhere(a, ok);
-            if (Array.IndexOf(ok, true) < 0 || !(s > 0.0))
-            {
-                throw new ArgumentException("유한한 고도 칸이 없거나 면적 합이 0 입니다");
-            }
-            double[] zs = NpStats.Select(z, ok);
-            double[] ws = NpStats.Select(a, ok);
-            int[] k = Enumerable.Range(0, zs.Length).OrderBy(i => zs[i]).ThenBy(i => i).ToArray();
-            double[] zz = new double[k.Length];
-            double[] c = new double[k.Length];
-            double acc = 0.0;
-            for (int i = 0; i < k.Length; i++)
-            {
-                zz[i] = zs[k[i]];
-                acc += ws[k[i]];
-                c[i] = acc / s;
-            }
-            return (zz, c);
-        }
-        (double[] za, double[] ca) = CdfParts(zA, areaA);
-        (double[] zb, double[] cb) = CdfParts(zB, areaB);
-        double[] grid = za.Concat(zb).Distinct().OrderBy(v => v).ToArray();
-        double best = 0.0;
-        foreach (double g in grid)
-        {
-            int ia = SciPy.SearchSorted(za, g, true);
-            int ib = SciPy.SearchSorted(zb, g, true);
-            double fa = ia == 0 ? 0.0 : ca[ia - 1];
-            double fb = ib == 0 ? 0.0 : cb[ib - 1];
-            best = Math.Max(best, Math.Abs(fa - fb));
-        }
-        return best;
-    }
-
     /// <summary>바다 칸의 면적 비율 (ocean_fraction).</summary>
     public static double OceanFraction(bool[] isOcean, double[] area)
     {

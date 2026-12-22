@@ -687,6 +687,7 @@ public partial class GlobeSmokeTest : Node
         [
             ("show_rivers", Key.R, GlobeView.OverlayRivers),
             ("show_lakes", Key.K, GlobeView.OverlayLakes),
+            ("show_islets", Key.I, GlobeView.OverlayIslets),
             ("show_grid", Key.L, ""),
         ];
         foreach ((string uniform, Key key, string overlay) in checks)

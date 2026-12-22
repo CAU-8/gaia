@@ -121,14 +121,14 @@ public static class GaiaMethod
         ctx.Snapshot("11. 지하수면 깊이", z.Zip(wt, (a, b) => a - b).ToArray(), kind: "field", unit: "m",
             note: "지표 − 지하수면. 0 이면 지하수가 지표에 닿습니다(알려진 결함: 너무 넓음).");
         double[] c0 = F(f, "cave_level_0_m");
-        double[] c1 = F(f, "cave_level_1_m");
+        List<double[]> upper = Enumerable.Range(1, 7).Select(Subsurface.Caves.LevelFieldName).Where(f.Contains).Select(k => F(f, k)).ToList();
         double[] caves = new double[z.Length];
         for (int k = 0; k < z.Length; k++)
         {
-            double v = (double.IsFinite(c0[k]) ? 1.0 : 0.0) + (double.IsFinite(c1[k]) ? 2.0 : 0.0);
+            double v = (double.IsFinite(c0[k]) ? 1.0 : 0.0) + (upper.Any(u => double.IsFinite(u[k])) ? 2.0 : 0.0);
             caves[k] = v > 0 ? v : double.NaN;
         }
-        ctx.Snapshot("12. 동굴 층", caves, kind: "category", note: "1 = 아래층(지하수면, 잠김), 2 = 위층(옛 지하수면, 마름), 3 = 둘 다. 회색 = 없음.");
+        ctx.Snapshot("12. 동굴 층", caves, kind: "category", note: "1 = 아래층(지하수면, 잠김), 2 = 위의 층들(옛 강 높이, 마름), 3 = 둘 다. 회색 = 없음.");
 
         var sd = (OrderedDictionary<string, object?>)st.Diag["solver"]!;
         if (sd.TryGetValue("history", out object? h) && h is List<object?> hist && hist.Count > 0)

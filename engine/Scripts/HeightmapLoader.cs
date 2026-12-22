@@ -534,7 +534,7 @@ public sealed class HeightmapLoader
     }
 
     /// <summary>
-    /// 충돌 모양 하나를 만듭니다. 놓을 자리는 ShapeTransform() 으로 얻습니다. hole 의 넓이가 0 보다 크면 그 사각형
+    /// 충돌 모양 하나를 만듭니다. hole 의 넓이가 0 보다 크면 그 사각형
     /// (국소 X, Z) 안 표본을 비워(<see cref="HoleValue"/>) 충돌면에 구멍을 냅니다. 그 자리는 더 고운 지형(회랑)이 맡습니다.
     /// 가로·세로 표본 수가 다르면 물리 엔진이 느리게 만드므로, 지형에는 <see cref="BuildShapeTiles"/> 를 씁니다.
     /// </summary>
@@ -544,9 +544,6 @@ public sealed class HeightmapLoader
     /// </remarks>
     public HeightMapShape3D BuildShape(Rect2 hole = default) =>
         new() { MapWidth = Width, MapDepth = Height, MapData = ShapeHeights(hole) };
-
-    /// <summary>HeightMapShape3D 는 가운데가 원점이고 표본 간격이 1 이므로, 수평으로 spacing 배 늘이고 타일 가운데로 옮깁니다.</summary>
-    public Transform3D ShapeTransform() => TileTransform(0, 0, Width, Height);
 
     /// <summary>충돌 조각 한 변의 표본 수: 가로·세로 가운데 짧은 쪽, 많아야 <see cref="MaxShapeTile"/>.</summary>
     public int ShapeTileSize() => Math.Min(Math.Min(Width, Height), MaxShapeTile);

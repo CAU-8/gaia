@@ -22,6 +22,11 @@ from bundles import Bundle, build_cli, load_bundle, run_cli
 # 영역에 맞추고 n = 1 로 산지 앞 경사 차이를 키움).
 CAVE_OVERRIDES = ("landscape.slope_exponent_n=1.0", "rivers.min_discharge_m3_per_s=0.02")
 
+# 엔진 시험은 걸어서 들어갈 수 있는 동굴 입구가 회랑에 있어야 합니다.
+# 이 작은 회랑에는 입구가 몇 곳뿐이라 시드마다 다릅니다. 시드 30 은 걸어 들어갈 입구가 있고,
+# 떨어져 볼 넓은 구멍이 본 시드 가운데 가장 많은 축이고(5곳), 틈 동굴도 있습니다(2026-12-22).
+CAVE_SEED = "30"
+
 # 행성에서 고른 히어로 유역에 아래층 동굴이 있는 tiny 시드.
 # 시드 0 히어로 유역은 화강암만 드러나 동굴이 없습니다. tiny 시드 0~7 가운데
 # 2, 4, 6 의 히어로 유역에 아래층 동굴이 있고, 4 가 가장 많습니다(688칸, 2026-11-26).
@@ -82,11 +87,13 @@ def flat_hero(flat_run) -> Bundle:
 def cave_run(csharp_cli, tmp_path_factory) -> Path:
     run = tmp_path_factory.mktemp("caves") / "run"
     sets = [a for kv in CAVE_OVERRIDES for a in ("--set", kv)]
-    csharp_cli("hero", "--flat", "--profile", "tiny", "--out", run, *sets)
+    csharp_cli("hero", "--flat", "--profile", "tiny", "--seed", CAVE_SEED, "--out", run, *sets)
     # tiny 프로필은 회랑을 8 m 간격으로 굽습니다.
     # 동굴 통로는 지름 6 m 라 그 간격으로는 메시에 남지 않습니다.
-    # 동굴을 보는 시험이 쓰는 실행이므로 laptop 프로필과 같은 2 m 간격으로 굽습니다.
-    csharp_cli("bake", "--hero", run / "hero", "--set", "profile.corridor.voxel_m=2.0")
+    # 동굴을 보는 시험이 쓰는 실행이므로 laptop 프로필과 같은 간격으로 굽습니다
+    # (땅 2 m, 동굴 1.25 m).
+    csharp_cli("bake", "--hero", run / "hero", "--set", "profile.corridor.voxel_m=2.0",
+               "--set", "profile.corridor.cave_voxel_m=1.25")  # fmt: skip
     return run
 
 

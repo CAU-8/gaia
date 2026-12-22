@@ -203,9 +203,6 @@ public partial class GlobeCamera : Camera3D
 
     public void FlyToHero() => FlyTo(HeroDirection);
 
-    /// <summary>날아가는 중인지.</summary>
-    public bool IsFlying() => _tween is not null && _tween.IsValid() && _tween.IsRunning();
-
     private void OnMouseButton(InputEventMouseButton e)
     {
         switch (e.ButtonIndex)

@@ -183,6 +183,9 @@ public partial class GlobeMain : Node3D
             case Key.K:
                 Globe.ToggleOverlay(GlobeView.OverlayLakes);
                 break;
+            case Key.I:
+                Globe.ToggleOverlay(GlobeView.OverlayIslets);
+                break;
             case Key.L:
                 Globe.ToggleGrid();
                 break;

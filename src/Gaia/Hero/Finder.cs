@@ -241,6 +241,35 @@ public static class Finder
         return o;
     }
 
+    // 칸을 가운데로 하는 유역 안에 화산이 있으면 0.5, 용암 동굴이 생기는 방패 화산이면 젊을수록 1 에 가깝습니다. 없으면 0.
+    private static double[] VolcanoPart(PlanetState planet, bool[] cand, Config cfg)
+    {
+        double[] o = new double[cand.Length];
+        VolcanoSettings? st = Volcanoes.Settings(cfg);
+        if (st is null)
+        {
+            return o;
+        }
+        (int side, double dx) = Domain.HeroGridSize(cfg);
+        double reach = 0.35 * side * dx / cfg.F("planet.radius_m");
+        for (int c = 0; c < o.Length; c++)
+        {
+            if (!cand[c])
+            {
+                continue;
+            }
+            double[] u = UnitPos(planet.Graph, c);
+            foreach (Volcano v in Volcanoes.InCell(planet.Graph, planet.Fields, c, st, cfg.I("planet.seed")))
+            {
+                if (LinAlg.Dot3Np(u, v.Unit) > Math.Cos(reach))
+                {
+                    o[c] = Math.Max(o[c], 0.5 + (v.IsShield ? 0.5 * Math.Exp(-v.AgeYr / st.TubeSurvivalYr) : 0.0));
+                }
+            }
+        }
+        return o;
+    }
+
     /// <summary>L0 칸마다 히어로 점수 (score_cells): (score, parts, candidate).</summary>
     public static (double[] Score, OrderedDictionary<string, double[]> Parts, bool[] Candidate) ScoreCells(PlanetState planet, Config cfg)
     {
@@ -300,7 +329,15 @@ public static class Finder
             }
         }
         double[] total = new double[n];
-        foreach (KeyValuePair<string, double> kv in ScoreWeights)
+        // 화산이 있는 자리를 고르고 싶을 때만 더하는 항목 (hero.volcano_weight, 기본 0).
+        double volcanoWeight = cfg.FOr("hero.volcano_weight", 0.0);
+        var weights = new OrderedDictionary<string, double>(ScoreWeights);
+        if (volcanoWeight > 0.0)
+        {
+            parts["volcano"] = VolcanoPart(planet, cand, cfg);
+            weights["volcano"] = volcanoWeight;
+        }
+        foreach (KeyValuePair<string, double> kv in weights)
         {
             double[] part = parts[kv.Key];
             Parallelism.For(0, n, c =>

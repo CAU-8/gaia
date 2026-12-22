@@ -37,7 +37,8 @@ SCORE_TEXT: dict[str, dict[str, str]] = {
     },
     "shelf_area": {
         "label": "대륙붕 넓이",
-        "meaning": "대륙 지각 위에 있으면서 수심이 200 m 보다 얕은 바다(대륙붕)의 넓이입니다.",
+        "meaning": "대륙 지각 위에 있으면서 수심이 200 m 보다 얕은 바다(대륙붕)의 넓이입니다. "
+        "폭과 깊이를 설정에서 받아 만들므로 '지구답다'는 근거로 쓰지 않습니다(forced).",
         "earth": "약 2,700만 km² (바다의 약 7%)",
     },
     "hypsometry_bimodal": {

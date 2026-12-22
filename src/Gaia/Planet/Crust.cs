@@ -259,10 +259,10 @@ public static class Crust
 
     /// <summary>
     /// 지각 필드를 만듭니다 (generate_crust, docs/pipeline.md 4.2). 반환 fields: crust_type, crust_thickness_m,
-    /// ocean_age_myr (대륙 NaN), z_platform_m. info: z_platform_base_m, trench_m, coast_signed_m.
+    /// ocean_age_myr (대륙 NaN), z_platform_m. fragments 가 있으면 대륙 조각의 두께와 가장자리 폭을 씁니다(4.13). info: z_platform_base_m, trench_m, coast_signed_m.
     /// </summary>
     public static (FieldSet Fields, OrderedDictionary<string, object?> Info) GenerateCrust(
-        CellGraph graph, FieldSet plateFields, bool[] continental, Config cfg)
+        CellGraph graph, FieldSet plateFields, bool[] continental, Config cfg, Fragments.Result? fragments = null)
     {
         Plates.CheckSphereGraph(graph);
         int n = graph.NCells;
@@ -336,7 +336,7 @@ public static class Crust
         double[] thick = new double[n];
         for (int c = 0; c < n; c++)
         {
-            thick[c] = cont[c] ? hCont : hOcean;
+            thick[c] = !cont[c] ? hOcean : fragments is not null && !double.IsNaN(fragments.ThicknessM[c]) ? fragments.ThicknessM[c] : hCont;
             if (cont[c] && kind[c] == Plates.KindCollision)
             {
                 double x = dConv[c] / thickWidth;
@@ -346,9 +346,11 @@ public static class Crust
         double hEdge = MarginEdgeFraction * hCont;
         for (int c = 0; c < n; c++)
         {
-            if (cont[c] && signed[c] < margin)
+            double m = fragments is not null && fragments.MarginM[c] > 0.0 ? fragments.MarginM[c] : margin;
+            if (cont[c] && signed[c] < m)
             {
-                thick[c] = hEdge + ((thick[c] - hEdge) * Smoothstep(signed[c] / margin));
+                double e = Math.Min(hEdge, thick[c]);
+                thick[c] = e + ((thick[c] - e) * Smoothstep(signed[c] / m));
             }
         }
 

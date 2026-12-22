@@ -50,8 +50,12 @@ public sealed class HeroState(
 }
 
 /// <summary>run_stages_2_to_4 의 결과 (StageResult).</summary>
-public sealed class StageResult(FieldSet fields, List<long[]> rivers, List<object?> fanApexes, SolverResult solver, OrderedDictionary<string, object?> diag)
+public sealed class StageResult(FieldSet fields, List<long[]> rivers, List<object?> fanApexes, SolverResult solver, OrderedDictionary<string, object?> diag,
+    LayerColumns columns)
 {
+    /// <summary>지층 기둥. 화산이 덮은 유역은 맨 위에 화산암 층이 하나 더 있습니다.</summary>
+    public LayerColumns Columns { get; } = columns;
+
     public FieldSet Fields { get; } = fields;
 
     public List<long[]> Rivers { get; } = rivers;
@@ -267,7 +271,8 @@ public static class Pipeline
         CellGraph graph, bool[] isOutlet, double[] zOutlet, double[] uplift, double[] runoffEff, double[] precip,
         LayerColumns columns, Config cfg, double[]? extraInflow = null, double? latDeg = null, Action<string>? log = null,
         double[]? runoff = null, bool[]? isOcean = null, double[]? zSeafloor = null, double[]? temperatureSeaC = null,
-        int? maxIter = null, double[]? zInit = null, double[]? pet = null)
+        int? maxIter = null, double[]? zInit = null, double[]? pet = null,
+        IReadOnlyList<SiteVolcano>? volcanoes = null, double[]? islandRise = null)
     {
         int n = graph.NCells;
         if (columns.NCells != n)
@@ -344,6 +349,25 @@ public static class Pipeline
         bool[] dam = damResult.Dam;
         bool[] valleyFill = damResult.Fill;
         List<object?> dams = damResult.Sites;
+        // 화산: 히어로 유역에서는 원뿔을 얹고 나이만큼 깎습니다. 둑 뒤를 메우는 계산 뒤에 놓아야, 용암이 막은 강과 분화구에 물이 고입니다.
+        // 행성 지도에서는 바다 위로 솟은 화산섬의 높이를 더합니다.
+        ConeResult? cones = volcanoes is null ? null : VolcanicCones.Apply(graph, z, isOutlet, res.Receiver, rEff, u, inflow, volcanoes, cfg);
+        double[] volcanicM = new double[n];
+        if (cones is not null)
+        {
+            z = cones.Z;
+            volcanicM = cones.Thickness;
+        }
+        else if (islandRise is not null)
+        {
+            z = (double[])z.Clone();
+            for (int c = 0; c < n; c++)
+            {
+                volcanicM[c] = isOutlet[c] ? 0.0 : islandRise[c];
+                z[c] += volcanicM[c];
+            }
+        }
+        bool[] volcanic = Array.ConvertAll(volcanicM, v => v > 0.0);
         // 우묵한 자리: 행성 지도에서 땅이 가라앉는 자리와 빙하기의 얼음이 긁은 자리를 낮춰 물이 고일 자리를 만듭니다
         // (물이 고이는 칸만 낮춘 채로 둠). 얼음이 덮였던 땅은 솔버 지형의 칸 평균 높이에서 잰 기온으로 가립니다.
         LakeSettings? lakeSettings = Hollows.Settings(cfg);
@@ -376,7 +400,7 @@ public static class Pipeline
             bool[] touched = new bool[n];
             for (int c = 0; c < n; c++)
             {
-                touched[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c];
+                touched[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
             }
             double[] zBed = z;
             // 물 깊이가 lakes.min_depth_m 에 못 미치는 넘치지 못하는 호수는 마른 분지(소금 평지)로 셉니다. 작은 웅덩이 메우기와 같은 문턱입니다.
@@ -398,10 +422,10 @@ public static class Pipeline
         bool anyMoved = apexes.Count > 0 || dams.Count > 0 || !ReferenceEquals(routeOutlet, isOutlet);
         for (int c = 0; c < n; c++)
         {
-            fanRaise[c] = Math.Max(z[c] - res.Z[c], 0.0);
-            raised[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c];
-            notSteady[c] |= dam[c] || valleyFill[c] || hollow[c] || pitFilled[c];
-            anyMoved |= valleyFill[c] || hollow[c] || pitFilled[c];
+            fanRaise[c] = Math.Max(z[c] - res.Z[c] - volcanicM[c], 0.0);
+            raised[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
+            notSteady[c] |= dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
+            anyMoved |= valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c];
         }
         long nRerouted = 0;
         long[] rcv;
@@ -452,6 +476,11 @@ public static class Pipeline
                 + $"(이 가운데 물 깊이가 {lakeSettings!.MinDepthM:G} m에 못 미친 호수 {LogText.N(balance.NShallow)}개), "
                 + $"호수 물수지: 웅덩이 바닥 {LogText.N(balance.NPits)}곳, 턱을 넘긴 물 {LogText.N(balance.NSpills)}번, "
                 + $"합친 호수 {LogText.N(balance.NMerges)}번";
+        if (cones is not null)
+        {
+            Say(log, $"[3단계] 화산 {cones.Placed.Count}개(처음 부피 {cones.BuiltM3 / 1e9:F1} km³ 가운데 {LogText.Pct(cones.ErodedM3 / cones.BuiltM3)} 깎임), "
+                + $"화산이 덮은 칸 {LogText.N(volcanic.Count(b => b))}개, 용암 동굴 {cones.Tubes.Count}개");
+        }
         Say(log, $"[3단계] 선상지 {apexes.Count}개, 흙을 쌓아 올린 칸 {LogText.N(fan.Count(b => b))}개, 산사태 둑 {dams.Count}개"
             + $"(이 가운데 흙이 다 메우지 못한 둑 {damResult.Diag["n_lakes"]}개), 흙이 메운 칸 {LogText.N(valleyFill.Count(b => b))}개, "
             + $"낮춘 칸 {LogText.N(hollow.Count(b => b))}개{basinText}, 메운 작은 웅덩이 {LogText.N(nPitsFilled)}개{balanceText}, "
@@ -524,8 +553,18 @@ public static class Pipeline
         FieldSet wb = Water.WaterBodies(graph, z, rcv, order, q, ocean, cfg, valleyZ: zr, closedLevel: balance?.Level);
         sec["water"] = Seconds(t);
 
-        // --- 지표 암석
+        // --- 지표 암석 (화산이 덮은 칸은 맨 위에 화산암 층이 하나 더 있음)
         t = Stopwatch.GetTimestamp();
+        double[] sCritSurface = res.SCritSurface;
+        if (cones is not null)
+        {
+            columns = VolcanicCones.WithLava(columns, cones, z);
+            sCritSurface = (double[])res.SCritSurface.Clone();
+            for (int c = 0; c < n; c++)
+            {
+                sCritSurface[c] = volcanic[c] ? Rocks.SCrit[Rocks.Volcanic] : sCritSurface[c];
+            }
+        }
         byte[] rock = Model.SurfaceRock(columns, z);
         sec["surface_rock"] = Seconds(t);
 
@@ -585,7 +624,7 @@ public static class Pipeline
 
             // --- 흙과 충적층
             t = Stopwatch.GetTimestamp();
-            soil = Soil.SoilAndAlluvium(z, slope, res.SCritSurface, u, temp, p, q, qs, fanRaise, rock, cfg, ocean, graph);
+            soil = Soil.SoilAndAlluvium(z, slope, sCritSurface, u, temp, p, q, qs, fanRaise, rock, cfg, ocean, graph);
             secSoil += Seconds(t);
 
             // --- 지하수면
@@ -604,15 +643,16 @@ public static class Pipeline
 
             // --- 동굴 층 (녹는 암석 안의 물 높이인 아래 지하수면에 맞춤)
             t = Stopwatch.GetTimestamp();
-            // 위층 높이 = 기준 물의 수면 + k·f_k·골짜기 깊이. 히어로에서는 수면(baseLevel)을 가장 가까운 큰 물(karst.Big)에서
+            // 위층 높이 = 기준 물의 수면 + k·Δ (Caves.LevelGap), 골짜기 깊이까지만. 히어로에서는 수면(baseLevel)을 가장 가까운 큰 물(karst.Big)에서
             // 가져오므로, 골짜기 깊이도 같은 큰 물의 값을 씁니다. 필드 valley_depth_m 은 가장 가까운 강(크기와 상관없음)의
             // 값이라, 그대로 쓰면 수면과 골짜기 깊이가 서로 다른 강에서 와서 '마른 옛 강 높이'가 가까운 개울보다 낮아집니다.
             double[] valleyDepth = wb.Get<double>("valley_depth_m");
+            double[]? bigDist = null;
             if (karst?.Big is bool[] bigWater && Array.IndexOf(bigWater, true) >= 0)
             {
-                (_, _, valleyDepth) = Distance.NearestSourceValues(graph, bigWater, valleyDepth);
+                (bigDist, _, valleyDepth) = Distance.NearestSourceValues(graph, bigWater, valleyDepth);
             }
-            caves = Caves.CaveLevels(graph, z, zGwLower, baseLevel, valleyDepth, columns, cfg);
+            caves = Caves.CaveLevels(graph, z, zGwLower, baseLevel, valleyDepth, u, bigDist, columns, cfg);
             secCaves += Seconds(t);
 
             if (karst is null)
@@ -664,10 +704,14 @@ public static class Pipeline
         output["sediment_flux_m3_per_yr"] = qs;
         output["slope"] = slope;
         output["k_s"] = res.KS;
-        output["s_crit"] = res.SCritSurface;
+        output["s_crit"] = sCritSurface;
         output["not_steady"] = notSteady;
         output["fan"] = fan;
         output["dam"] = dam;
+        if (volcanoes is not null || islandRise is not null)
+        {
+            output["volcano_rise_m"] = volcanicM;
+        }
         output["temperature_c"] = temp;
         output["biome"] = Biomes.Classify(temp, p, ocean, cfg);
         if (causes is not null)
@@ -730,6 +774,7 @@ public static class Pipeline
                 ["n_raised"] = (long)dam.Count(b => b),
                 ["sites"] = dams,
             },
+            ["volcanoes"] = VolcanicCones.Describe(cones),
             ["hollows"] = new OrderedDictionary<string, object?>
             {
                 ["n_lowered"] = (long)hollow.Count(b => b),
@@ -780,7 +825,7 @@ public static class Pipeline
                 + keptText + "), ";
         Say(log, $"[4단계] 강 칸 {LogText.N(isRiver.Count(b => b))}개(강 구간 {LogText.N(rivers.Count)}개), 호수 칸 {LogText.N(isLake.Count(b => b))}개, "
             + $"{karstText}동굴 {caveText}, 2~4단계 {(double)sec["total"]!:F2} s");
-        return new StageResult(output, rivers, apexes, res, diag);
+        return new StageResult(output, rivers, apexes, res, diag, columns);
     }
 
     /// <summary>
@@ -898,6 +943,17 @@ public static class Pipeline
             $"{(k < templateNames.Length ? templateNames[k] : $"{k}번")} {LogText.N(Convert.ToInt64(v, CultureInfo.InvariantCulture))}"));
         Say(log, $"[1단계] 지질 템플릿 칸 수: {counts}, {(double)sec["geology"]!:F2} s");
 
+        byte[] nVolcano = fields.Get<byte>("volcano_count");
+        byte[] kVolcano = fields.Get<byte>("volcano_kind");
+        long OfKind(byte kind) => nVolcano.Where((_, c) => kVolcano[c] == kind).Sum(v => (long)v);
+        // 바다 지각인데 물 위로 나온 칸이 화산섬입니다 (열점이 올렸거나 화산 줄의 두꺼운 지각이 떠오름).
+        byte[] crustOf = fields.Get<byte>("crust_type");
+        double[] height = (double[])info["bathymetry_m"]!;
+        long islandCells = fields.Get<bool>("is_ocean").Where((sea, c) => !sea && crustOf[c] == 0 && height[c] > 0.0).LongCount();
+        Say(log, $"[1단계] 화산: 화산호 {LogText.N(OfKind(Volcanoes.KindArc))}개, 열곡 {LogText.N(OfKind(Volcanoes.KindRift))}개, "
+            + $"열점 {LogText.N(OfKind(Volcanoes.KindHotspot))}개, 화산섬 {LogText.N(islandCells)}칸, "
+            + $"칸보다 작은 화산섬 {LogText.N(fields.Get<byte>("islet_count").Sum(v => (long)v))}개");
+
         bool[] ocean = fields.Get<bool>("is_ocean");
         Config cfgL0 = L0Config(cfg);
         t = Stopwatch.GetTimestamp();
@@ -909,10 +965,37 @@ public static class Pipeline
             l0, ocean, [0.0], uplift, fields.GetFloat64("runoff_eff_m_per_yr"), fields.GetFloat64("precip_m_per_yr"),
             columns, cfgL0, zInit: zStart, log: log, runoff: fields.GetFloat64("runoff_m_per_yr"), isOcean: ocean,
             zSeafloor: (double[])info["bathymetry_m"]!, maxIter: SolverMaxIter(cfg, "planet"),
-            pet: fields.GetFloat64("pet_m_per_yr"));
+            pet: fields.GetFloat64("pet_m_per_yr"), islandRise: fields.Contains("volcano_rise_m") ? fields.GetFloat64("volcano_rise_m") : null);
         fields.Update(st.Fields);
         st.Diag["strength_limit"] = limitDiag;
         sec["stages"] = Seconds(t);
+        // 큰 강 앞바다 메우기: 강이 실어 온 토사의 양은 솔버가 풀어야 알 수 있으므로 여기서 합니다. 육지는 바뀌지 않습니다.
+        t = Stopwatch.GetTimestamp();
+        double[]? fill = RiverShelf.Fill(
+            l0, fields.GetFloat64("z_m"), ocean, fields.Get<long>("receiver"), fields.GetFloat64("sediment_flux_m3_per_yr"), cfgL0);
+        if (fill is not null)
+        {
+            double[] zSea = (double[])fields.GetFloat64("z_m").Clone();
+            double filled = 0.0;
+            double seaArea = 0.0;
+            for (int c = 0; c < zSea.Length; c++)
+            {
+                zSea[c] += fill[c];
+                filled += fill[c] * l0.Area[c];
+                seaArea += ocean[c] ? l0.Area[c] : 0.0;
+            }
+            // 메운 칸의 땅속: 바다 밑에 쌓인 토사를 충적층 한 층으로 얹고 지표 암석을 다시 정합니다.
+            columns = columns.WithCover(Rocks.Alluvium, Array.ConvertAll(fill, v => v > RiverShelf.MinCoverM), fields.GetFloat64("z_m"));
+            fields.Set2D("strata_bottom_m", columns.Bottom, columns.NLayers);
+            fields.Set2D("strata_rock", columns.Rock, columns.NLayers + 1);
+            fields["surface_rock"] = Model.SurfaceRock(columns, zSea);
+            fields["z_m"] = zSea;
+            fields["z_mean_m"] = fields.GetFloat64("z_mean_m").Select((v, c) => v + fill[c]).ToArray();
+            st.Diag["river_shelf"] = new OrderedDictionary<string, object?> { ["filled_m3"] = filled, ["mean_rise_m"] = filled / seaArea };
+            sec["river_shelf"] = Seconds(t);
+            Say(log, $"[행성] 강 앞바다 메우기: 토사가 높인 바다 밑 {LogText.N((long)(filled / 1.0e9))} km³ (바다 전체로 펴면 {filled / seaArea:F1} m), {(double)sec["river_shelf"]!:F2} s");
+        }
+        fields["sea_fill_m"] = fill ?? new double[l0.NCells];
         // 광상 가능성 값: 판과 물길이 다 정해진 뒤에 셈합니다. 판의 값(화산호까지 거리 등)이 있어야 하므로 행성 단계에만 있습니다.
         fields.Update(Prospects.Compute(l0, fields, cfgL0));
         // 바다 필드: 바다와 물길, 기온이 다 정해진 뒤에 셈합니다. 구면 격자에서 방향을 재므로 행성 단계에만 있습니다.
@@ -951,6 +1034,7 @@ public static class Pipeline
                 ["continental_fraction"] = coarseInfo["continental_fraction"],
             },
             ["plates"] = plateInfo,
+            ["fragments"] = coarseInfo["fragments"],
             ["n_per_face"] = (long)nL0,
         };
         var secAll = new OrderedDictionary<string, object?>(sec) { ["stages_detail"] = st.Diag["seconds"] };
@@ -1002,6 +1086,7 @@ public static class Pipeline
             ["carbonate"] = "지표 탄산염",
             ["relief"] = "기복",
             ["dry_fraction"] = "건조 칸 비율",
+            ["volcano"] = "화산",
         };
         string parts = string.Join(", ", site.Parts.Select(kv => $"{partNames.GetValueOrDefault(kv.Key, kv.Key)} {kv.Value:F2}"));
         string how = Finder.RequestedSite(cfg) is (double lat, double lon)

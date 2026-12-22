@@ -213,6 +213,9 @@ public static class Flat
             ["fold_phase"] = phase,
             ["dist_convergent_m"] = dConv,
             ["is_ocean"] = new bool[n],
+            // 가짜 수렴 경계가 북쪽 가장자리에 있으므로 판은 남북 방향으로 누릅니다.
+            ["stress_azimuth_deg"] = new double[n],
+            ["stress_regime"] = Enumerable.Repeat((byte)1, n).ToArray(),
         };
         fields.Update(st.Fields);
 

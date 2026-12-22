@@ -5,12 +5,13 @@ coarse_n_per_face = 256        # 한 칸 약 39 km
 l0_n_per_face = 1024           # 행성 지도(L0) 한 칸 약 9.8 km, 총 629만 칸 (보고서용)
 
 [hero]
-max_flow_iterations = 1000     # 히어로 솔버 반복 상한: lab(1600²칸)은 미측정. laptop(1280²칸)은 124~349번
+max_flow_iterations = 1000     # 히어로 솔버 반복 상한: lab(1600²칸)은 미측정. laptop(1280²칸)은 147~416번
 spacing_m = 25.0
 size_m = 40_000.0              # 한 변 40 km, 1600 × 1600칸
 
 [corridor]
 voxel_m = 1.0
+cave_voxel_m = 1.0             # 동굴 벽을 만드는 칸 [m]. 줄이면 좁은 통로와 벽의 굴곡이 또렷해지고 파일이 커짐. 가는 통로의 폭이 2.4 m라 1~1.25 m가 알맞음
 width_m = 1_000.0
 length_m = 8_000.0
 

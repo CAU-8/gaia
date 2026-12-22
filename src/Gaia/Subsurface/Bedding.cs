@@ -29,6 +29,17 @@ public static class Bedding
     /// </summary>
     public static (double[] BedZ, double[] DipSin) AtLevel(CellGraph graph, double[] strataBottom, int nLayers, double[] level)
     {
+        (double[] bed, double[] dip, _, _) = PlaneAtLevel(graph, strataBottom, nLayers, level);
+        return (bed, dip);
+    }
+
+    /// <summary>
+    /// <see cref="AtLevel"/> 에 층리면이 기운 방향을 더한 것. Gx, Gy: (N,) 동쪽·북쪽으로 1 m 갈 때 층리면이 높아지는 높이 [m/m]
+    /// (정할 수 없는 칸은 0).
+    /// </summary>
+    public static (double[] BedZ, double[] DipSin, double[] Gx, double[] Gy) PlaneAtLevel(
+        CellGraph graph, double[] strataBottom, int nLayers, double[] level)
+    {
         if (graph.Kind != "flat")
         {
             throw new ArgumentException($"층리면 기울기는 평면 그래프에서만 잽니다. 받은 그래프: '{graph.Kind}'");
@@ -42,10 +53,12 @@ public static class Bedding
         }
         double[] bed = new double[n];
         double[] dip = new double[n];
+        double[] outX = new double[n];
+        double[] outY = new double[n];
         Array.Fill(bed, double.NaN);
         if (nLayers == 0)
         {
-            return (bed, dip);
+            return (bed, dip, outX, outY);
         }
         double[] pos = graph.Pos;
         int[] nbr = graph.Nbr;
@@ -110,7 +123,9 @@ public static class Bedding
             double gy = ((sxx * by) - (sxy * bx)) / det;
             double g2 = (gx * gx) + (gy * gy);
             dip[c] = Math.Sqrt(g2 / (1.0 + g2));
+            outX[c] = gx;
+            outY[c] = gy;
         });
-        return (bed, dip);
+        return (bed, dip, outX, outY);
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Gaia.Core;
 using Gaia.Geology;
 using Gaia.Hero;
@@ -47,8 +48,18 @@ public sealed class HeroStrataTests
         PlanetState p = Planet.Value;
         Config cfg = Tiny();
         LayerColumns rebuilt = Refine.HeroColumns(p, GeologyInputs(p.Fields, "uplift_tectonic_m_per_yr"), cfg);
-        Assert.Equal(p.Columns.Bottom, rebuilt.Bottom);
-        Assert.Equal(p.Columns.Rock, rebuilt.Rock);
+        // 행성 기둥의 맨 위 한 층은 솔버가 푼 뒤에 얹은 충적층(큰 강 앞바다를 메운 토사)이라 빼고 견줍니다.
+        int nl = rebuilt.NLayers;
+        Assert.Equal(nl + 1, p.Columns.NLayers);
+        double[] planetBottom = p.Columns.Bottom.Where((_, i) => i % (nl + 1) != 0).ToArray();
+        double[] cover = p.Fields.GetFloat64("sea_fill_m");
+        // 토사가 덮은 칸에서는 이미 깎여 없어진 층의 바닥을 옛 지표까지 낮춥니다. 그 칸은 바다이므로 히어로 유역이 쓰지 않습니다.
+        for (int i = 0; i < planetBottom.Length; i++)
+        {
+            planetBottom[i] = cover[i / nl] > 1.0 ? rebuilt.Bottom[i] : planetBottom[i];
+        }
+        Assert.Equal(planetBottom, rebuilt.Bottom);
+        Assert.Equal(p.Columns.Rock.Where((_, i) => i % (nl + 2) != 0), rebuilt.Rock);
 
         // 빈 비교가 아님을 확인합니다. 습곡충상대 육지에 지각 세기 한계로 융기를 줄인 칸이 있고, 줄인 융기로 다시 만들면
         // 행성 지층과 달라집니다 (tiny 시드 0 에서 습곡대 육지 152칸 가운데 147칸, 층 바닥 차이 최대 약 265 m).
@@ -63,7 +74,7 @@ public sealed class HeroStrataTests
         }
         Assert.True(reduced > 0, "tiny 행성의 습곡충상대 육지에 융기를 줄인 칸이 없어, 이 시험이 아무것도 비교하지 않습니다");
         LayerColumns old = Refine.HeroColumns(p, GeologyInputs(p.Fields, "uplift_m_per_yr"), cfg);
-        Assert.True(MaxAbsDiff(p.Columns.Bottom, old.Bottom) > 1.0, "줄인 융기로 만든 지층이 행성 지층과 같아, 이 시험이 고친 결함을 잡지 못합니다");
+        Assert.True(MaxAbsDiff(planetBottom, old.Bottom) > 1.0, "줄인 융기로 만든 지층이 행성 지층과 같아, 이 시험이 고친 결함을 잡지 못합니다");
     }
 
     /// <summary>
