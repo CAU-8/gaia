@@ -1373,12 +1373,16 @@ public partial class SmokeTest : Node
             }
         }
         PhysicsDirectSpaceState3D space = terrain.GetWorld3D().DirectSpaceState;
+        float CorridorY(Vector3 p) => terrain.ToGlobal(new Vector3(0.0f, terrain.HeightAt(terrain.ToLocal(p)), 0.0f)).Y;
         int nChecked = 0;
         // 벽은 표본 간격마다 이어 붙인 사각형이라, 0.3 m 비켜서 이음매가 아닌 곳을 쏩니다.
         for (float z = rect.Position.Y + 0.3f; z < rect.End.Y; z += EdgeWallCheckStepM)
         {
             Vector3 inner = new(rect.Position.X + 1.0f, 0.0f, z);
-            float top = main.GroundY(inner) - CaveCollision.EdgeWallCoverM;
+            // 벽은 회랑 지형의 가장자리 높이로 세우므로 여기서도 회랑 지형만 읽습니다. Main.GroundY 는 둘레 25 m 지형과 비교해 높은 쪽을
+            // 돌려주는데, 깊은 강이 가장자리를 지나면 강바닥을 파지 않은 둘레 지형이 20 m 넘게 높아 벽 위의 빈 곳을 쏘게 됩니다.
+            Vector3 edge = new(rect.Position.X + 0.01f, 0.0f, z);
+            float top = Math.Min(CorridorY(inner), CorridorY(edge)) - CaveCollision.EdgeWallCoverM;
             // 광선이 벽 위 끝을 스치지 않게, 벽 높이가 2 m 넘는 자리만 봅니다.
             if (!float.IsFinite(top) || top - caveMinY < 2.0f)
             {
@@ -1502,7 +1506,8 @@ public partial class SmokeTest : Node
     }
 
     /// <summary>
-    /// 걷기로 T(다음 동굴 입구)를 눌러 입구 아래 가장자리 앞에 서고, 앞으로 WalkInFrames 동안 걸어 굴 안 통로 바닥에 서는지
+    /// 입구 목록의 입구마다 설 자리가 있는지 먼저 봅니다. 굽기는 걸어 들어갈 수 있는 입구만 적습니다(HeroVolume.OpensToWalker).
+    /// 그 뒤 걷기로 T(다음 동굴 입구)를 눌러 입구 아래 가장자리 앞에 서고, 앞으로 WalkInFrames 동안 걸어 굴 안 통로 바닥에 서는지
     /// 입구마다 봅니다. 하나라도 되면 그 결과 글, 모두 안 되면 실패를 알리고 null.
     /// </summary>
     private async Task<string?> WalkIntoEntrance(Main main)
@@ -1513,6 +1518,14 @@ public partial class SmokeTest : Node
         var reasons = new List<string>();
         int n = baked.EntrancesInside.Count;
         var tried = new HashSet<int>();
+        int[] noStand = Enumerable.Range(0, n).Where(i => main.EntranceStand(i) is null).ToArray();
+        string stand = $"입구 앞 자리: 입구 {n}곳 가운데 {n - noStand.Length}곳에 설 수 있음";
+        if (noStand.Length > 0)
+        {
+            Fail($"{stand}. 굽기가 걸어 들어갈 수 있다고 적은 입구인데 설 수 없는 번호: {string.Join(", ", noStand.Select(i => i + 1))}");
+            return null;
+        }
+        GD.Print(stand);
         for (int attempt = 0; attempt < n; attempt++)
         {
             // 걷는 중의 T 는 설 자리가 없는 입구를 건너뛰므로, 실제로 선 입구 번호를 Main 에서 읽습니다.

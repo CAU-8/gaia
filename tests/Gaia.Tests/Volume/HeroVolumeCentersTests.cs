@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Gaia.Core;
 using Gaia.Volume;
 using Xunit;
@@ -95,6 +96,52 @@ public sealed class HeroVolumeCentersTests
                 double.IsFinite(level[q]) && level[q] > ground[q],
                 $"강가 샘 {q}: 굴 끝 ({x[q]:F1}, {y[q]:F1}) 이 물 밖입니다 (수면 {level[q]}, 지표 {ground[q]})");
         }
+    }
+
+    /// <summary>
+    /// 걸어 들어갈 수 있는 입구만 WalkInCapsules 에 남는지 봅니다. 남은 굴은 지표가 축 높이에 닿는 곳에 빈 곳이 있어야 합니다.
+    /// 빠진 굴은 지표가 끝까지 축보다 낮거나(땅 위에 뜬 굴), 흙과 충적층이 굴을 덮어 그 자리가 막혀 있어야 합니다.
+    /// </summary>
+    [Fact]
+    public void WalkInEntrancesHaveAnOpenHoleWhereTheGroundMeetsTheAxis()
+    {
+        var vol = new HeroVolume(Karst.Value.Hero, Karst.Value.Cfg);
+        var walkIn = new HashSet<int>(vol.WalkInCapsules);
+        int[] mouths = [.. vol.EntranceCapsules, .. vol.LavaMouthCapsules];
+        Assert.True(walkIn.IsSubsetOf(mouths));
+        Assert.NotEmpty(walkIn);
+        Assert.True(walkIn.Count < mouths.Length, "막힌 입구 굴이 하나도 없어 테스트가 아무것도 확인하지 않습니다. KarstSeed 를 바꾸세요");
+        const int Steps = 400;
+        foreach (int e in mouths)
+        {
+            double At(int k, int i) => vol.CapB[(e * 3) + k] + ((vol.CapA[(e * 3) + k] - vol.CapB[(e * 3) + k]) * i / Steps);
+            double[] ground = vol.SurfaceHeight(
+                [.. Enumerable.Range(0, Steps + 1).Select(i => At(0, i))], [.. Enumerable.Range(0, Steps + 1).Select(i => At(1, i))]);
+            int hit = Array.FindIndex(ground, g => g >= vol.CapA[(e * 3) + 2]);
+            if (walkIn.Contains(e))
+            {
+                Assert.True(hit >= 0, $"굴 {e}: 지표가 축 높이에 닿지 않는데 걸어 들어갈 수 있다고 적었습니다");
+                double d = vol.Evaluate([At(0, hit), At(1, hit), At(2, hit)]).DCave[0];
+                Assert.True(
+                    ground[hit] < At(2, hit) + vol.CapR[e], $"굴 {e}: 바깥 끝까지 땅속이라 구멍이 없습니다 (지표 {ground[hit]:F1} m, 굴 {At(2, hit):F1} m)");
+                Assert.True(d < 0.5, $"굴 {e}: 입구 구멍 자리가 막혀 있습니다 (동굴까지 {d:F2} m)");
+            }
+        }
+        int cells = vol.WalkInCells.Count(open => open);
+        Assert.InRange(cells, 1, walkIn.Count);
+    }
+
+    /// <summary>회랑 점수의 입구 수는 받은 입구 칸만 셉니다. 걸어 들어갈 입구가 없다고 주면 입구 몫이 0 이라 동굴 항이 절반을 넘지 못합니다.</summary>
+    [Fact]
+    public void CorridorScoreCountsOnlyTheEntrancesItIsGiven()
+    {
+        (HeroState hero, Config cfg) = Karst.Value;
+        var vol = new HeroVolume(hero, cfg);
+        Gaia.Bake.Corridor.Choice open = Gaia.Bake.Corridor.ChooseCorridor(hero, cfg, vol.PassageM, vol.WalkInCells);
+        Gaia.Bake.Corridor.Choice none = Gaia.Bake.Corridor.ChooseCorridor(hero, cfg, vol.PassageM, new bool[vol.WalkInCells.Length]);
+        Assert.True(open.NEntranceCells > 0, "걸어 들어갈 수 있는 입구가 있는데 회랑이 하나도 담지 않았습니다");
+        Assert.Equal(0, none.NEntranceCells);
+        Assert.InRange(none.Caves, 0.0, 0.5);
     }
 
     [Fact]

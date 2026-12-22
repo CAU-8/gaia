@@ -127,7 +127,7 @@
 | 용암 동굴과 천창 | `LavaTube`, `HeroVolume.LavaTubeM` | 용암의 겉이 굳고 속이 흘러 나가 남은 얕은 굴과, 천장이 무너져 하늘이 보이는 구멍 | `caves.glb`, [pipeline.md](pipeline.md) 7.6절 |
 | 틈 동굴 | `Fissures`, `[fissures]` | 판이 당기거나 산비탈이 밀려나 바위가 벌어진 좁고 깊은 틈. 석회암이 아닌 단단한 바위에도 생김 | `caves.glb`, [pipeline.md](pipeline.md) 8.7절 |
 | 큰 방 | `CaveRoom`, `[cave_shape]` | 통로가 만나거나 파쇄대가 엇갈리는 자리에서 천장이 무너져 넓어진 곳. 폭 12~120 m | `caves.glb`, [pipeline.md](pipeline.md) 8.8절 |
-| 싱크홀, 수직굴, 샘, 동굴 입구 | `SinkOpen`, `SegIsShaft`, `BankSprings`, `cave_entrance` | 지표수가 땅속으로 유입되는 구멍(싱크홀)과 동굴 층까지 수직으로 내려가는 굴(수직굴), 그리고 지하수가 골짜기 벽이나 강가로 빠져나오는 출구(샘·동굴 입구) | `Subsurface/CaveNetwork.cs`, Godot `T` 키 |
+| 싱크홀, 수직굴, 샘, 동굴 입구 | `Sinks`, `SegIsShaft`, `BankSprings`, `cave_entrance`, `WalkInCells` | 지표수가 땅속으로 유입되는 구멍(싱크홀)과 동굴 층까지 수직으로 내려가는 굴(수직굴), 그리고 지하수가 골짜기 벽이나 강가로 빠져나오는 출구(샘·동굴 입구) | `Subsurface/CaveNetwork.cs`, Godot `T` 키 |
 | 돌리네 (꺼진 땅) | `HeroVolume.DolineDepthAt` | 완만한 경사(약 12° 이하)에 놓인 싱크홀 주변 지표가 반지름 15~60 m의 그릇 모양으로 오목하게 내려앉은 카르스트 지형 | `Volume/Sample.cs`, Godot 회랑 지표 |
 | 동굴 통로망과 동굴 호수 | `CaveNetwork`, `Caves.SolubleFloor` | 유입량이 큰 싱크홀부터 샘까지 합류하며 굵어지는 나뭇가지 모양의 3D 동굴 통로망. 아래층 통로는 기울어진 층리면을 따라 지하수면 아래로 오르내리며(용해성 암석 바닥 `SolubleFloor` 위까지만 하강), 물이 깊게 고인 구간에 동굴 호수를 형성 | `Subsurface/CaveNetwork.cs`, `caves.glb` |
 

@@ -318,11 +318,13 @@ public sealed class HeroVolume
 
     public int NCapsules => Forms.Length;
 
-    /// <summary>입구 굴을 판 칸 (N,). 산비탈 밖으로 열리고 싱크홀에서 온 통로가 닿는 입구 칸만 참입니다.</summary>
-    public bool[] EntranceOpen { get; private set; } = [];
+    /// <summary>
+    /// 걸어 들어갈 수 있는 입구의 조각 번호 (작은 순서): 입구 굴·강둑의 샘 굴·용암 동굴 어귀 가운데 <see cref="OpensToWalker"/> 를 만족하는 것.
+    /// </summary>
+    public int[] WalkInCapsules { get; private set; } = [];
 
-    /// <summary>싱크홀 칸 (N,). 지표에서 동굴 층까지 수직굴이 열려 있습니다.</summary>
-    public bool[] SinkOpen { get; private set; } = [];
+    /// <summary>걸어 들어갈 수 있는 입구가 있는 칸 (N,). 굴의 가운데 점이 놓인 칸을 셉니다.</summary>
+    public bool[] WalkInCells { get; private set; } = [];
 
     /// <summary>싱크홀마다 그 둘레의 그릇 모양으로 꺼진 땅(돌리네)의 반지름 [m]. Network.Sinks 와 같은 순서. 0 이면 꺼뜨리지 않습니다.</summary>
     public double[] DolineRadius { get; private set; } = [];
@@ -1261,8 +1263,6 @@ public sealed class HeroVolume
         NUnopened = 0;
         NNoPassage = 0;
         NEntranceCandidates = 0;
-        EntranceOpen = new bool[n];
-        SinkOpen = new bool[n];
 
         // --- 1. 입구 칸마다 산 밖으로 나가는 방향과, 그 방향으로 지표가 층 높이보다 낮아지는 거리
         bool[] outlet = new bool[NLevels * n];
@@ -1515,7 +1515,6 @@ public sealed class HeroVolume
                 forms.Add(CaveForm.Tube(
                     (xc[c], yc[c], zk), (xc[c] + (outDirX[i] * outDist[i]), yc[c] + (outDirY[i] * outDist[i]), zk),
                     rr, CaveOpening.Open, CaveForms.RoughFor(mouthRough, rr)));
-                EntranceOpen[c] = true;
             }
         }
         // 강가 샘: 통로가 닿은 샘 칸에서 물가의 물 칸까지 같은 높이로 잇습니다. 강둑에 샘 구멍이 열립니다.
@@ -1532,13 +1531,8 @@ public sealed class HeroVolume
             double zk = Network.AxisZ[c];
             double rb = shape is null ? Network.CellRadius[c] : Math.Max(Network.CellRadius[c], MouthRadiusMinM);
             entranceIdx.Add(forms.Count);
-            EntranceOpen[c] = true;
             (double endX, double endY) = BankSpringEnd(nb, isRiver[nb], graph.Pos, xc[nb], yc[nb]);
             forms.Add(CaveForm.Tube((xc[c], yc[c], zk), (endX, endY, zk), rb, CaveOpening.Open, CaveForms.RoughFor(mouthRough, rb)));
-        }
-        foreach (int s in Network.Sinks)
-        {
-            SinkOpen[s] = true;
         }
         int firstLava = forms.Count;
         double[] lavaPassageM = AddLavaTubes(VolcanicCones.TubesFrom(diag), forms, shape is null ? 0.0 : shape.Roughness);
@@ -1546,10 +1540,6 @@ public sealed class HeroVolume
         if (FissureCaves is not null)
         {
             forms.AddRange(FissureCaves.Forms);
-            foreach ((double fx, double fy) in FissureCaves.Mouths)
-            {
-                SinkOpen[CellAt(fx, fy)] = true;
-            }
             foreach ((double fx, double fy, double m) in FissureCaves.Passages)
             {
                 lavaPassageM[CellAt(fx, fy)] += m;
@@ -1568,6 +1558,7 @@ public sealed class HeroVolume
             PassageM[c] = Network.PassageM[c] + lavaPassageM[c];
         }
         BuildBuckets();
+        FindWalkInEntrances();
     }
 
     /// <summary>입구 굴과 강둑의 샘 구멍의 가장 작은 반지름 [m]. 회랑 높이맵의 칸(2 m)보다 가늘면 땅에 구멍이 나지 않습니다.</summary>
@@ -1635,7 +1626,6 @@ public sealed class HeroVolume
                         if (q < i || q >= j)
                         {
                             openings.Add(forms.Count);
-                            EntranceOpen[CellAt(p[a], p[a + 1])] = true;
                             cells.Add(CellAt(p[a], p[a + 1]));
                         }
                         Capsule(p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2], Math.Min(p[a + 3], p[b + 3]));
@@ -1649,7 +1639,6 @@ public sealed class HeroVolume
                     {
                         int a = q * 4;
                         Capsule(p[a], p[a + 1], p[a + 2], p[a], p[a + 1], ground[q] + 2.0, Math.Max(p[a + 3], 2.5));
-                        SinkOpen[CellAt(p[a], p[a + 1])] = true;
                         cells.Add(CellAt(p[a], p[a + 1]));
                         NSkylights++;
                         made++;
@@ -1673,6 +1662,82 @@ public sealed class HeroVolume
         LavaMouthCapsules = openings.ToArray();
         LavaOpeningCells = cells.ToArray();
         return passage;
+    }
+
+    /// <summary>입구 구멍에서 굴 안쪽으로 이만큼 [m] 은 막히지 않아야 걸어 들어갈 수 있는 입구로 봅니다.</summary>
+    private const double WalkInDepthM = 4.0;
+
+    private const double WalkInStepM = 0.5;
+
+    /// <summary>지표에서 이만큼 [m] 아래가 빈 곳이면 굴이 지표까지 뚫린 것으로 봅니다.</summary>
+    private const double WalkInSkinM = 0.1;
+
+    /// <summary>
+    /// 걸어 들어갈 수 있는 입구를 골라 <see cref="WalkInCapsules"/> 와 <see cref="WalkInCells"/> 를 채웁니다.
+    /// 조각마다 서로 독립이라 병렬로 봅니다.
+    /// </summary>
+    private void FindWalkInEntrances()
+    {
+        int[] mouths = EntranceCapsules.Concat(LavaMouthCapsules).Order().ToArray();
+        bool[] open = new bool[mouths.Length];
+        Parallelism.ForTasks(mouths.Length, i => open[i] = OpensToWalker(mouths[i]));
+        WalkInCapsules = mouths.Where((_, i) => open[i]).ToArray();
+        WalkInCells = new bool[Ny * Nx];
+        foreach (int e in WalkInCapsules)
+        {
+            double x = 0.5 * (CapA[e * 3] + CapB[e * 3]);
+            double y = 0.5 * (CapA[(e * 3) + 1] + CapB[(e * 3) + 1]);
+            int row = Math.Clamp((int)Math.Floor((Y0 - y) / Dx), 0, Ny - 1);
+            WalkInCells[(row * Nx) + Math.Clamp((int)Math.Floor((x - X0) / Dx), 0, Nx - 1)] = true;
+        }
+    }
+
+    /// <summary>
+    /// 굴 e 로 걸어 들어갈 수 있는지 봅니다. 굴의 축을 밖(B 끝)에서 안(A 끝)으로 따라가며 지표가 축 높이에 처음 닿는 점을 찾고,
+    /// 그 점의 지표 바로 아래와 안쪽 WalkInDepthM 까지의 축 위가 빈 곳인지 3D 샘플 함수로 확인합니다. 엔진이 플레이어를 입구 앞에 세우는 방법과 같습니다.
+    /// </summary>
+    /// <remarks>
+    /// 입구 굴을 팠어도 세 경우에는 들어갈 수 없습니다. 굴의 바깥 끝까지 땅속이면 구멍이 나지 않습니다. 지표가 끝까지 축보다 낮으면 굴이 땅 위에 떠 있어 벽이 생기지 않습니다.
+    /// 강이 쌓은 자갈과 모래(alluvium_m)가 굴 끝을 덮으면 3D 샘플 함수가 그 아래까지만 굴을 둡니다.
+    /// </remarks>
+    internal bool OpensToWalker(int e)
+    {
+        double ax = CapA[e * 3];
+        double ay = CapA[(e * 3) + 1];
+        double az = CapA[(e * 3) + 2];
+        double bx = CapB[e * 3];
+        double by = CapB[(e * 3) + 1];
+        double bz = CapB[(e * 3) + 2];
+        double length = double.Hypot(ax - bx, ay - by);
+        int n = Math.Max((int)Math.Ceiling(length / WalkInStepM), 1);
+        double[] x = new double[n + 1];
+        double[] y = new double[n + 1];
+        double[] axis = new double[n + 1];
+        for (int i = 0; i <= n; i++)
+        {
+            double t = (double)i / n;
+            x[i] = bx + ((ax - bx) * t);
+            y[i] = by + ((ay - by) * t);
+            axis[i] = bz + ((az - bz) * t);
+        }
+        double[] ground = SurfaceHeight(x, y);
+        int mouth = 0;
+        while (mouth <= n && ground[mouth] < axis[mouth])
+        {
+            mouth++;
+        }
+        if (mouth > n)
+        {
+            return false;
+        }
+        int last = Math.Min(mouth + (int)Math.Ceiling(WalkInDepthM * n / Math.Max(length, WalkInStepM)), n);
+        // 첫 점은 입구 자리의 지표 바로 아래입니다. 굴의 바깥 끝까지 땅속이면 축 위는 비어 있어도 지표에 구멍이 없습니다.
+        double[] points =
+        [
+            x[mouth], y[mouth], ground[mouth] - WalkInSkinM,
+            .. Enumerable.Range(mouth, last - mouth + 1).SelectMany(i => new[] { x[i], y[i], axis[i] }),
+        ];
+        return EvaluateFields(points, VolumeField.DCave).DCave.All(d => d < 0.0);
     }
 
     private void BuildBuckets()
