@@ -8,6 +8,7 @@ using System.Runtime.ExceptionServices;
 using Gaia.Core;
 using Gaia.Geology;
 using Gaia.IO;
+using Gaia.Subsurface;
 using Gaia.Volume;
 
 namespace Gaia.Bake;
@@ -103,20 +104,14 @@ public static class Mesh
     /// <summary>수평 상자 안 동굴이 있을 수 있는 높이 구간들 (cave_bands).</summary>
     public static List<(double Lo, double Hi)> CaveBands(HeroVolume volume, (double XMin, double XMax, double YMin, double YMax) bbox, double padM)
     {
-        // 동굴은 조각(층 통로, 수직굴, 입구 굴)으로만 이루어지므로, 상자와 겹치는 조각의 높이 범위만 모읍니다.
+        // 동굴은 조각(통로, 방, 수직굴, 입구 굴, 틈)으로만 이루어지므로, 상자와 겹치는 조각의 높이 범위만 모읍니다.
         var iv = new List<(double, double)>();
-        double[] a = volume.CapA;
-        double[] b = volume.CapB;
-        for (int e = 0; e < volume.NCapsules; e++)
+        foreach (CaveForm f in volume.Forms)
         {
-            double r = volume.CapR[e];
-            double loX = Math.Min(a[e * 3], b[e * 3]) - r;
-            double hiX = Math.Max(a[e * 3], b[e * 3]) + r;
-            double loY = Math.Min(a[(e * 3) + 1], b[(e * 3) + 1]) - r;
-            double hiY = Math.Max(a[(e * 3) + 1], b[(e * 3) + 1]) + r;
+            (double loX, double hiX, double loY, double hiY, double loZ, double hiZ) = f.Bounds();
             if (hiX >= bbox.XMin && loX <= bbox.XMax && hiY >= bbox.YMin && loY <= bbox.YMax)
             {
-                iv.Add((Math.Min(a[(e * 3) + 2], b[(e * 3) + 2]) - r - padM, Math.Max(a[(e * 3) + 2], b[(e * 3) + 2]) + r + padM));
+                iv.Add((loZ - padM, hiZ + padM));
             }
         }
         return MergeIntervals(iv);

@@ -35,8 +35,8 @@ public sealed class FeatureRun
         ("uplift.orogen_duration_myr", 15.0),
         // 빙하기 기온을 지금보다 40 °C 낮게 봅니다(기본 6). 얼음이 덮였던 땅이 덥고 마른 땅까지 넓어집니다.
         ("lakes.lgm_cooling_c", 40.0),
-        // 얼음이 덮였던 땅의 절반을 1,000 m 까지 낮춥니다(기본 3%, 300 m). 마른 땅에도 우묵한 자리가 생겨, 증발이 들어오는 물보다 많은 호수가 생깁니다.
-        ("lakes.hollow_fraction", 0.5),
+        // 얼음이 덮였던 땅의 30%를 1,000 m 까지 낮춥니다(기본 3%, 300 m). 마른 땅에도 우묵한 자리가 생겨, 증발이 들어오는 물보다 많은 호수가 생깁니다.
+        ("lakes.hollow_fraction", 0.3),
         ("lakes.hollow_depth_m", 1000.0),
     ];
 
@@ -238,6 +238,28 @@ public sealed class FeatureRunTests(FeatureRun run) : IClassFixture<FeatureRun>
             // 샘은 석회암 지하수면의 기준이 되는 큰 물(강, 호수, 바다)에 있습니다.
             Assert.True(isRiver[s] || isLake[s] || ocean[s], $"샘 칸 {s} 이 강·호수·바다가 아닙니다");
         }
+    }
+
+    [Fact]
+    public void RoomsAndFissuresAreHollowAndRoomsStayUnderTheGround()
+    {
+        HeroVolume v = run.Volume;
+        Assert.NotEmpty(v.Rooms);
+        Assert.NotEmpty(v.FissureCaves!.Items);
+        // 녹는 암석 안에 가운데가 놓인 방은 천장과 바닥 사이가 비어 있습니다. 어떤 방도 지표를 뚫지 않습니다.
+        double[] x = v.Rooms.Select(r => r.X).ToArray();
+        double[] y = v.Rooms.Select(r => r.Y).ToArray();
+        double[] ground = v.SurfaceHeight(x, y);
+        for (int i = 0; i < v.Rooms.Count; i++)
+        {
+            Assert.True(ground[i] - (v.Rooms[i].Z + v.Rooms[i].HeightM) >= 0.29 * v.Rooms[i].WidthM);
+        }
+        float[] d = v.Sample(v.Rooms.SelectMany(r => new[] { r.X, r.Y, r.Z + (0.5 * r.HeightM) }).ToArray()).D;
+        Assert.True(d.Count(q => q > 0.0) > d.Length / 2, $"가운데가 빈 방이 {d.Length}곳 가운데 {d.Count(q => q > 0.0)}곳뿐입니다");
+        // 틈의 몸통은 암석을 가리지 않고 비어 있습니다.
+        CaveForm[] slots = v.FissureCaves.Forms.Where(f => f.Opening == CaveOpening.AnyRockCovered).ToArray();
+        d = v.Sample(slots.SelectMany(f => new[] { 0.5 * (f.Ax + f.Bx), 0.5 * (f.Ay + f.By), 0.5 * (f.Az + f.Bz) }).ToArray()).D;
+        Assert.True(d.Count(q => q > 0.0) > 0.95 * d.Length, $"빈 틈 조각이 {d.Length}개 가운데 {d.Count(q => q > 0.0)}개뿐입니다");
     }
 
     [Fact]

@@ -52,7 +52,7 @@ public partial class GlobeHud : CanvasLayer
 
     public const string HelpText = """
         [왼쪽 끌기] 지구본 돌리기    [휠] 확대·축소    [Space] 자동 회전    [F] 히어로 유역으로
-        [1~9] 레이어 고르기 (10번째부터 패널에서)    [R] 강    [Shift+R] 그릴 강 등급 바꾸기    [K] 호수
+        [1~9] 레이어 고르기 (10번째부터 패널에서)    [R] 강    [Shift+R] 그릴 강 등급 바꾸기    [K] 호수    [I] 작은 화산섬
         [L] 경위선 (15° 간격)    [G] 그늘·대기 빛 (꾸밈)    [ [ · ] ] 고도 과장 줄이기·늘리기
         [클릭] 그 자리 값 모두 고정    [Esc] 고정 풀기    [Tab] 패널 숨기기    [H] 도움말 숨기기
         [M] 회랑으로 들어가 걷기    [N] 시작 화면 (새 행성 만들기)    [-·=] 글자·패널 작게·크게
@@ -484,6 +484,7 @@ public partial class GlobeHud : CanvasLayer
         {
             GlobeView.OverlayRivers => "R",
             GlobeView.OverlayLakes => "K",
+            GlobeView.OverlayIslets => "I",
             _ => "",
         };
         CheckButton check = Ui.Check(key.Length == 0 ? olabel : $"{key}  {olabel}");

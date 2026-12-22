@@ -10,7 +10,7 @@
 // 끊기는 값(color_break) 아래, 0 = 값 없음)가 하나라도 다르면 가장 가까운 텍셀을 씁니다. 그래서
 // 값 없는 회색이 이웃 색에 번지거나 해안에서 얕은 바다 파랑과 낮은 땅 초록이 섞이는 등, 범례에
 // 없는 색이 생기지 않습니다.
-// 그 위에 강(유량 등급별 파랑, river_min_class 등급부터), 호수(하늘색), 15° 경위선을 겹칩니다.
+// 그 위에 강(유량 등급별 파랑, river_min_class 등급부터), 호수(하늘색), 칸보다 작은 화산섬(주황), 15° 경위선을 겹칩니다.
 //
 // 그늘(shade_relief): 기복만 보이게 합니다. 화면 공간 미분(dFdx, dFdy)으로 구한 면 법선 n_face 와
 // 매끈한 구의 법선 n_sphere 가 빛을 받는 정도의 차이만 밝기로 바꿉니다.
@@ -24,7 +24,7 @@ render_mode unshaded, cull_back, depth_draw_opaque, shadows_disabled;
 uniform sampler2D corner_elevation : filter_nearest, repeat_disable;
 // 고른 필드의 색, N × N. 보간은 fragment() 에서 직접 합니다 (알파 = 텍셀의 종류).
 uniform sampler2D field_color : source_color, filter_nearest, repeat_disable;
-// 겹쳐 보기: R = 강 유량 등급 (바이트 값 0~7), G = 호수 (0, 1).
+// 겹쳐 보기: R = 강 유량 등급 (바이트 값 0~7), G = 호수 (0, 1), B = 작은 화산섬 (0, 1).
 uniform sampler2D overlay : filter_nearest, repeat_disable;
 
 uniform bool categorical = false;
@@ -35,6 +35,7 @@ uniform float exaggeration = 20.0;
 
 uniform bool show_rivers = true;
 uniform bool show_lakes = true;
+uniform bool show_islets = true;
 uniform bool show_grid = true;
 uniform float grid_step_deg = 15.0;
 uniform float grid_opacity = 0.35;
@@ -43,6 +44,7 @@ uniform vec4 river_colors[8];
 // 이 등급 이상의 강만 그립니다.
 uniform int river_min_class = 3;
 uniform vec4 lake_color : source_color = vec4(0.35, 0.78, 0.98, 1.0);
+uniform vec4 islet_color : source_color = vec4(0.94, 0.55, 0.16, 1.0);
 uniform vec4 grid_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 // 기복 그늘. 빛 방향은 카메라 좌표(표면에서 빛 쪽)로, 왼쪽 위 앞에서 비춥니다(지도의 북서광).
@@ -103,6 +105,9 @@ void fragment() {
 	vec4 ov = texture(overlay, UV);
 	int river_class = int(round(ov.r * 255.0));
 	int lake = int(round(ov.g * 255.0));
+	if (show_islets && ov.b > 0.0) {
+		base = islet_color.rgb;
+	}
 	if (show_lakes && lake > 0) {
 		base = lake_color.rgb;
 	}

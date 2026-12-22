@@ -26,7 +26,10 @@ MUST_PASS = (
 )
 MAX_LAT_DEG = 55.0  # Hero/Finder.cs 의 MaxLatDeg
 OUTLET_CELLS = 5  # Hero/Refine.cs·Flat.cs 의 출구 칸 수
-NAN_OK = {"water_level_m", "cave_level_0_m", "cave_level_1_m", "valley_depth_m", "ocean_age_myr"}
+NAN_OK = {
+    "water_level_m", "cave_level_0_m", "cave_level_1_m", "cave_level_2_m", "cave_level_3_m",
+    "valley_depth_m", "ocean_age_myr", "volcano_age_yr",
+}  # fmt: skip
 
 
 def _lat_rad(pos: np.ndarray, axis) -> np.ndarray:

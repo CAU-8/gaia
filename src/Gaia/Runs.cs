@@ -27,8 +27,8 @@ public static class Runs
     public const string CorridorDir = "corridor";
     public const string TextureDir = "textures";
     public const string GlobeDir = "globe";
-    public static readonly string[] BakeSections = ["detail"];
-    public static readonly string[] BakeSetPrefixes = ["detail.", "profile.corridor."];
+    public static readonly string[] BakeSections = ["detail", "cave_shape", "fissures"];
+    public static readonly string[] BakeSetPrefixes = ["detail.", "cave_shape.", "fissures.", "profile.corridor."];
     public static readonly string[] HeroSections = ["hero"];
     public static readonly string[] HeroSetPrefixes = ["hero."];
 

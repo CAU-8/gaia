@@ -97,11 +97,17 @@ def test_caves_only_in_soluble_rock_at_water_table(cave_hero):
     assert set(np.unique(rock[has0])) <= SOLUBLE
     # 아래층 동굴 = 녹는 암석 안의 지금 물 높이 (아래 지하수면, 잠긴 층)
     assert np.allclose(c0[has0], f["water_table_lower_m"][has0], atol=1e-3)
-    c1 = f["cave_level_1_m"].astype(np.float64)
-    has1 = np.isfinite(c1)
-    rock1 = rock_at(cave_hero, np.where(has1, c1, z) - 0.01)
-    assert set(np.unique(rock1[has1])) <= SOLUBLE
-    assert (c1[has1 & has0] > c0[has1 & has0]).all()  # 위층(옛 지하수면)은 아래층보다 높음
+    below = c0
+    for k in range(1, 4):
+        c1 = f[f"cave_level_{k}_m"].astype(np.float64)
+        has1 = np.isfinite(c1)
+        rock1 = rock_at(cave_hero, np.where(has1, c1, z) - 0.01)
+        assert set(np.unique(rock1[has1])) <= SOLUBLE
+        both = has1 & np.isfinite(below)
+        assert (c1[both] > below[both]).all(), (
+            k
+        )  # 위의 층(더 오래된 강 높이)은 바로 아래층보다 높음
+        below = c1
 
 
 def _neighbor_gradients(b, values: np.ndarray) -> np.ndarray:
@@ -136,7 +142,7 @@ def test_cave_entrances_are_spaced(request, level, cfg):
     pos = b.graph.pos
     ent = b["cave_entrance"].astype(np.int64)
     spacing = float(cfg["caves"]["entrance_spacing_m"])
-    for k in (0, 1):
+    for k in range(4):
         idx = np.flatnonzero((ent >> k) & 1)
         if idx.size < 2:
             continue
@@ -149,9 +155,9 @@ def test_cave_entrances_are_spaced(request, level, cfg):
 def test_cave_entrances(request, level):
     f = request.getfixturevalue(level).fields
     ent = f["cave_entrance"]
-    assert set(np.unique(ent)) <= {0, 1, 2, 3}
-    assert np.isfinite(f["cave_level_0_m"][(ent & 1) > 0]).all()
-    assert np.isfinite(f["cave_level_1_m"][(ent & 2) > 0]).all()
+    assert ent.max() < 16  # 층마다 비트 하나, 층은 넷까지
+    for k in range(4):
+        assert np.isfinite(f[f"cave_level_{k}_m"][(ent >> k & 1) > 0]).all(), k
 
 
 def test_planet_scorecard_cave_and_water_rules(planet, hero):

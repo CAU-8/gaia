@@ -404,9 +404,21 @@ public static class LakeBalance
                 }
                 if (other >= 0)
                 {
-                    // 그 호수의 수면이 우리 수면보다 낮으면 넘쳐 들어가고, 같거나 높으면 두 수면이 만난 것이라 하나로 합칩니다.
-                    // (높은 경우는 그 호수가 넘친 뒤 물가로 돌려놓은 칸(물 깊이 PondedM 이하)에 닿았을 때입니다.)
-                    if (_level[other] < key)
+                    // 그 호수가 넘긴 물이 (다른 호수를 거쳐서라도) 이 호수로 들어오는 사이라면, 이 호수의 물이 그 호수까지 차오른 것입니다.
+                    // 고리에 든 호수의 수면이 모두 같다는 뜻이므로 하나로 합칩니다. 높이만 보아서는 이것을 알 수 없습니다. 물길 위에 PondedM 보다
+                    // 낮은 둔덕이 있으면 두 수면이 만난 높이가 그만큼 어긋나기 때문입니다.
+                    if (FlowsInto(other, r))
+                    {
+                        while (other != r)
+                        {
+                            int next = _target[other];
+                            r = Merge(r, other, key);
+                            other = Find(next);
+                        }
+                        continue;
+                    }
+                    // 그 호수가 이미 다른 데로 넘치고 있거나 수면이 우리 수면보다 낮으면 넘쳐 들어갑니다. 아니면 두 수면이 만난 것이라 합칩니다.
+                    if (_state[other] == Spilled || _level[other] < key)
                     {
                         Spill(r, other, key);
                         return;
@@ -436,6 +448,21 @@ public static class LakeBalance
                     heap.Enqueue(v, (Math.Max(z[v], _level[r]), v));
                 }
             }
+        }
+
+        /// <summary>호수 from 이 넘긴 물이 턱을 따라 내려가 호수 to 로 들어가는지.</summary>
+        private bool FlowsInto(int from, int to)
+        {
+            int t = from;
+            while (_state[t] == Spilled && _target[t] >= 0)
+            {
+                t = Find(_target[t]);
+                if (t == to)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

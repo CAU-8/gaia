@@ -140,16 +140,6 @@ public static class Drainage
         return (length, main);
     }
 
-    /// <summary>본류 칸 (main_stem_mask).</summary>
-    public static bool[] MainStemMask(long[] receiver, long[]? order, long[] mainDonor)
-    {
-        CheckRcv(receiver);
-        long[] o = Order(order, receiver);
-        bool[] output = new bool[receiver.Length];
-        MainStemKernel(o, receiver, mainDonor, output);
-        return output;
-    }
-
     /// <summary>본류를 따라 Hack 법칙 L = c·A^h 를 맞춥니다 (hack_fit). 점이 모자라면 (NaN, NaN).</summary>
     public static (double Coefficient, double Exponent) HackFit(
         CellGraph graph, long[] receiver, long[]? order, double[] drainageArea, bool[]? mask = null, double minAreaCells = 10.0)

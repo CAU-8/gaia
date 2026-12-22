@@ -108,7 +108,18 @@
 | 토양 두께와 맨 암반 | `soil_thickness_m`, `bare_rock`, `soil.bare_slope_ratio` | 기후 기반 최대 토양 생성률이 침식률보다 빠르고 주변 평균 경사가 암석 임계 경사의 0.9배 미만인 곳에 쌓이는 흙 두께와, 그렇지 않아 암석이 그대로 노출된 맨 암반 | `Subsurface/Soil.cs`, 스튜디오 흙 지도 |
 | 충적층 | alluvium | 경사 0.02 미만의 완만한 큰 강 주변에 최대 30 m 두께로 쌓이는 모래·자갈 퇴적층 | `Subsurface/Soil.cs` |
 | 지하수면과 아래층 지하수면 | `water_table_m`, `water_table_lower_m` | Dupuit 근사식으로 구한 상부 지하수면(`water_table_m`)과, 셰일 같은 난투수층($\log_{10} k \le -15$) 아래 석회암 층이 큰 강과 직접 연결되어 형성하는 하부 카르스트 지하수면(`water_table_lower_m`) | `Subsurface/Groundwater.cs`, Godot 단면 뷰 |
-| 동굴 층 (0층·1층) | `cave_level_0_m`, `cave_level_1_m` | 용해성 암석(석회암·대리암) 안에 형성되는 두 층의 동굴 고도. 0층은 현재 아래층 지하수면을 따라 발달한 수중·반수중 통로이고, 1층은 강이 골짜기를 더 파 내려가기 전의 옛 수위(`수면 + 0.35 × 골짜기 깊이`)에 남은 건조 통로 | `Subsurface/Caves.cs`, Godot 동굴 레이어 |
+| 동굴 층 | `cave_level_0_m` ~ `cave_level_3_m` | 동굴이 가로로 길게 뻗은 높이. 맨 아래층은 지금 지하수면이라 물에 잠기고, 위의 세 층은 강이 파기를 쉬던 옛 강 높이에 남은 마른 통로. 층 사이는 땅이 솟는 속도 × 30만 년 | `Subsurface/Caves.cs`, Godot 동굴 레이어, [pipeline.md](pipeline.md) 8.4절 |
+| 바위를 가장 세게 누르는 방향 | `stress_azimuth_deg`, `stress_regime` | 판이 밀고 당겨 바위가 가장 세게 눌리는 수평 방향. 바위의 금이 이 방향으로 벌어짐 | `Planet/Stress.cs`, 스튜디오 판·지각 지도, [pipeline.md](pipeline.md) 4.9절 |
+| 바위의 금과 파쇄대 | `JointSystem`, `caves.joint_cost` | 동굴 통로가 따라가는 두 방향의 금(절리)과, 그 가운데 크게 벌어진 긴 선(파쇄대) | `Subsurface/JointSystem.cs`, [pipeline.md](pipeline.md) 8.6절 |
+| 화산 (화산호·열점·열곡) | `volcano_kind`, `VolcanicCones` | 바다 판이 파고드는 곳(화산호), 맨틀의 뜨거운 자리(열점), 대륙이 갈라지는 선(열곡)에 선 산. 히어로 유역에서 땅에 얹고 나이만큼 깎음 | 스튜디오 화산 지도, [pipeline.md](pipeline.md) 4.10절·7.6절 |
+| 바다의 화산 줄 (호상열도) | `[island_arcs]`, `IslandArcs` | 두 바다 판이 부딪치는 곳의 위쪽 판에 줄지어 선 화산섬. 마그마가 지각을 두껍게 해 바다 밑이 떠올라 생김. 알류샨이 예 | 스튜디오 지각 두께 지도와 고도 지도, [pipeline.md](pipeline.md) 4.11절 |
+| 대륙 둘레의 얕은 바다 (대륙붕) | `[shelf]`, `Shelf`, `planet.shelf_area` | 대륙 가장자리가 바닷물 바로 아래로 평평하게 깎인 띠. 바깥 끝의 깊이가 약 85 m이고, 남은 언덕은 섬이 됨 | 스튜디오 고도 지도와 바다 수심 지도, [pipeline.md](pipeline.md) 4.12절 |
+| 대륙 조각 | `[fragments]`, `Fragments`, `continental_fragment` | 바다가 열릴 때 대륙 가장자리에서 떨어져 나와 멀어진 땅. 두꺼우면 마다가스카르 같은 섬, 얇으면 물에 잠긴 고원 | 스튜디오 '떨어져 나간 대륙 조각' 지도, [pipeline.md](pipeline.md) 4.13절 |
+| 큰 강 앞바다 메우기 | `[river_shelf]`, `RiverShelf`, `sea_fill_m` | 강이 실어 온 토사의 양만큼 하구 앞바다를 메워 얕은 바다를 넓히는 일 | 스튜디오 '토사가 메운 높이' 지도, [pipeline.md](pipeline.md) 7.7절 |
+| 칸보다 작은 화산섬 | `islet_count`, `islet_area_m2`, `islet_peak_m` | 행성 지도의 한 칸(약 320 km²)에 담기지 않아 개수·넓이·높이만 적어 둔 화산섬. 칸 자체는 바다로 남음 | 스튜디오 행성 지도의 주황색 칸, Godot 지구본 `I` 키, [pipeline.md](pipeline.md) 4.11절 |
+| 용암 동굴과 천창 | `LavaTube`, `HeroVolume.LavaTubeM` | 용암의 겉이 굳고 속이 흘러 나가 남은 얕은 굴과, 천장이 무너져 하늘이 보이는 구멍 | `caves.glb`, [pipeline.md](pipeline.md) 7.6절 |
+| 틈 동굴 | `Fissures`, `[fissures]` | 판이 당기거나 산비탈이 밀려나 바위가 벌어진 좁고 깊은 틈. 석회암이 아닌 단단한 바위에도 생김 | `caves.glb`, [pipeline.md](pipeline.md) 8.7절 |
+| 큰 방 | `CaveRoom`, `[cave_shape]` | 통로가 만나거나 파쇄대가 엇갈리는 자리에서 천장이 무너져 넓어진 곳. 폭 12~120 m | `caves.glb`, [pipeline.md](pipeline.md) 8.8절 |
 | 싱크홀, 수직굴, 샘, 동굴 입구 | `SinkOpen`, `SegIsShaft`, `BankSprings`, `cave_entrance` | 지표수가 땅속으로 유입되는 구멍(싱크홀)과 동굴 층까지 수직으로 내려가는 굴(수직굴), 그리고 지하수가 골짜기 벽이나 강가로 빠져나오는 출구(샘·동굴 입구) | `Subsurface/CaveNetwork.cs`, Godot `T` 키 |
 | 돌리네 (꺼진 땅) | `HeroVolume.DolineDepthAt` | 완만한 경사(약 12° 이하)에 놓인 싱크홀 주변 지표가 반지름 15~60 m의 그릇 모양으로 오목하게 내려앉은 카르스트 지형 | `Volume/Sample.cs`, Godot 회랑 지표 |
 | 동굴 통로망과 동굴 호수 | `CaveNetwork`, `Caves.SolubleFloor` | 유입량이 큰 싱크홀부터 샘까지 합류하며 굵어지는 나뭇가지 모양의 3D 동굴 통로망. 아래층 통로는 기울어진 층리면을 따라 지하수면 아래로 오르내리며(용해성 암석 바닥 `SolubleFloor` 위까지만 하강), 물이 깊게 고인 구간에 동굴 호수를 형성 | `Subsurface/CaveNetwork.cs`, `caves.glb` |

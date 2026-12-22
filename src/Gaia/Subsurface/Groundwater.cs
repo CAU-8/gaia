@@ -61,6 +61,11 @@ public static class Groundwater
         for (int i = 0; i < MoundBisectionSteps; i++)
         {
             double mid = 0.5 * (lo + hi);
+            // 구간이 float64 로 더 나뉘지 않으면 남은 반복도 lo, hi 를 바꾸지 않습니다.
+            if (mid == lo || mid == hi)
+            {
+                break;
+            }
             if (G(mid) > 0.0)
             {
                 hi = mid;
@@ -281,12 +286,21 @@ public static class Groundwater
         double[] zGw = new double[n];
         bool[] seep = new bool[n];
         long passesUsed = 0;
+        long[]? srcBefore = null;
+        double[]? lBefore = null;
         for (long pass = 0; ; pass++)
         {
             (double[] delta, long[] src) = Distance.NearestSource(graph, drain);
             double[] l = DivideDistanceKernel(src, delta);
+            long[]? src0 = srcBefore;
+            double[]? l0 = lBefore;
             Parallelism.For(0, n, c =>
             {
+                // 물 빠지는 곳과 분수계까지 거리가 지난번 풀이와 같은 칸은 답도 같습니다 (칸이 새로 물 빠지는 곳이 되면 src 가 자기로 바뀜).
+                if (src0 is not null && src[c] == src0[c] && l[c] == l0![c])
+                {
+                    return;
+                }
                 seep[c] = false;
                 if (drain[c])
                 {
@@ -343,6 +357,8 @@ public static class Groundwater
                 break;
             }
             passesUsed++;
+            srcBefore = src;
+            lBefore = l;
         }
         // 아래 지하수면: 막는 층 아래 녹는 암석이 큰 물 높이까지 물을 빼면 그 높이, 아니면 맨 위 지하수면과 같습니다.
         double[] zLower = new double[n];

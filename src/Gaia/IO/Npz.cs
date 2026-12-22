@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using ArmCrc32 = System.Runtime.Intrinsics.Arm.Crc32;
 
 namespace Gaia.IO;
 
@@ -176,6 +177,15 @@ public static class Crc32
     public static uint Update(uint crc, ReadOnlySpan<byte> data)
     {
         uint c = crc ^ 0xFFFFFFFFU;
+        // Apple 칩 같은 ARM CPU 에는 같은 다항식을 8바이트씩 계산하는 명령이 있습니다. 나머지와 다른 CPU 는 표로 계산합니다.
+        if (ArmCrc32.Arm64.IsSupported)
+        {
+            while (data.Length >= 8)
+            {
+                c = ArmCrc32.Arm64.ComputeCrc32(c, BinaryPrimitives.ReadUInt64LittleEndian(data));
+                data = data[8..];
+            }
+        }
         foreach (byte b in data)
         {
             c = Table[(c ^ b) & 0xFF] ^ (c >> 8);

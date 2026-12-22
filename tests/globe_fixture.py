@@ -53,6 +53,7 @@ def write_fixture_globe(out: Path, n: int = 32) -> dict:
     discharge = np.where(z >= 0.0, np.log10(1.0 + np.maximum(z, 0.0)), np.nan)
     rivers = np.where((z > 0.0) & (z < 300.0), 3, 0).astype(np.uint8)
     lakes = ((z > 2500.0) & (z < 2600.0)).astype(np.uint8)
+    islets = ((z < -500.0) & (z > -600.0)).astype(np.uint8)
     # 드문 범주 (점으로 찍음): 육지 칸 몇 개만 1, 하나는 rgb 가 null 인 범주 2, 바다는 '값 없음' 255
     rare = np.where(z < 0.0, 255, 0).astype(np.uint8)
     land_cells = np.flatnonzero(z.ravel() >= 0.0)
@@ -131,6 +132,11 @@ def write_fixture_globe(out: Path, n: int = 32) -> dict:
             "name": "lakes", "label": "호수", "file": write("lakes", lakes, "u1"),
             "dtype": "uint8", "shape": shape, "description": "호수 칸입니다.",
             "how_to_read": "하늘색으로 덧칠합니다.", "rgb": [90, 200, 250],
+        },
+        {
+            "name": "islets", "label": "작은 화산섬", "file": write("islets", islets, "u1"),
+            "dtype": "uint8", "shape": shape, "description": "작은 화산섬이 있는 바다 칸입니다.",
+            "how_to_read": "주황색으로 덧칠합니다.", "rgb": [240, 140, 40],
         },
     ]  # fmt: skip
     hero_planet = np.array([0.6, 0.5, 0.62])

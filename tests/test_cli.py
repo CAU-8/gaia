@@ -282,7 +282,10 @@ def test_bake_set_only_bake_keys(csharp_cli, cave_run, tmp_path):
         "--set", "landscape.theta=0.5", check=False,
     )  # fmt: skip
     assert proc.returncode != 0
-    assert "bake 에서는 detail., profile.corridor. 로 시작하는 키만" in proc.stderr
+    assert (
+        "bake 에서는 detail., cave_shape., fissures., profile.corridor. 로 시작하는 키만"
+        in proc.stderr
+    )
 
 
 def test_bake_of_a_bundle_without_newer_keys_says_how_to_fix(csharp_cli, cave_run, tmp_path):

@@ -42,8 +42,10 @@ def test_ocean_ages(planet, cfg):
     assert np.isfinite(age[~cont]).all()
     assert (age[~cont] >= 0).all() and (age[~cont] <= float(cfg["ocean"]["age_cap_myr"])).all()
     # 해양저는 나이가 들수록 깊어짐 (Parsons & Sclater): 나이와 기준 고도가 뚜렷이 반대로 감
-    z = planet["z_platform_m"][~cont]
-    assert np.corrcoef(age[~cont], z)[0, 1] < -0.5
+    # 열점 화산이 솟은 칸과 화산 줄이 지각을 두껍게 한 칸은 나이와 상관없이 높으므로 뺍니다.
+    thin = planet["crust_thickness_m"] < float(cfg["crust"]["oceanic_thickness_m"]) + 100.0
+    plain = ~cont & (planet["volcano_kind"] != 2) & thin
+    assert np.corrcoef(age[plain], planet["z_platform_m"][plain])[0, 1] < -0.5
 
 
 def test_sea_level_keeps_one_connected_ocean(planet):

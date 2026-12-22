@@ -28,6 +28,8 @@ internal static class PlanetGolden
                 overrides.Add(new(p.Name, FromJson(p.Value)));
             }
         }
+        // 대륙 조각(FragmentsTests 가 따로 봄)은 정답 자료를 만든 뒤 더했습니다.
+        overrides.Add(new("fragments.enabled", false));
         return Config.LoadConfig(c[0], c[1], overrides);
     }
 

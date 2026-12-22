@@ -35,6 +35,7 @@ public partial class GlobeView : Node3D
     /// <summary>겹쳐 보기 이름 (globe.json 의 overlays[].name).</summary>
     public const string OverlayRivers = "rivers";
     public const string OverlayLakes = "lakes";
+    public const string OverlayIslets = "islets";
 
     /// <summary>
     /// 강 유량 등급 (globe.json 의 rivers 값 1~4). 기본은 아주 큰 강(4 등급, 1000 m³/s 이상)만 그립니다.
@@ -43,9 +44,10 @@ public partial class GlobeView : Node3D
     public const int DefaultRiverMinClass = 4;
     public const int MaxRiverClass = 7;
 
-    /// <summary>globe.json 에 색이 없을 때 쓰는 강·호수 색 (sRGB).</summary>
+    /// <summary>globe.json 에 색이 없을 때 쓰는 강·호수·작은 섬 색 (sRGB).</summary>
     public static readonly Color RiverFallbackColor = Color.Color8(30, 100, 210);
     public static readonly Color LakeFallbackColor = Color.Color8(90, 200, 250);
+    public static readonly Color IsletFallbackColor = Color.Color8(240, 140, 40);
 
     /// <summary>경위선 간격 (도).</summary>
     public const float GridStepDeg = 15.0f;
@@ -78,6 +80,9 @@ public partial class GlobeView : Node3D
     public bool ShowRivers { get; private set; } = true;
 
     public bool ShowLakes { get; private set; } = true;
+
+    /// <summary>칸보다 작은 화산섬이 있는 바다 칸을 칠할지.</summary>
+    public bool ShowIslets { get; private set; } = true;
 
     public bool ShowGrid { get; private set; } = true;
 
@@ -137,6 +142,7 @@ public partial class GlobeView : Node3D
             m.SetShaderParameter("grid_step_deg", GridStepDeg);
             m.SetShaderParameter("river_colors", RiverColors());
             m.SetShaderParameter("lake_color", Data.OverlayValueColor(OverlayLakes, 1, LakeFallbackColor));
+            m.SetShaderParameter("islet_color", Data.OverlayValueColor(OverlayIslets, 1, IsletFallbackColor));
             Materials.Add(m);
             var mi = new MeshInstance3D
             {
@@ -309,6 +315,7 @@ public partial class GlobeView : Node3D
     {
         OverlayRivers => ShowRivers,
         OverlayLakes => ShowLakes,
+        OverlayIslets => ShowIslets,
         _ => false,
     };
 
@@ -321,6 +328,9 @@ public partial class GlobeView : Node3D
                 break;
             case OverlayLakes:
                 ShowLakes = on;
+                break;
+            case OverlayIslets:
+                ShowIslets = on;
                 break;
             default:
                 return;
@@ -442,6 +452,7 @@ public partial class GlobeView : Node3D
             m.SetShaderParameter("exaggeration", Exaggeration);
             m.SetShaderParameter("show_rivers", ShowRivers);
             m.SetShaderParameter("show_lakes", ShowLakes);
+            m.SetShaderParameter("show_islets", ShowIslets);
             m.SetShaderParameter("show_grid", ShowGrid);
             m.SetShaderParameter("river_min_class", RiverMinClass);
             m.SetShaderParameter("shade_relief", ShowShading);

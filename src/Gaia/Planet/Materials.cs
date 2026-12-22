@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Gaia.Core;
+using Gaia.IO;
 using Gaia.Numerics;
 
 namespace Gaia.Planet;
@@ -18,7 +20,7 @@ namespace Gaia.Planet;
 public static class Materials
 {
     public static readonly string[] CategoricalFields =
-        ["plate_id", "boundary_type", "convergence_kind", "subduction_side", "crust_type"];
+        ["plate_id", "boundary_type", "convergence_kind", "subduction_side", "crust_type", "stress_azimuth_deg", "stress_regime"];
 
     public static readonly string[] LinearFields =
         ["convergence_m_per_yr", "spreading_m_per_yr", "crust_thickness_m", "ocean_age_myr"];
@@ -35,6 +37,9 @@ public static class Materials
 
     /// <summary>부호 거리 보간을 믿는 범위: 거친 칸 2개 안.</summary>
     public const double SignedDistRangeCells = 2.0;
+
+    /// <summary>얕은 바다와 해수면을 번갈아 맞추는 횟수.</summary>
+    public const int ShelfPasses = 3;
 
     // 해수면: 설정에 ocean.target_fraction(바다가 덮는 비율)이 있으면 그 비율로, 없으면 ocean.water_volume_m3(물의 부피)로 정합니다.
     private static (double H, bool[] Ocean) SeaLevelAndMask(CellGraph graph, double[] zPlatform, Config cfg)
@@ -102,11 +107,18 @@ public static class Materials
 
         long t = Stopwatch.GetTimestamp();
         (FieldSet plateFields, OrderedDictionary<string, object?> plateInfo) = Plates.GeneratePlates(graph, continental, cfg);
+        // 대륙 조각: 떼어 낼 해안을 고르려면 판이 부딪치는 곳을 알아야 하고, 옮긴 뒤에는 판의 성질(바다끼리인지 대륙끼리인지)이 달라지므로 한 번 더 만듭니다.
+        Fragments.Result? fragments = Fragments.Place(graph, continental, plateFields, cfg);
+        if (fragments is not null)
+        {
+            continental = fragments.Continental;
+            (plateFields, plateInfo) = Plates.GeneratePlates(graph, continental, cfg);
+        }
         sec["plates"] = Seconds(t);
 
         t = Stopwatch.GetTimestamp();
         (FieldSet crustFields, OrderedDictionary<string, object?> crustInfo) =
-            Crust.GenerateCrust(graph, plateFields, continental, cfg);
+            Crust.GenerateCrust(graph, plateFields, continental, cfg, fragments);
         sec["crust"] = Seconds(t);
 
         t = Stopwatch.GetTimestamp();
@@ -119,6 +131,7 @@ public static class Materials
         FieldSet fields = plateFields.Copy();
         fields.Update(crustFields);
         fields["is_ocean"] = isOcean;
+        fields["continental_fragment"] = fragments is null ? new bool[graph.NCells] : Array.ConvertAll(fragments.ThicknessM, v => !double.IsNaN(v));
         fields.Update(Uplift.GenerateUplift(graph, fields, cfg));
         sec["uplift"] = Seconds(t);
 
@@ -138,6 +151,14 @@ public static class Materials
             ["trench_m"] = crustInfo["trench_m"],
             ["coast_signed_m"] = crustInfo["coast_signed_m"],
             ["plates"] = plateInfo,
+            ["fragments"] = (fragments?.Pieces ?? []).Select(p => (object?)new OrderedDictionary<string, object?>
+            {
+                ["coast_cell"] = (long)p.CoastCell,
+                ["area_m2"] = p.AreaM2,
+                ["gap_m"] = p.GapM,
+                ["thickness_m"] = p.ThicknessM,
+                ["cells"] = (long)p.NCells,
+            }).ToList(),
             ["seconds"] = sec,
         };
         return (fields, info);
@@ -262,6 +283,10 @@ public static class Materials
         {
             output[name] = Resample.ResampleSphere(coarseFields.GetFloat64(name), nSrc, fineGraph);
         }
+        // 정답 자료처럼 대륙 조각을 모르는 재료도 받습니다.
+        output["continental_fragment"] = coarseFields.Contains("continental_fragment")
+            ? FieldSet.Take(coarseFields["continental_fragment"], idx)
+            : new bool[nf];
         output["dist_divergent_m"] = DivergentDistanceToFine(coarseGraph, coarseFields, fineGraph, big, idx);
 
         // 해양저 나이: 대륙 NaN 을 가장 가까운 해양 값으로 채워 보간 → 고운 격자 대륙 칸은 NaN.
@@ -360,12 +385,56 @@ public static class Materials
             zPlatformF[c] = baseF[c] + trenchF[c];
         }
         output["z_platform_m"] = zPlatformF;
+        // 바다의 화산 줄: 지각이 두꺼워진 만큼 바다 밑이 떠오릅니다. 물을 채우기 전에 높여야 두꺼운 구간이 섬이 됩니다.
+        (double[] arcThick, double[] arcRise) = IslandArcs.Thickening(fineGraph, output, cfg);
+        double[] thickF = output.GetFloat64("crust_thickness_m");
+        for (int c = 0; c < nf; c++)
+        {
+            zPlatformF[c] += arcRise[c];
+            thickF[c] += arcThick[c];
+        }
+        output["crust_thickness_m"] = thickF;
+        // 화산: 자리는 판의 값으로 정하고, 바다의 열점 화산은 바다 밑을 높입니다. 그 뒤에 물을 채우므로 높은 화산은 섬이 됩니다.
+        double[]? omega = coarseInfo is not null && coarseInfo.TryGetValue("plates", out object? pi)
+            && pi is IReadOnlyDictionary<string, object?> plates && plates.TryGetValue("omegas", out object? om) && om is NpyArray oa
+            ? (double[])oa.Data
+            : null;
+        (FieldSet volcanoes, double[] seafloorRise) = Volcanoes.Place(fineGraph, output, omega, cfg);
+        output.Update(volcanoes);
+        for (int c = 0; c < nf; c++)
+        {
+            zPlatformF[c] += seafloorRise[c];
+        }
         double tResample = Seconds(t0);
 
         long t = Stopwatch.GetTimestamp();
         (double h, bool[] isOcean) = SeaLevelAndMask(fineGraph, zPlatformF, cfg);
+        // 대륙 둘레의 얕은 바다: 깊이를 해수면에서부터 재므로 해수면과 함께 정합니다. 잠긴 땅에 물이 들어가 해수면이 몇 m 내려가면
+        // 얕은 바다도 따라 내립니다. 얕은 바다의 물은 바닷물의 0.1% 도 안 되므로 몇 번이면 맞습니다.
+        double[]? shelf = Shelf.RelativeHeightM(fineGraph, output, zPlatformF, h, cfg);
+        if (shelf is not null)
+        {
+            double[] before = (double[])zPlatformF.Clone();
+            for (int pass = 0; pass < ShelfPasses; pass++)
+            {
+                zPlatformF = Shelf.Lower(before, shelf, h);
+                (h, isOcean) = SeaLevelAndMask(fineGraph, zPlatformF, cfg);
+            }
+            output["z_platform_m"] = zPlatformF;
+        }
         output["is_ocean"] = isOcean;
         double[] bathymetry = Bathymetry(zPlatformF, h);
+        // 열점이 바다 지각 위로 밀어 올린 화산섬의 높이. 화산 줄의 지각이 올린 땅은 대륙처럼 판이 계속 밀어 올리므로 솔버가 높이를 정합니다. 솔버는 강이 깎은 높이만 만들므로 3단계에서 이 높이를 더합니다.
+        double[] islandRise = new double[nf];
+        for (int c = 0; c < nf; c++)
+        {
+            // 부푼 자리의 가우스 꼬리는 아무리 멀어도 0 이 아니므로 1 m 보다 낮으면 열점이 올린 땅으로 보지 않습니다.
+            islandRise[c] = crustF[c] == 0 && !isOcean[c] && seafloorRise[c] > 1.0
+                ? Math.Clamp(bathymetry[c], 0.0, seafloorRise[c])
+                : 0.0;
+        }
+        output["volcano_rise_m"] = islandRise;
+        output.Update(Volcanoes.Islets(fineGraph, output, bathymetry, cfg));
         double tOcean = Seconds(t);
 
         t = Stopwatch.GetTimestamp();

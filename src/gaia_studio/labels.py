@@ -47,6 +47,26 @@ def _cats(*items: tuple[int, str, str]) -> list[dict]:
     return [{"value": v, "label": label, "color": color} for v, label, color in items]
 
 
+# 동굴 층의 비트: 1 아래층, 2 위층, 4 셋째 층, 8 넷째 층 (생성기는 C# 의 Caves.CaveLevels)
+CAVE_LEVELS = ("아래층", "위층", "셋째 층", "넷째 층")
+
+
+def cave_bit_cats(none: str, suffix: str) -> list[dict]:
+    """층 비트의 조합 16가지. 파랑은 아래층만, 주황은 마른 층만, 보라는 둘 다입니다."""
+    out = [(0, none, NONE_COLOR)]
+    for bits in range(1, 1 << len(CAVE_LEVELS)):
+        names = [n for k, n in enumerate(CAVE_LEVELS) if bits >> k & 1]
+        n_upper = len(names) - (bits & 1)
+        if bits == 1:
+            color = "#2e86de"
+        elif bits & 1:
+            color = ("#b39ddb", "#7b4fd6", "#4a2a9c")[n_upper - 1]
+        else:
+            color = ("#e08a1e", "#c0651a", "#8c4312")[n_upper - 1]
+        out.append((bits, "·".join(names) + suffix, color))
+    return _cats(*out)
+
+
 def bool_cats(no: str, yes: str, color: str) -> list[dict]:
     return _cats((0, no, NONE_COLOR), (1, yes, color))
 
@@ -100,7 +120,8 @@ FIELD_TEXT: dict[str, dict[str, Any]] = {
         "cmap": "terrain",
         "read": "행성 칸(노트북 기본 한 변 약 20 km) 하나의 평균 땅 높이입니다. 골짜기 바닥 "
         "높이(z_m)에 '칸 안 기복'의 절반(기본값)을 더했습니다. 파랑은 바다로 진할수록 깊고, "
-        "육지는 초록 → 갈색 → 흰색으로 갈수록 높습니다. 지각 세기 한계 때문에 5,500 m(백두산의 약 "
+        "육지는 초록 → 갈색 → 흰색으로 갈수록 높습니다. 지각 세기 "
+        "한계 때문에 5,500 m(백두산의 약 "
         "2배)를 거의 넘지 않으므로, 크게 넘는 곳이 있으면 개요 탭의 '지각 세기 한계 첫 풀이' 줄을 "
         "봅니다.",
     },
@@ -288,7 +309,8 @@ FIELD_TEXT: dict[str, dict[str, Any]] = {
         "cmap": "viridis",
         "display": ("km", 1e-3),
         "read": "판 윗부분 암석층(지각)의 두께입니다. 대륙 35 km, 바다 7 km 이고, 대륙끼리 "
-        "부딪히는 곳은 최대 25 km 더 두꺼워집니다. 밝을수록 두껍고, 두꺼운 대륙 지각일수록 높이 "
+        "부딪히는 곳은 최대 25 km 더 두꺼워집니다. 바다의 화산 줄 밑은 최대 "
+        "37 km 입니다. 밝을수록 두껍고, 두꺼운 대륙 지각일수록 높이 "
         "떠서 높은 땅이 됩니다(지각평형).",
     },
     "z_platform_m": {
@@ -342,7 +364,110 @@ FIELD_TEXT: dict[str, dict[str, Any]] = {
         "거리입니다. 파고드는 판의 기울기와 깊이 설정만으로 정해, 값이 있는 칸은 모두 "
         "같습니다(기본 약 200 km). 위에 얹힌 판 쪽 칸에만 값이 있습니다.",
     },
+    "stress_azimuth_deg": {
+        "label": "바위를 가장 세게 누르는 방향",
+        "group": "판·지각",
+        "cmap": "viridis",
+        "read": "판이 밀고 당기는 힘 때문에 바위가 가장 세게 눌리는 수평 방향입니다(0° 북쪽, 90° "
+        "동쪽, 180° 는 다시 북쪽이라 0° 와 같음). 바위의 틈은 이 방향으로 길게 벌어지므로, 동굴 "
+        "통로가 이 방향을 따라 뻗습니다. 부딪치는 경계 옆에서는 판이 다가오는 방향과 나란하고, "
+        "갈라지는 경계 옆에서는 벌어지는 방향과 직각이어야 맞습니다.",
+    },
+    "stress_regime": {
+        "label": "판이 주는 힘의 종류",
+        "group": "판·지각",
+        "kind": "categorical",
+        "categories": _cats(
+            (0, "판 한가운데", NONE_COLOR),
+            (1, "누름", "#c0392b"),
+            (2, "당김", "#2e86de"),
+            (3, "스침", "#7f8c8d"),
+        ),
+        "read": "바위가 받는 힘이 어디서 왔는지입니다. 부딪치는 경계에서 1,500 km 안은 누름, "
+        "갈라지는 경계와 스치는 경계에서 500 km 안은 당김과 스침입니다. 나머지는 판마다 방향 "
+        "하나를 씁니다. 판 경계를 따라 띠를 이루지 않으면 이상합니다.",
+    },
+    # --- 화산
+    "volcano_kind": {
+        "label": "화산",
+        "group": "판·지각",
+        "kind": "categorical",
+        "categories": _cats(
+            (0, "없음", NONE_COLOR),
+            (1, "화산호", "#c0392b"),
+            (2, "열점", "#e67e22"),
+            (3, "열곡", "#8e44ad"),
+        ),
+        "read": "화산이 있는 칸입니다. 화산호는 바다 판이 파고드는 "
+        "경계에서 약 200 km 떨어져 한 줄로 "
+        "서고, 열곡은 대륙이 갈라지는 선에 섭니다. 열점은 판이 뜨거운 자리 위를 지나가며 남긴 "
+        "줄이라, 판이 움직이는 방향으로 늘어서야 맞습니다.",
+    },
+    "volcano_count": {
+        "label": "화산 수",
+        "group": "판·지각",
+        "cmap": "viridis",
+        "read": "칸(약 20 km) 안에 있는 화산의 수입니다. 활화산과, "
+        "식었지만 모양이 남은 화산(100만 년 "
+        "안)을 함께 셉니다. 대부분의 칸은 0 이고, 화산호를 따라 1~3 이 띄엄띄엄 있어야 맞습니다.",
+    },
+    "volcano_age_yr": {
+        "label": "화산 나이",
+        "group": "판·지각",
+        "cmap": "viridis",
+        "read": "칸에서 가장 젊은 화산이 다 자란 뒤 지난 햇수입니다. 밝을수록 오래됐습니다. 열점의 "
+        "줄은 한쪽 끝에서 다른 쪽 끝으로 갈수록 고르게 밝아져야 맞습니다.",
+    },
+    "volcano_rise_m": {
+        "label": "화산이 땅을 높인 양",
+        "group": "판·지각",
+        "cmap": "terrain",
+        "read": "행성 지도에서는 화산섬이 해수면 위로 솟은 높이, "
+        "히어로 지도에서는 깎이고 남은 화산의 "
+        "두께입니다. 히어로에서는 원뿔 둘레로 도랑이 바퀴살처럼 파여야 맞습니다. 골짜기를 메운 "
+        "자리는 더 두껍습니다.",
+    },
+    "islet_count": {
+        "label": "작은 화산섬 수",
+        "group": "판·지각",
+        "cmap": "viridis",
+        "read": "칸(약 20 km)보다 작아서 바다 칸으로 남은 화산섬의 수입니다. 바다 판이 "
+        "파고드는 경계를 따라 줄지어 있어야 맞습니다. "
+        "지각이 두꺼운 구간에 많고, 얇은 구간에서는 화산이 물에 잠겨 "
+        "0 입니다.",
+    },
+    "islet_area_m2": {
+        "label": "작은 화산섬 넓이",
+        "group": "판·지각",
+        "cmap": "viridis",
+        "display": ("km²", 1e-6),
+        "read": "칸 안의 작은 화산섬들이 물 위로 나온 넓이의 합입니다. "
+        "칸 넓이는 약 320 km² 입니다. 밝을수록 넓습니다.",
+    },
+    "islet_peak_m": {
+        "label": "작은 화산섬 높이",
+        "group": "판·지각",
+        "cmap": "viridis",
+        "read": "칸 안의 작은 화산섬 가운데 가장 높은 꼭대기의 해발고도입니다. "
+        "섬이 없으면 0 입니다. 4,000 m 를 넘는 섬이 많으면 이상합니다.",
+    },
+    "continental_fragment": {
+        "label": "떨어져 나간 대륙 조각",
+        "group": "판·지각",
+        "kind": "categorical",
+        "categories": bool_cats("아님", "대륙 조각", "#b5651d"),
+        "read": "대륙 가장자리에서 떨어져 나와 바다 가운데에 놓인 대륙 지각입니다. "
+        "고도 지도와 견주면, 두꺼운 조각은 마다가스카르 같은 큰 섬이고 나머지는 물에 잠긴 "
+        "고원입니다. 대륙에 붙어 있으면 이상합니다.",
+    },
     # --- 해양
+    "sea_fill_m": {
+        "label": "토사가 메운 높이",
+        "group": "해양",
+        "cmap": "viridis",
+        "read": "강이 실어 온 토사가 바다 밑을 높인 양입니다. 큰 강의 하구 앞이 부채처럼 "
+        "밝고, 작은 강 앞은 거의 어두워야 맞습니다.",
+    },
     "is_ocean": {
         "label": "바다",
         "group": "해양",
@@ -676,26 +801,37 @@ FIELD_TEXT: dict[str, dict[str, Any]] = {
         "label": "동굴 위층 고도 (마름)",
         "group": "동굴",
         "cmap": "terrain",
-        "read": "강이 지금보다 덜 파였을 때의 옛 강 높이에 남은, 마른 동굴 통로입니다. 높이 "
-        "= 가까운 강 수면 + 0.35(caves.incision_fraction) × 골짜기 깊이라서, 골짜기가 100 m 깊으면 "
-        "강보다 35 m 위입니다. 녹는 암석 안이면서 지금 지하수면보다 높은 칸에만 값이 있습니다.",
+        "read": "강이 지금보다 덜 파였을 때의 옛 강 높이에 남은, 마른 동굴 통로입니다. 가까운 강 "
+        "수면보다 (땅이 솟는 속도 × 30만 년)만큼 높습니다(caves.level_period_yr). 예를 들어 1년에 "
+        "0.1 mm 솟는 땅이면 30 m 위입니다. 빨리 솟는 땅일수록 층 사이가 벌어져야 맞습니다. 강에서 "
+        "2.5 km 안의 녹는 암석에만 값이 있습니다.",
+    },
+    "cave_level_2_m": {
+        "label": "동굴 셋째 층 고도 (마름)",
+        "group": "동굴",
+        "cmap": "terrain",
+        "read": "위층보다 한 번 더 오래된 강 높이에 남은 마른 통로입니다. 강 수면에서 잰 높이가 "
+        "위층의 2배입니다. 골짜기가 그만큼 깊지 않은 곳에는 값이 없습니다.",
+    },
+    "cave_level_3_m": {
+        "label": "동굴 넷째 층 고도 (마름)",
+        "group": "동굴",
+        "cmap": "terrain",
+        "read": "가장 오래된 강 높이에 남은 마른 통로입니다. 강 수면에서 잰 높이가 위층의 "
+        "3배입니다. 깊은 골짜기 옆에만 있어야 맞습니다.",
     },
     "cave_entrance": {
         "label": "동굴 입구",
         "group": "동굴",
         "kind": "categorical",
-        "categories": _cats(
-            (0, "입구 아님", NONE_COLOR),
-            (1, "아래층 입구", "#2e86de"),
-            (2, "위층 입구", "#e08a1e"),
-            (3, "두 층 입구", "#e0218a"),
-        ),
+        "categories": cave_bit_cats("입구 아님", " 입구"),
         "read": "동굴 층이 땅 밖과 만나는 칸입니다. 층 높이가 땅 겉에서 6 m 안(입구 허용 3 m + "
-        "통로 반지름 3 m)인 녹는 암석 칸으로, 아래층은 강가의 샘 자리, 위층은 골짜기 벽의 같은 "
+        "통로 반지름 3 m)인 녹는 암석 칸으로, 아래층은 강가의 샘 자리, 마른 층은 골짜기 벽의 같은 "
         "높이에 줄지어 납니다. 같은 층 입구끼리는 200 m(caves.entrance_spacing_m) 넘게 "
         "떨어집니다. 3D 회랑에서는 이 칸 가운데 산 밖으로 열리고 싱크홀에서 온 물이 나오는 "
-        "칸에만 입구 굴을 팝니다. 히어로 지도는 여러 칸을 한 픽셀로 묶을 때 두 층의 입구를 합쳐 "
-        "'두 층 입구'로 보일 수 있습니다.",
+        "칸에만 입구 굴을 팝니다. 히어로 지도는 여러 칸을 한 "
+        "픽셀로 묶으므로, 가까이 있는 여러 층의 "
+        "입구가 한 색으로 합쳐 보일 수 있습니다.",
     },
     "valley_depth_m": {
         "label": "골짜기 깊이",
@@ -757,7 +893,14 @@ def _derive_wt_depth(get: Callable[[str], np.ndarray]) -> np.ndarray:
 
 
 def _derive_cave_levels(get: Callable[[str], np.ndarray]) -> np.ndarray:
-    return np.isfinite(get("cave_level_0_m")) * 1.0 + np.isfinite(get("cave_level_1_m")) * 2.0
+    lower = get("cave_level_0_m")
+    out = np.isfinite(lower) * 1.0
+    for k in range(1, len(CAVE_LEVELS)):
+        try:
+            out += np.isfinite(get(f"cave_level_{k}_m")) * float(1 << k)
+        except KeyError:  # 층이 둘인 옛 묶음
+            break
+    return out
 
 
 def _derive_cave_cover(get: Callable[[str], np.ndarray]) -> np.ndarray:
@@ -800,19 +943,15 @@ DERIVED: dict[str, dict[str, Any]] = {
         "needs": ("cave_level_0_m", "cave_level_1_m"),
         "fn": _derive_cave_levels,
         "unit": "",
-        "formula": "아래층 있음 + 2 × 위층 있음",
+        "formula": "아래층 있음 + 2 × 위층 있음 + 4 × 셋째 층 있음 + 8 × 넷째 층 있음",
         "text": {
             "label": "동굴 층 (합친 그림)",
             "group": "동굴",
             "kind": "categorical",
-            "categories": _cats(
-                (0, "동굴 없음", NONE_COLOR),
-                (1, "아래층만 (잠김)", "#2e86de"),
-                (2, "위층만 (마름)", "#e08a1e"),
-                (3, "두 층 모두", "#7b4fd6"),
-            ),
+            "categories": cave_bit_cats("동굴 없음", ""),
             "read": "칸마다 어느 동굴 층이 있는지 한 장에 모았습니다(파랑 잠긴 아래층, 주황 마른 "
-            "위층, 보라 두 층). 동굴은 녹는 암석(석회암·대리암) 안에만 생기므로, 석회암이 없는 "
+            "층, 보라 둘 다. 진할수록 마른 층이 많음). 동굴은 녹는 "
+            "암석(석회암·대리암) 안에만 생기므로, 석회암이 없는 "
             "'기반암 + 화산호' 지질에 있으면 이상합니다. 입구는 '동굴 입구'에서 봅니다.",
         },
     },
@@ -836,6 +975,8 @@ OVERLAYS: dict[str, list[dict[str, Any]]] = {
     "planet": [
         {"id": "coast", "label": "해안선", "field": "is_ocean", "mode": "edge",
          "color": "#14181b", "default": True},
+        {"id": "islets", "label": "작은 화산섬", "field": "islet_count", "mode": "mask",
+         "color": "#f08c28", "default": True},
         {"id": "boundary", "label": "판 경계 (빨강 수렴·파랑 발산·회색 변환)",
          "field": "boundary_type", "mode": "category", "default": False},
     ],
@@ -853,7 +994,8 @@ OVERLAYS: dict[str, list[dict[str, Any]]] = {
     ],
 }  # fmt: skip
 
-# 비트로 층을 적는 범주 (1 아래층, 2 위층, 3 두 층): 히어로 지도에서 묶을 때 비트를 합칩니다.
+# 비트로 층을 적는 범주 (1 아래층, 2 위층, 4 셋째 층, 8 넷째 층):
+# 히어로 지도에서 묶을 때 비트를 합칩니다.
 BITMASK_FIELDS = {"cave_entrance", "cave_levels"}
 
 # 묶음 안에 하나라도 있으면 있음으로 묶는 값 (강이 끊기지 않게). BITMASK_FIELDS 가 먼저입니다.

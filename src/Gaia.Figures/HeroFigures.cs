@@ -7,6 +7,7 @@ using Gaia.Core;
 using Gaia.Geology;
 using Gaia.IO;
 using Gaia.Numerics;
+using Gaia.Subsurface;
 using Gaia.Volume;
 using ScottPlot;
 
@@ -144,14 +145,16 @@ internal sealed class HeroFigures
         Plot c2 = ScalarMap("지하수면 깊이 (m) — 강가에서 0, 능선 아래에서 깊음", wtd, FigureColormapData.BluesR);
 
         double[] cave0 = _hero.Fields.GetFloat64Any("cave_level_0_m");
-        double[] cave1 = _hero.Fields.GetFloat64Any("cave_level_1_m");
         double[] cave = new double[_z.Length * 3];
         Array.Fill(cave, 0.92);
         Raster.Paint(cave, Array.ConvertAll(rock, v => Rocks.Soluble[v]), (0.85, 0.85, 0.75));
         Raster.Paint(cave, Array.ConvertAll(cave0, double.IsFinite), (0.15, 0.35, 0.85));
-        Raster.Paint(cave, Array.ConvertAll(cave1, double.IsFinite), (0.95, 0.55, 0.1));
+        for (int k = 1; _hero.Fields.Contains(Caves.LevelFieldName(k)); k++)
+        {
+            Raster.Paint(cave, Array.ConvertAll(_hero.Fields.GetFloat64Any(Caves.LevelFieldName(k)), double.IsFinite), (0.95, 0.55, 0.1));
+        }
         Raster.Paint(cave, _entrance, (0.9, 0.0, 0.6));
-        Plot d = MapPanel("동굴 층: 파랑 아래층(잠김), 주황 위층(마름), 분홍 입구, 연한 노랑 녹는 암석", cave);
+        Plot d = MapPanel("동굴 층: 파랑 아래층(잠김), 주황 위의 층들(마름), 분홍 입구, 연한 노랑 녹는 암석", cave);
         FigureKit.Save(Path.Combine(outDir, "hero_subsurface.png"), 14, 13, [a, b, c2, d], 2, 2);
     }
 

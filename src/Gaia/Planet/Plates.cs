@@ -904,6 +904,7 @@ public static class Plates
             ["dist_divergent_m"] = distDiv,
             ["spreading_m_per_yr"] = spreading,
         };
+        fields.Update(Stress.Generate(graph, gSame, plate, fix.Omega, cls, cfg.FArray("planet.axis"), cfg.I("planet.seed")));
         var flips = new List<object?>();
         foreach (FlipRecord f in fix.Flips)
         {

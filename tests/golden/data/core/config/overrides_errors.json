@@ -47,7 +47,7 @@
             ]
           }
         ],
-        "error": "'caves.levels' 는 정수 값이어야 합니다: 2.5 (지금 값: 2)"
+        "error": "'caves.levels' 는 정수 값이어야 합니다: 2.5 (지금 값: 4)"
       },
       {
         "overrides": [
@@ -59,7 +59,7 @@
             ]
           }
         ],
-        "error": "'caves.levels' 는 정수 값이어야 합니다: True (지금 값: 2)"
+        "error": "'caves.levels' 는 정수 값이어야 합니다: True (지금 값: 4)"
       },
       {
         "overrides": [

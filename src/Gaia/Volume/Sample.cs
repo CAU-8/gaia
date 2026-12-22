@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gaia.Core;
 using Gaia.Geology;
+using Gaia.Landscape;
 using Gaia.Numerics;
 using Gaia.Subsurface;
 
@@ -155,6 +156,17 @@ public sealed class HeroVolume
     public const double EntranceOutCells = 4.0;
     // 동굴 조각을 구역에 등록할 때 조각 둘레로 잡는 여유 [m].
     public const double BucketPadM = 6.0;
+
+    // 벽에서 이만큼 안까지의 거리를 맞게 셉니다 [m]. 동굴 메시가 벽 둘레 네 칸까지의 거리를 씁니다.
+    private const double WallBandM = 4.0;
+
+    // 벽이 울퉁불퉁한 무늬의 크기 [m]: 큰 무늬와 작은 무늬. 위아래로는 절반이라 지층을 따라 턱이 집니다 (가정).
+    private const double WallWaveM = 9.0;
+    private const double WallRippleM = 4.0;
+
+    // 작은 무늬가 들고 나는 크기의 위 한계 [m]. 무늬의 폭(4 m)에 견주어 더 크면 벽이 스펀지처럼 구멍투성이가 됩니다.
+    private const double WallRippleMaxM = 0.4;
+    private const long StreamWall = 7291;
     public const int SurfaceFixedPointIters = 10;
     public const int SurfaceBisectIters = 48;
     public const int ChunkPoints = 1_000_000;
@@ -256,25 +268,55 @@ public sealed class HeroVolume
     /// <summary>동굴 통로 그물 (싱크홀에서 샘까지의 물길).</summary>
     public CaveNetwork Network { get; private set; } = null!;
 
-    /// <summary>동굴 조각(층 통로, 수직굴, 입구 굴)의 한쪽 끝 (E, 3) [m].</summary>
+    /// <summary>동굴 조각의 모양 (E,): 층 통로와 수직굴, 방, 입구 굴, 강둑의 샘, 용암 동굴, 틈 동굴의 차례.</summary>
+    public CaveForm[] Forms { get; private set; } = [];
+
+    /// <summary>조각의 한쪽 끝 (E, 3) [m]. Forms 와 같은 순서.</summary>
     public double[] CapA { get; private set; } = [];
 
-    /// <summary>동굴 조각의 다른 쪽 끝 (E, 3) [m].</summary>
+    /// <summary>조각의 다른 쪽 끝 (E, 3) [m].</summary>
     public double[] CapB { get; private set; } = [];
 
-    /// <summary>동굴 조각의 반지름 (E,) [m].</summary>
+    /// <summary>조각의 폭 절반 (E,) [m] (양 끝 가운데 넓은 쪽).</summary>
     public double[] CapR { get; private set; } = [];
 
-    /// <summary>조각이 지표로 열릴 수 있으면 참 (E,): 수직굴과 입구 굴. 층 통로는 지표 아래에만 둡니다.</summary>
-    public bool[] CapOpen { get; private set; } = [];
+    /// <summary>조각이 용암 동굴이면 참 (E,).</summary>
+    public bool[] CapLava { get; private set; } = [];
 
-    /// <summary>조각이 45° 보다 가파르게 서 있으면 참 (E,). 수직굴이 여기에 들어갑니다.</summary>
-    public bool[] CapSteep { get; private set; } = [];
+    /// <summary>동굴의 방.</summary>
+    public List<CaveRoom> Rooms { get; private set; } = [];
+
+    /// <summary>(N,) 칸에 가운데가 놓인 방 가운데 가장 넓은 것의 폭 [m]. 방이 없는 칸은 0.</summary>
+    public double[] RoomWidthMap()
+    {
+        double[] o = new double[Ny * Nx];
+        foreach (CaveRoom q in Rooms)
+        {
+            int j = Math.Clamp((int)Math.Floor((Y0 - q.Y) / Dx), 0, Ny - 1);
+            int i = Math.Clamp((int)Math.Floor((q.X - X0) / Dx), 0, Nx - 1);
+            o[(j * Nx) + i] = Math.Max(o[(j * Nx) + i], q.WidthM);
+        }
+        return o;
+    }
+
+    /// <summary>틈 동굴 (설정에서 끄면 null).</summary>
+    public Fissures? FissureCaves { get; private set; }
+
+    /// <summary>골짜기 벽에 열린 용암 동굴 어귀의 조각 번호.</summary>
+    public int[] LavaMouthCapsules { get; private set; } = [];
+
+    /// <summary>용암 동굴의 길이 [m] 와 천창의 수.</summary>
+    public double LavaTubeM { get; private set; }
+
+    public int NSkylights { get; private set; }
+
+    /// <summary>용암 동굴의 어귀와 천창이 있는 칸 번호 (작은 순서).</summary>
+    public int[] LavaOpeningCells { get; private set; } = [];
 
     /// <summary>입구 굴인 조각의 번호. 조각의 A 끝이 샘 칸(통로가 시작하는 자리), B 끝이 산비탈 밖입니다.</summary>
     public int[] EntranceCapsules { get; private set; } = [];
 
-    public int NCapsules => CapR.Length;
+    public int NCapsules => Forms.Length;
 
     /// <summary>입구 굴을 판 칸 (N,). 산비탈 밖으로 열리고 싱크홀에서 온 통로가 닿는 입구 칸만 참입니다.</summary>
     public bool[] EntranceOpen { get; private set; } = [];
@@ -439,7 +481,7 @@ public sealed class HeroVolume
         StrataBottomCenter = StrataAtCenters(graph, StrataBottom, StrataRock, NLayers);
         _detailSeed = SubSeed(Seed, StreamDetail);
         BuildRivers(heroState.Rivers, fields, Img, ImgB, graph.Pos, cfg);
-        BuildCaveNetwork(fields, graph, columns.Bottom, cfg);
+        BuildCaveNetwork(fields, graph, columns.Bottom, heroState.Diag, cfg);
     }
 
     /// <summary>
@@ -1164,7 +1206,7 @@ public sealed class HeroVolume
     /// 동굴 조각을 만듭니다. 입구 칸마다 산 밖으로 열리는지 확인해 샘으로 삼고, 싱크홀에서 샘까지의 통로 그물
     /// (<see cref="CaveNetwork"/>)을 만든 뒤, 층 통로·수직굴·입구 굴을 캡슐(양 끝과 반지름) 목록으로 모읍니다.
     /// </summary>
-    private void BuildCaveNetwork(FieldSet fields, CellGraph graph, double[] nodeStrataBottom, Config cfg)
+    private void BuildCaveNetwork(FieldSet fields, CellGraph graph, double[] nodeStrataBottom, OrderedDictionary<string, object?> diag, Config cfg)
     {
         long[] ent = (long[])FieldSet.CastTo(fields["cave_entrance"], typeof(long));
         (double[] xc, double[] yc) = CellCenters();
@@ -1315,7 +1357,13 @@ public sealed class HeroVolume
 
         // 아래층이 놓인 지층의 층리면 높이와 기운 정도. 통로가 층리면을 따라 물 높이 아래로 오르내리는 폭을 정합니다.
         // 통로 그물은 칸의 대표점 위에 놓이므로, 대표점에서 정한 지층 기둥(히어로 묶음의 값 그대로)과 대표점 위치로 잽니다.
-        (double[] bedZ, double[] dipSin) = Bedding.AtLevel(graph, nodeStrataBottom, NLayers, CaveLevels[..n]);
+        (double[] bedZ, double[] dipSin, double[] bedGx, double[] bedGy) =
+            Bedding.PlaneAtLevel(graph, nodeStrataBottom, NLayers, CaveLevels[..n]);
+        // 판이 누르는 방향으로 난 바위 금. 방향 필드가 없는 옛 묶음은 금의 방향을 따지지 않습니다.
+        JointParams? jointParams = fields.Contains("stress_azimuth_deg") ? JointParams.FromConfig(cfg) : null;
+        JointSystem? joints = jointParams is null
+            ? null
+            : JointSystem.Build(graph, fields.GetFloat64("stress_azimuth_deg"), bedGx, bedGy, jointParams, Seed);
 
         // 지표의 개울이 땅속으로 사라지는 칸 (히어로 단계가 적은 값, 음수가 사라지는 물). 없는 묶음은 그런 칸이 없습니다.
         double[]? streamLoss = null;
@@ -1358,7 +1406,7 @@ public sealed class HeroVolume
                 GroundAtNodes: cells => SurfaceHeight(
                     Array.ConvertAll(cells, c => graph.Pos[c * 3]), Array.ConvertAll(cells, c => graph.Pos[(c * 3) + 1])),
                 StreamRouteLevel0: route0,
-                SolubleFloorAt: SolubleFloorAt));
+                SolubleFloorAt: SolubleFloorAt, Joints: joints));
         BuildDolines(
             graph, area, sinkSpacing,
             cavesCfg.Contains("doline_radius_m") ? cfg.F("caves.doline_radius_m") : 0.0,
@@ -1367,10 +1415,37 @@ public sealed class HeroVolume
             fields.Contains("slope") ? fields.GetFloat64("slope") : null);
 
         // --- 3. 캡슐 목록: 층 통로와 수직굴(그물), 그 뒤에 입구 굴
-        var aL = new List<double>(Network.SegA);
-        var bL = new List<double>(Network.SegB);
-        var rL = new List<double>(Network.SegRadius);
-        var openL = new List<bool>(Network.SegIsShaft);
+        CaveShapeParams? shape = CaveShapeParams.FromConfig(cfg);
+        FissureParams? fissureParams = joints is null ? null : FissureParams.FromConfig(cfg);
+        bool[] crossed = new bool[n];
+        int CellAt(double x, double y) =>
+            (Math.Clamp((int)Math.Floor((Y0 - y) / dx), 0, ny - 1) * nx) + Math.Clamp((int)Math.Floor((x - X0) / dx), 0, nx - 1);
+        if (fissureParams is not null)
+        {
+            FissureCaves = Fissures.Build(
+                ny, nx, dx, X0, Y0, z, surfaceRock, fields.Contains("stress_regime") ? Array.ConvertAll((long[])FieldSet.CastTo(fields["stress_regime"], typeof(long)), v => (double)v) : null,
+                joints!, fissureParams, Seed, SurfaceHeight);
+            foreach ((double fx, double fy, double _) in FissureCaves.Passages)
+            {
+                crossed[CellAt(fx, fy)] = true;
+            }
+        }
+        var forms = new List<CaveForm>();
+        if (shape is null)
+        {
+            for (int e = 0; e < Network.NSegments; e++)
+            {
+                forms.Add(CaveForm.Tube(
+                    (Network.SegA[e * 3], Network.SegA[(e * 3) + 1], Network.SegA[(e * 3) + 2]),
+                    (Network.SegB[e * 3], Network.SegB[(e * 3) + 1], Network.SegB[(e * 3) + 2]),
+                    Network.SegRadius[e], Network.SegIsShaft[e] ? CaveOpening.Open : CaveOpening.Covered));
+            }
+        }
+        else
+        {
+            (forms, Rooms) = CaveForms.Build(graph, Network, joints, CaveLevels, crossed, shape, Seed, SurfaceHeight);
+        }
+        double mouthRough = shape is null ? 0.0 : shape.Roughness;
         var entranceIdx = new List<int>();
         for (int k = 0; k < NLevels; k++)
         {
@@ -1394,11 +1469,11 @@ public sealed class HeroVolume
                 }
                 double rr = Network.CellRadius[i];
                 double zk = Network.AxisZ[i];
-                entranceIdx.Add(rL.Count);
-                aL.AddRange([xc[c], yc[c], zk]);
-                bL.AddRange([xc[c] + (outDirX[i] * outDist[i]), yc[c] + (outDirY[i] * outDist[i]), zk]);
-                rL.Add(rr);
-                openL.Add(true);
+                rr = shape is null ? rr : Math.Max(rr, MouthRadiusMinM);
+                entranceIdx.Add(forms.Count);
+                forms.Add(CaveForm.Tube(
+                    (xc[c], yc[c], zk), (xc[c] + (outDirX[i] * outDist[i]), yc[c] + (outDirY[i] * outDist[i]), zk),
+                    rr, CaveOpening.Open, CaveForms.RoughFor(mouthRough, rr)));
                 EntranceOpen[c] = true;
             }
         }
@@ -1414,33 +1489,149 @@ public sealed class HeroVolume
             }
             NBankSprings++;
             double zk = Network.AxisZ[c];
-            entranceIdx.Add(rL.Count);
+            double rb = shape is null ? Network.CellRadius[c] : Math.Max(Network.CellRadius[c], MouthRadiusMinM);
+            entranceIdx.Add(forms.Count);
             EntranceOpen[c] = true;
             (double endX, double endY) = BankSpringEnd(nb, isRiver[nb], graph.Pos, xc[nb], yc[nb]);
-            aL.AddRange([xc[c], yc[c], zk]);
-            bL.AddRange([endX, endY, zk]);
-            rL.Add(Network.CellRadius[c]);
-            openL.Add(true);
+            forms.Add(CaveForm.Tube((xc[c], yc[c], zk), (endX, endY, zk), rb, CaveOpening.Open, CaveForms.RoughFor(mouthRough, rb)));
         }
         foreach (int s in Network.Sinks)
         {
             SinkOpen[s] = true;
         }
-        CapA = aL.ToArray();
-        CapB = bL.ToArray();
-        CapR = rL.ToArray();
-        CapOpen = openL.ToArray();
-        CapSteep = new bool[CapR.Length];
-        for (int e = 0; e < CapSteep.Length; e++)
+        int firstLava = forms.Count;
+        double[] lavaPassageM = AddLavaTubes(VolcanicCones.TubesFrom(diag), forms, shape is null ? 0.0 : shape.Roughness);
+        int lavaEnd = forms.Count;
+        if (FissureCaves is not null)
         {
-            double hx = CapB[e * 3] - CapA[e * 3];
-            double hy = CapB[(e * 3) + 1] - CapA[(e * 3) + 1];
-            double vz = CapB[(e * 3) + 2] - CapA[(e * 3) + 2];
-            CapSteep[e] = vz * vz > (hx * hx) + (hy * hy);
+            forms.AddRange(FissureCaves.Forms);
+            foreach ((double fx, double fy) in FissureCaves.Mouths)
+            {
+                SinkOpen[CellAt(fx, fy)] = true;
+            }
+            foreach ((double fx, double fy, double m) in FissureCaves.Passages)
+            {
+                lavaPassageM[CellAt(fx, fy)] += m;
+            }
         }
+        Forms = forms.ToArray();
+        CapA = Forms.SelectMany(f => new[] { f.Ax, f.Ay, f.Az }).ToArray();
+        CapB = Forms.SelectMany(f => new[] { f.Bx, f.By, f.Bz }).ToArray();
+        CapR = Array.ConvertAll(Forms, f => Math.Max(f.WidthA, f.WidthB));
+        CapLava = new bool[Forms.Length];
+        Array.Fill(CapLava, true, firstLava, lavaEnd - firstLava);
         EntranceCapsules = entranceIdx.ToArray();
-        PassageM = Network.PassageM;
+        PassageM = new double[n];
+        for (int c = 0; c < n; c++)
+        {
+            PassageM[c] = Network.PassageM[c] + lavaPassageM[c];
+        }
         BuildBuckets();
+    }
+
+    /// <summary>입구 굴과 강둑의 샘 구멍의 가장 작은 반지름 [m]. 회랑 높이맵의 칸(2 m)보다 가늘면 땅에 구멍이 나지 않습니다.</summary>
+    public const double MouthRadiusMinM = 2.0;
+
+    /// <summary>용암 동굴의 천장이 이보다 얇게 남은 자리는 무너져 열린 것으로 봅니다 [m].</summary>
+    public const double LavaRoofMinM = 0.5;
+
+    /// <summary>천장이 무너져 하늘이 보이는 구멍(천창) 사이의 평균 거리 [m] (가정).</summary>
+    public const double SkylightSpacingM = 300.0;
+
+    /// <summary>골짜기로 잘린 뒤 이보다 짧게 남은 굴은 두지 않습니다 [m].</summary>
+    private const double LavaMinPieceM = 100.0;
+
+    private const long StreamSkylight = 9121;
+
+    /// <summary>
+    /// 용암 동굴을 캡슐로 더합니다. 굴은 화산이 깎이기 전에 생겼으므로, 그 뒤에 골짜기가 천장보다 깊이 파인 자리에서는 끊기고 골짜기
+    /// 벽에 어귀가 열립니다. 남은 굴에는 천장이 무너진 구멍(천창)을 띄엄띄엄 뚫습니다. 반환: 칸마다 지나는 굴의 길이 [m].
+    /// </summary>
+    private double[] AddLavaTubes(List<LavaTube> tubes, List<CaveForm> forms, double roughness)
+    {
+        double[] passage = new double[Ny * Nx];
+        var openings = new List<int>();
+        var cells = new SortedSet<int>();
+        int CellAt(double x, double y) =>
+            (Math.Clamp((int)Math.Floor((Y0 - y) / Dx), 0, Ny - 1) * Nx) + Math.Clamp((int)Math.Floor((x - X0) / Dx), 0, Nx - 1);
+        // 용암 동굴의 바닥은 마지막에 굳은 용암이라 평평합니다. 벽은 물이 녹인 동굴보다 매끈해 울퉁불퉁한 정도를 절반만 줍니다.
+        void Capsule(double ax, double ay, double az, double bx, double by, double bz, double r)
+        {
+            CaveForm tube = CaveForm.Tube((ax, ay, az), (bx, by, bz), r, CaveOpening.AnyRockOpen, 0.5 * roughness * r);
+            bool flat = roughness > 0.0 && !tube.Steep;
+            forms.Add(flat ? tube with { Shape = CaveShapeKind.Passage, FloorA = 0.5 * r, FloorB = 0.5 * r } : tube);
+        }
+        for (int k = 0; k < tubes.Count; k++)
+        {
+            double[] p = tubes[k].Points;
+            int m = tubes[k].NPoints;
+            double[] ground = SurfaceHeight(
+                Enumerable.Range(0, m).Select(i => p[i * 4]).ToArray(), Enumerable.Range(0, m).Select(i => p[(i * 4) + 1]).ToArray());
+            bool Roofed(int i) => ground[i] - (p[(i * 4) + 2] + p[(i * 4) + 3]) >= LavaRoofMinM;
+            for (int i = 0; i < m;)
+            {
+                if (!Roofed(i))
+                {
+                    i++;
+                    continue;
+                }
+                int j = i;
+                double len = 0.0;
+                while (j + 1 < m && Roofed(j + 1))
+                {
+                    len += double.Hypot(p[(j + 1) * 4] - p[j * 4], p[((j + 1) * 4) + 1] - p[(j * 4) + 1]);
+                    j++;
+                }
+                if (len >= LavaMinPieceM)
+                {
+                    // 양 끝이 골짜기로 잘렸으면 천장이 없는 다음 점까지 이어, 골짜기 벽에 어귀를 냅니다.
+                    int lo = i > 0 ? i - 1 : i;
+                    int hi = j + 1 < m ? j + 1 : j;
+                    for (int q = lo; q < hi; q++)
+                    {
+                        int a = q * 4;
+                        int b = (q + 1) * 4;
+                        if (q < i || q >= j)
+                        {
+                            openings.Add(forms.Count);
+                            EntranceOpen[CellAt(p[a], p[a + 1])] = true;
+                            cells.Add(CellAt(p[a], p[a + 1]));
+                        }
+                        Capsule(p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2], Math.Min(p[a + 3], p[b + 3]));
+                        double step = double.Hypot(p[b] - p[a], p[b + 1] - p[a + 1]);
+                        passage[CellAt(p[a], p[a + 1])] += step;
+                        LavaTubeM += step;
+                    }
+                    // 천창: 점마다 (점 간격 ÷ 평균 거리) 의 확률로 뚫고, 어귀도 천창도 없는 굴은 가운데에 하나를 뚫어 들어갈 수 있게 합니다.
+                    int made = 0;
+                    void Skylight(int q)
+                    {
+                        int a = q * 4;
+                        Capsule(p[a], p[a + 1], p[a + 2], p[a], p[a + 1], ground[q] + 2.0, Math.Max(p[a + 3], 2.5));
+                        SinkOpen[CellAt(p[a], p[a + 1])] = true;
+                        cells.Add(CellAt(p[a], p[a + 1]));
+                        NSkylights++;
+                        made++;
+                    }
+                    for (int q = i + 1; q < j; q++)
+                    {
+                        double step = double.Hypot(p[(q + 1) * 4] - p[q * 4], p[((q + 1) * 4) + 1] - p[(q * 4) + 1]);
+                        if (Hashing.HashUnit(Seed, StreamSkylight, (k * 100_000L) + q) < step / SkylightSpacingM)
+                        {
+                            Skylight(q);
+                        }
+                    }
+                    if (made == 0 && lo == i && hi == j)
+                    {
+                        Skylight((i + j) / 2);
+                    }
+                }
+                i = j + 1;
+            }
+        }
+        LavaMouthCapsules = openings.ToArray();
+        LavaOpeningCells = cells.ToArray();
+        return passage;
     }
 
     private void BuildBuckets()
@@ -1457,12 +1648,13 @@ public sealed class HeroVolume
         }
         for (int e = 0; e < NCapsules; e++)
         {
-            // 굵은 격자에 칠할 때는 조각을 제 반지름보다 굵게 보므로(EvaluateGridCoarse), 그 굵기까지 덮도록 넉넉히 등록합니다.
-            double r = Math.Max(CapR[e], BucketPadM);
-            double loX = Math.Min(CapA[e * 3], CapB[e * 3]) - r;
-            double hiX = Math.Max(CapA[e * 3], CapB[e * 3]) + r;
-            double loY = Math.Min(CapA[(e * 3) + 1], CapB[(e * 3) + 1]) - r;
-            double hiY = Math.Max(CapA[(e * 3) + 1], CapB[(e * 3) + 1]) + r;
+            // 굵은 격자에 칠할 때는 조각을 제 굵기보다 굵게 보므로(EvaluateGridCoarse), 그 굵기까지 덮도록 넉넉히 등록합니다.
+            (double loX, double hiX, double loY, double hiY, double _, double _) = Forms[e].Bounds();
+            double more = Math.Max(BucketPadM - CapR[e], WallBandM);
+            loX -= more;
+            hiX += more;
+            loY -= more;
+            hiY += more;
             int i0 = Math.Clamp((int)Math.Floor((loX - xMin) / size), 0, nbx - 1);
             int i1 = Math.Clamp((int)Math.Floor((hiX - xMin) / size), 0, nbx - 1);
             int j0 = Math.Clamp((int)Math.Floor((loY - yMin) / size), 0, nby - 1);
@@ -1706,24 +1898,12 @@ public sealed class HeroVolume
         return Noise.Fbm3(pts, _detailSeed, frequency: 1.0 / DetailWavelengthM);
     }
 
-    private static double CapsuleDist(double px, double py, double pz, double[] capA, double[] capB, long e)
+    // 벽이 들고 나는 정도 (대략 −1~1): 큰 무늬와 작은 무늬. 양수면 벽이 안으로 나오고 음수면 밖으로 파입니다.
+    private static (double Wave, double Ripple) WallNoise(double x, double y, double z, long seed)
     {
-        double ax = capA[e * 3];
-        double ay = capA[(e * 3) + 1];
-        double az = capA[(e * 3) + 2];
-        double bx = capB[e * 3] - ax;
-        double by = capB[(e * 3) + 1] - ay;
-        double bz = capB[(e * 3) + 2] - az;
-        double qx = px - ax;
-        double qy = py - ay;
-        double qz = pz - az;
-        double l2 = (bx * bx) + (by * by) + (bz * bz);
-        double t = l2 <= 0.0 ? 0.0 : ((qx * bx) + (qy * by) + (qz * bz)) / l2;
-        t = NpMath.PyMin(NpMath.PyMax(t, 0.0), 1.0);
-        double ex = qx - (t * bx);
-        double ey = qy - (t * by);
-        double ez = qz - (t * bz);
-        return Math.Sqrt((ex * ex) + (ey * ey) + (ez * ez));
+        double a = Noise.GradientNoise3(x / WallWaveM, y / WallWaveM, 2.0 * z / WallWaveM, seed);
+        double b = Noise.GradientNoise3(x / WallRippleM, y / WallRippleM, 2.0 * z / WallRippleM, seed + 1);
+        return (Math.Clamp(0.8 * a / CaveForms.NoiseStd, -1.5, 0.8), Math.Clamp(0.6 * b / CaveForms.NoiseStd, -1.0, 0.8));
     }
 
     private VolumeEval EvaluateCore(ColumnValues cols, long[] col, double[] px, double[] py, double[] up, double noiseBandM,
@@ -1805,11 +1985,8 @@ public sealed class HeroVolume
         double rPass = RPass;
         double dx = Dx;
         (double bx0, double by0, double bsize, int nbx, int nby) = _bucket;
-        double[] capA = CapA;
-        double[] capB = CapB;
-        double[] capR = CapR;
-        bool[] capOpen = CapOpen;
-        bool[] capSteep = CapSteep;
+        CaveForm[] forms = Forms;
+        long wallSeed = (long)(Hashing.Hash3(Seed, StreamWall, 0) >> 1);
         Parallelism.For(0, mN, p =>
         {
             long c = col[p];
@@ -1841,27 +2018,43 @@ public sealed class HeroVolume
             double dcave = double.PositiveInfinity;
             if (needCave)
             {
-                // 동굴 조각은 둥근 관입니다: 조각의 축(선분)까지 거리에서 그 조각의 반지름을 뺍니다.
-                // dLevel 은 층 통로까지, dCapsule 은 지표로 열릴 수 있는 조각(수직굴·입구 굴)까지의 거리입니다.
+                // dLevel 은 녹는 암석 안의 층 통로와 방까지, dCapsule 은 지표로 열릴 수 있는 조각(수직굴·입구 굴)까지의 거리입니다.
+                // dAny 와 dCrack 은 암석을 가리지 않는 조각(용암 동굴과 틈의 어귀, 틈의 몸통)까지의 거리입니다.
                 double dLevel = double.PositiveInfinity;
                 double dCapsule = double.PositiveInfinity;
+                double dAny = double.PositiveInfinity;
+                double dCrack = double.PositiveInfinity;
                 if (_bItems.Length > 0)
                 {
                     int ib = Math.Clamp((int)Math.Floor((px[p] - bx0) / bsize), 0, nbx - 1);
                     int jb = Math.Clamp((int)Math.Floor((py[p] - by0) / bsize), 0, nby - 1);
                     int bb = (jb * nbx) + ib;
+                    (double Wave, double Ripple)? wall = null;
                     for (long q = _bStart[bb]; q < _bStart[bb + 1]; q++)
                     {
-                        long e = _bItems[q];
-                        double re = NpMath.PyMax(capR[e], capSteep[e] ? caveMinRadiusSteep : caveMinRadiusFlat);
-                        double de = CapsuleDist(px[p], py[p], z, capA, capB, e) - re;
-                        if (capOpen[e])
+                        ref readonly CaveForm f = ref forms[_bItems[q]];
+                        double min = f.Steep ? caveMinRadiusSteep : caveMinRadiusFlat;
+                        double de = f.Distance(px[p], py[p], z, min);
+                        if (f.Rough > 0.0 && de < WallBandM + (2.5 * f.Rough))
                         {
-                            dCapsule = NpMath.PyMin(dCapsule, de);
+                            wall ??= WallNoise(px[p], py[p], z, wallSeed);
+                            double rough = f.RoughAt(z);
+                            de += (rough * wall.Value.Wave) + (Math.Min(rough, WallRippleMaxM) * wall.Value.Ripple);
                         }
-                        else
+                        switch (f.Opening)
                         {
-                            dLevel = NpMath.PyMin(dLevel, de);
+                            case CaveOpening.Covered:
+                                dLevel = NpMath.PyMin(dLevel, de);
+                                break;
+                            case CaveOpening.Open:
+                                dCapsule = NpMath.PyMin(dCapsule, de);
+                                break;
+                            case CaveOpening.AnyRockOpen:
+                                dAny = NpMath.PyMin(dAny, de);
+                                break;
+                            default:
+                                dCrack = NpMath.PyMin(dCrack, de);
+                                break;
                         }
                     }
                 }
@@ -1885,6 +2078,12 @@ public sealed class HeroVolume
                     double dOpen = NpMath.PyMin(NpMath.PyMax(dLevel, z - planeLevel), NpMath.PyMax(dCapsule, z - plane));
                     dcave = NpMath.PyMax(dOpen, dSol);
                 }
+                // 용암 동굴과 틈은 녹아서 생긴 것이 아니라서 암석을 가리지 않습니다. 틈의 몸통은 흙 아래에 덮여 있습니다.
+                if (dCrack < double.PositiveInfinity)
+                {
+                    dcave = NpMath.PyMin(dcave, NpMath.PyMax(dCrack, z - (surf - cols.Alluvium[c] - cols.Soil[c] - rPass)));
+                }
+                dcave = NpMath.PyMin(dcave, dAny);
             }
             double dFinal = NpMath.PyMax(d1, -dcave);
             double hW = cols.LakeLevel[c];

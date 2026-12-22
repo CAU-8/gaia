@@ -88,8 +88,27 @@ def test_cave_void_is_flooded_below_water_table(volume):
             assert (gap <= 3 * dy).all() and (gap <= dy).mean() >= 0.98
 
 
-def test_cave_void_touches_soluble_rock(volume):
-    _, vol, *_ = volume
+def _near_fissure(corridor, meta, shape) -> np.ndarray:
+    """틈 동굴 둘레의 칸. 틈은 바위가 벌어진 것이라 녹지 않는 암석에도 있습니다."""
+    man = read_json(corridor / "manifest.json")
+    r = man["corridor"]["rect_local_m"]
+    # 엔진 좌표: x = 동쪽 − 회랑 한가운데, z = 한가운데 − 북쪽
+    ox, oz = meta["origin_xz"]
+    x = ox + np.arange(shape[2]) * meta["spacing_m"]["x"] + (r["x_min"] + r["x_max"]) / 2
+    y = (r["y_min"] + r["y_max"]) / 2 - oz - np.arange(shape[0]) * meta["spacing_m"]["z"]
+    near = np.zeros((shape[0], shape[2]), dtype=bool)
+    for fx, fy, length, width, _depth, ux, uy in man["caves"]["fissures_in_corridor"]:
+        dx, dy = x[None, :] - fx, y[:, None] - fy
+        along = np.abs(dx * ux + dy * uy)
+        across = np.abs(-dx * uy + dy * ux)
+        # 틈은 짧은 금들이 어긋나며 이어져 곧은 선에서 폭의 몇 배까지 벗어납니다.
+        near |= (along <= length / 2 + 8) & (across <= 4 * width + 8)
+    return near
+
+
+def test_cave_void_touches_soluble_rock(volume, request):
+    meta, vol, *_ = volume
+    run = request.getfixturevalue(request.node.callspec.params["volume"])
     vol = _rock_of(vol)
     cave = (vol == WATER_ID) | (vol == AIR_ID)
     if not cave.any():
@@ -102,6 +121,7 @@ def test_cave_void_touches_soluble_rock(volume):
             1 + d[0] : r + 1 + d[0], 1 + d[1] : layer_count + 1 + d[1], 1 + d[2] : c + 1 + d[2]
         ]
         ok |= np.isin(nb, (*SOLUBLE, WATER_ID, AIR_ID))
+    cave &= ~_near_fissure(run / "corridor", meta, vol.shape)[:, None, :]
     assert ok[cave].all()
 
 

@@ -1,4 +1,5 @@
 using System;
+using Gaia.Core;
 
 namespace Gaia.Hydro;
 
@@ -6,81 +7,19 @@ namespace Gaia.Hydro;
 /// 웅덩이 채우기: priority-flood (src/gaia/hydro/depressions.py, 가이드 2장 ①, docs/pipeline.md 6장).
 /// </summary>
 /// <remarks>
-/// 힙의 키는 (높이, 셀 번호)이고 numba 의 2진 힙과 웅덩이 FIFO 를 같은 제어 흐름으로 옮겼습니다.
+/// 힙의 키는 (높이, 셀 번호)이고 웅덩이 FIFO 는 numba 와 같은 제어 흐름으로 옮겼습니다.
 /// 값은 순수 힙과 같지만 0 의 부호까지 같게 하려고 흐름을 바꾸지 않습니다(docs/csharp_port.md 6장 hydro).
 /// 최댓값은 <c>Math.Max</c> 대신 삼항식으로 씁니다(±0 과 NaN 처리가 다름).
 /// </remarks>
 public static class Depressions
 {
-    private static bool KeyLess(double za, long ia, double zb, long ib) => za < zb || (za == zb && ia < ib);
-
-    private static int HeapPush(double[] hz, long[] hi, int size, double z, long i)
-    {
-        int k = size;
-        while (k > 0)
-        {
-            int p = (k - 1) >> 1;
-            if (KeyLess(z, i, hz[p], hi[p]))
-            {
-                hz[k] = hz[p];
-                hi[k] = hi[p];
-                k = p;
-            }
-            else
-            {
-                break;
-            }
-        }
-        hz[k] = z;
-        hi[k] = i;
-        return size + 1;
-    }
-
-    // 맨 위 원소를 지우고 새 크기를 돌려줍니다. 맨 위 값은 부르기 전에 읽어 둡니다.
-    private static int HeapPop(double[] hz, long[] hi, int size)
-    {
-        size--;
-        double z = hz[size];
-        long i = hi[size];
-        int k = 0;
-        while (true)
-        {
-            int a = (2 * k) + 1;
-            if (a >= size)
-            {
-                break;
-            }
-            int m = a;
-            int b = a + 1;
-            if (b < size && KeyLess(hz[b], hi[b], hz[a], hi[a]))
-            {
-                m = b;
-            }
-            if (KeyLess(hz[m], hi[m], z, i))
-            {
-                hz[k] = hz[m];
-                hi[k] = hi[m];
-                k = m;
-            }
-            else
-            {
-                break;
-            }
-        }
-        hz[k] = z;
-        hi[k] = i;
-        return size;
-    }
-
     /// <summary>priority-flood + 웅덩이 큐 (Barnes 2014, _fill_kernel). 방문한 칸 수를 돌려줍니다.</summary>
     internal static int FillKernel(double[] z, int[] nbr, int nSlot, bool[] isOutlet, double[] output)
     {
         int n = z.Length;
         bool[] visited = new bool[n];
-        double[] hz = new double[n];
-        long[] hi = new long[n];
-        long[] pit = new long[n];
-        int size = 0;
+        var heap = new CellHeap(n / 4);
+        int[] pit = new int[n];
         int nVisited = 0;
         for (int c = 0; c < n; c++)
         {
@@ -89,14 +28,14 @@ public static class Depressions
                 output[c] = z[c];
                 visited[c] = true;
                 nVisited++;
-                size = HeapPush(hz, hi, size, z[c], c);
+                heap.Push(z[c], c);
             }
         }
         int head = 0;
         int tail = 0;
-        while (size > 0 || head < tail)
+        while (heap.Count > 0 || head < tail)
         {
-            long c;
+            int c;
             if (head < tail)
             {
                 c = pit[head];
@@ -109,8 +48,7 @@ public static class Depressions
             }
             else
             {
-                c = hi[0];
-                size = HeapPop(hz, hi, size);
+                c = heap.Pop().Cell;
             }
             double zc = output[c];
             for (int s = 0; s < nSlot; s++)
@@ -131,7 +69,7 @@ public static class Depressions
                 else
                 {
                     output[k] = z[k];
-                    size = HeapPush(hz, hi, size, z[k], k);
+                    heap.Push(z[k], k);
                 }
             }
         }
@@ -143,9 +81,7 @@ public static class Depressions
     {
         int n = z.Length;
         bool[] visited = new bool[n];
-        double[] hz = new double[n];
-        long[] hi = new long[n];
-        int size = 0;
+        var heap = new CellHeap(n / 4);
         int nVisited = 0;
         for (int c = 0; c < n; c++)
         {
@@ -154,13 +90,12 @@ public static class Depressions
                 output[c] = z[c];
                 visited[c] = true;
                 nVisited++;
-                size = HeapPush(hz, hi, size, z[c], c);
+                heap.Push(z[c], c);
             }
         }
-        while (size > 0)
+        while (heap.Count > 0)
         {
-            long c = hi[0];
-            size = HeapPop(hz, hi, size);
+            int c = heap.Pop().Cell;
             double zmin = output[c] + eps;
             for (int s = 0; s < nSlot; s++)
             {
@@ -173,7 +108,7 @@ public static class Depressions
                 nVisited++;
                 double zk = z[k] > zmin ? z[k] : zmin;
                 output[k] = zk;
-                size = HeapPush(hz, hi, size, zk, k);
+                heap.Push(zk, k);
             }
         }
         return nVisited;
@@ -192,9 +127,7 @@ public static class Depressions
     {
         int n = z.Length;
         bool[] visited = new bool[n];
-        double[] hz = new double[n];
-        long[] hi = new long[n];
-        int size = 0;
+        var heap = new CellHeap(n / 4);
         int nVisited = 0;
         for (int c = 0; c < n; c++)
         {
@@ -203,13 +136,12 @@ public static class Depressions
                 output[c] = z[c];
                 visited[c] = true;
                 nVisited++;
-                size = HeapPush(hz, hi, size, z[c], c);
+                heap.Push(z[c], c);
             }
         }
-        while (size > 0)
+        while (heap.Count > 0)
         {
-            long c = hi[0];
-            size = HeapPop(hz, hi, size);
+            int c = heap.Pop().Cell;
             double zc = output[c];
             for (int s = 0; s < nSlot; s++)
             {
@@ -232,7 +164,7 @@ public static class Depressions
                 {
                     output[k] = z[k];
                 }
-                size = HeapPush(hz, hi, size, output[k], k);
+                heap.Push(output[k], k);
             }
         }
         return nVisited;

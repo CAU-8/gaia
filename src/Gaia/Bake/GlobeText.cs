@@ -56,7 +56,7 @@ public static class GlobeText
         [(0, "탄산염 탁상지", [222, 206, 150]), (1, "습곡충상대", [190, 90, 60]), (2, "기반암 + 화산호", [110, 60, 120])];
 
     public static readonly (int Id, string Label, int[] Rgb)[] CaveCats =
-        [(0, "없음", NoneRgb), (1, "아래층 동굴", [0, 160, 190]), (2, "위층 동굴", [235, 120, 20]), (3, "두 층 모두", [190, 40, 150])];
+        [(0, "없음", NoneRgb), (1, "아래층 동굴", [0, 160, 190]), (2, "마른 위층 동굴", [235, 120, 20]), (3, "아래층과 위층 모두", [190, 40, 150])];
 
     public static readonly (int Id, string Label, int[]? Rgb)[] RiverCats =
     [

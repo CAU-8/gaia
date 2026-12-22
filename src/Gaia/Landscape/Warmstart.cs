@@ -16,6 +16,9 @@ public static class Warmstart
     public const int MinCoarseCells = 64;
     public const int MinWarmStartCells = 16;
 
+    // 옮긴 대표점의 좌표를 되돌리는 되풀이 횟수 (SampleNodes).
+    private const int UnjitterSteps = 12;
+
     private static (int[] Blk, int Nyc, int Nxc) BlockIndex(CellGraph graph, int factor)
     {
         int ny = (int)graph.Shape[0];
@@ -30,6 +33,71 @@ public static class Warmstart
             blk[c] = (j * nxc) + i;
         }
         return (blk, nyc, nxc);
+    }
+
+    /// <summary>
+    /// 거친 평면 격자의 값 z 를 고운 점 pos (M, 3) 에서 읽습니다. z 는 칸 중심이 아니라 노드 흔들기로 옮긴 대표점의 값이라,
+    /// 점의 좌표를 칸 중심 격자의 좌표로 되돌린 뒤 쌍선형 보간합니다. 가장자리 반 칸은 선형 외삽합니다.
+    /// </summary>
+    /// <remarks>
+    /// 왜 되돌리나: 대표점의 값을 칸 중심의 값으로 읽으면 골짜기가 칸 중심을 잇는 곧은 선이 되고, 고운 격자의 강이
+    /// 가로·세로·대각선으로 줄을 섭니다 (격자 정렬 지수, docs/pipeline.md 7.1).
+    /// 칸 좌표 p 의 실제 위치는 p + o(p) 입니다. o 는 둘레 대표점 네 개가 칸 중심에서 옮겨진 거리를 쌍선형으로 섞은 값입니다.
+    /// 실제 위치 x 를 아는 점의 p 는 p ← (p + x − o(p)) / 2 를 되풀이해 구합니다. 흔들기가 없으면 p = x 입니다.
+    /// </remarks>
+    internal static double[] SampleNodes(CellGraph coarse, double[] z, double[] pos)
+    {
+        int ny = (int)coarse.Shape[0];
+        int nx = (int)coarse.Shape[1];
+        double dx = coarse.Spacing;
+        (double ox, double oy) = coarse.Origin;
+        double[] xs = new double[nx];
+        for (int i = 0; i < nx; i++)
+        {
+            xs[i] = ox + ((i + 0.5) * dx);
+        }
+        // 남 → 북 오름차순
+        double[] ys = new double[ny];
+        double[] img = new double[z.Length];
+        for (int j = 0; j < ny; j++)
+        {
+            ys[j] = oy - ((ny - 1 - j + 0.5) * dx);
+            Array.Copy(z, (ny - 1 - j) * nx, img, j * nx, nx);
+        }
+        double[] qx = new double[pos.Length / 3];
+        double[] qy = new double[qx.Length];
+        Parallelism.For(0, qx.Length, c =>
+        {
+            double x = pos[c * 3];
+            double y = pos[(c * 3) + 1];
+            double px = x;
+            double py = y;
+            for (int k = 0; k < UnjitterSteps; k++)
+            {
+                double fi = Math.Clamp(((px - ox) / dx) - 0.5, 0.0, nx - 1.000001);
+                double fj = Math.Clamp(((oy - py) / dx) - 0.5, 0.0, ny - 1.000001);
+                int i0 = (int)fi;
+                int j0 = (int)fj;
+                double a = fi - i0;
+                double b = fj - j0;
+                double shiftX = 0.0;
+                double shiftY = 0.0;
+                for (int s = 0; s < 4; s++)
+                {
+                    int i = i0 + (s & 1);
+                    int j = j0 + (s >> 1);
+                    int node = (j * nx) + i;
+                    double w = ((s & 1) == 1 ? a : 1 - a) * ((s >> 1) == 1 ? b : 1 - b);
+                    shiftX += w * (coarse.Pos[node * 3] - (ox + ((i + 0.5) * dx)));
+                    shiftY += w * (coarse.Pos[(node * 3) + 1] - (oy - ((j + 0.5) * dx)));
+                }
+                px = (0.5 * px) + (0.5 * (x - shiftX));
+                py = (0.5 * py) + (0.5 * (y - shiftY));
+            }
+            qx[c] = px;
+            qy[c] = py;
+        });
+        return Interp.RegularGridLinear2D(ys, xs, img, qy, qx);
     }
 
     /// <summary>
@@ -152,32 +220,7 @@ public static class Warmstart
             ["converged"] = res.Converged,
             ["n_frozen"] = (long)res.NFrozen,
         });
-        // 거친 칸 중심(흔들기 전) 격자에서 쌍선형 보간. 가장자리 반 칸은 선형 외삽합니다.
-        (double ox, double oy) = graph.Origin;
-        double[] xs = new double[nxc];
-        for (int i = 0; i < nxc; i++)
-        {
-            xs[i] = ox + ((i + 0.5) * dxc);
-        }
-        double[] ysAsc = new double[nyc];
-        for (int j = 0; j < nyc; j++)
-        {
-            // ys[::-1]: 남 → 북 오름차순
-            ysAsc[j] = oy - ((nyc - 1 - j + 0.5) * dxc);
-        }
-        double[] img = new double[nc];
-        for (int j = 0; j < nyc; j++)
-        {
-            Array.Copy(res.Z, (nyc - 1 - j) * nxc, img, j * nxc, nxc);
-        }
-        double[] qy = new double[n];
-        double[] qx = new double[n];
-        for (int c = 0; c < n; c++)
-        {
-            qy[c] = graph.Pos[(c * 3) + 1];
-            qx[c] = graph.Pos[c * 3];
-        }
-        double[] zInit = Interp.RegularGridLinear2D(ysAsc, xs, img, qy, qx);
+        double[] zInit = SampleNodes(coarse, res.Z, graph.Pos);
         for (int c = 0; c < n; c++)
         {
             if (isOutlet[c])

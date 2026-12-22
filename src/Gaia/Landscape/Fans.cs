@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Gaia.Core;
-using Gaia.Hydro;
 using Gaia.Numerics;
 
 namespace Gaia.Landscape;
@@ -192,61 +191,5 @@ public static class Fans
             });
         }
         return (zNew, fan, (bool[])fan.Clone(), apexes);
-    }
-
-    /// <summary>
-    /// 후처리 뒤 물길만 다시 계산합니다: ε 채움 → D8 → Q (reroute). 반환: receiver, discharge_m3_per_yr,
-    /// drainage_area_m2, slope.
-    /// </summary>
-    public static FieldSet Reroute(
-        CellGraph graph, double[] z, bool[] isOutlet, double[] runoffEff, Config cfg, double[]? extraInflow = null)
-    {
-        int n = graph.NCells;
-        if (z.Length != n || runoffEff.Length != n)
-        {
-            throw new ArgumentException($"z, runoff_eff 는 ({n},) 이어야 합니다");
-        }
-        double[] weight = new double[n];
-        for (int c = 0; c < n; c++)
-        {
-            if (!double.IsFinite(runoffEff[c]) || runoffEff[c] < 0.0)
-            {
-                throw new ArgumentException("runoff_eff 는 0 이상의 유한한 값이어야 합니다");
-            }
-            weight[c] = graph.Area[c] * runoffEff[c];
-        }
-        if (extraInflow is not null)
-        {
-            if (extraInflow.Length != n)
-            {
-                throw new ArgumentException($"extra_inflow 는 0 이상의 유한한 ({n},) 배열이어야 합니다");
-            }
-            for (int c = 0; c < n; c++)
-            {
-                if (!double.IsFinite(extraInflow[c]) || extraInflow[c] < 0.0)
-                {
-                    throw new ArgumentException($"extra_inflow 는 0 이상의 유한한 ({n},) 배열이어야 합니다");
-                }
-                weight[c] += extraInflow[c];
-            }
-        }
-        double[] zt = Depressions.FillEpsilon(z, graph.Nbr, isOutlet, cfg.F("landscape.fill_epsilon_m"));
-        (long[] rcv, _, _) = Routing.D8Receivers(zt, graph.Nbr, graph.Dist, isOutlet);
-        long[] order = Routing.TopoOrder(rcv);
-        double[] q = AccumulateModule.Accumulate(rcv, order, weight);
-        double[] aUp = AccumulateModule.Accumulate(rcv, order, graph.Area);
-        double[] slope = new double[n];
-        for (int c = 0; c < n; c++)
-        {
-            double d = ReceiverDistance(graph, rcv, c);
-            slope[c] = double.IsFinite(d) ? Math.Max(z[c] - z[rcv[c]], 0.0) / d : 0.0;
-        }
-        return new FieldSet
-        {
-            ["receiver"] = rcv,
-            ["discharge_m3_per_yr"] = q,
-            ["drainage_area_m2"] = aUp,
-            ["slope"] = slope,
-        };
     }
 }

@@ -1049,8 +1049,11 @@ public static class Globe
         {
             int n = graph.NCells;
             byte[] cave = new byte[n];
-            foreach ((byte bit, string key) in new[] { ((byte)1, "cave_level_0_m"), ((byte)2, "cave_level_1_m") })
+            // 지구본에서는 마른 층(위층부터 넷째 층)을 한 색으로 묶습니다.
+            for (int k = 0; k < 8; k++)
             {
+                byte bit = k == 0 ? (byte)1 : (byte)2;
+                string key = Subsurface.Caves.LevelFieldName(k);
                 if (fields.Contains(key))
                 {
                     double[] lv = fields.GetFloat64(key);
@@ -1119,6 +1122,30 @@ public static class Globe
                 }).ToList(),
             });
             arrays.Add(rs.InCell(cls, "max_in_cell"));
+        }
+        if (fields.Contains("islet_count"))
+        {
+            byte[] islets = fields.Get<byte>("islet_count");
+            byte[] any = Array.ConvertAll(islets, k => k > 0 ? (byte)1 : (byte)0);
+            entries.Add(new OrderedDictionary<string, object?>
+            {
+                ["name"] = "islets",
+                ["label"] = "작은 화산섬",
+                ["file"] = "islets.bin",
+                ["dtype"] = "uint8",
+                ["source"] = "islet_count",
+                ["sampling"] = "max_in_cell",
+                ["description"] = "칸보다 작은 화산섬이 있는 바다 칸입니다. 1 이면 있음, 0 이면 없음입니다. "
+                    + $"이 행성에는 이런 섬이 모두 {LogText.N(islets.Sum(k => (long)k))}개 있습니다.",
+                ["how_to_read"] = "1 인 칸에 주황색을 덧칠합니다. 칸 전체가 땅이라는 뜻이 아니라, 그 안에 작은 섬이 있다는 표시입니다.",
+                ["rgb"] = new List<object?> { 240L, 140L, 40L },
+                ["categories"] = new List<object?>
+                {
+                    new OrderedDictionary<string, object?> { ["id"] = 0L, ["label"] = "없음", ["rgb"] = null },
+                    new OrderedDictionary<string, object?> { ["id"] = 1L, ["label"] = "작은 화산섬", ["rgb"] = new List<object?> { 240L, 140L, 40L } },
+                },
+            });
+            arrays.Add(rs.InCell(any, "max_in_cell"));
         }
         if (fields.Contains("is_lake"))
         {
