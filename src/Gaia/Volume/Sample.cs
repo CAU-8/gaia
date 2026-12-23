@@ -1700,6 +1700,12 @@ public sealed class HeroVolume
     /// <summary>입구 구멍에서 굴 안쪽으로 이만큼 [m] 은 막히지 않아야 걸어 들어갈 수 있는 입구로 봅니다.</summary>
     private const double WalkInDepthM = 4.0;
 
+    /// <summary>
+    /// 입구 구멍은 굴의 안쪽 끝보다 이만큼 [m] 은 앞에 있어야 합니다. 지표가 굴의 맨 안쪽 끝에서야 축 높이에 닿으면 굴 전체가 땅 위에
+    /// 떠 있어, 들어갈 깊이가 없습니다. 예: 길이 3 m 인 굴에서 지표가 끝점에서 축보다 4 cm 높으면 입구가 아닙니다.
+    /// </summary>
+    private const double WalkInInsideM = 1.0;
+
     private const double WalkInStepM = 0.5;
 
     /// <summary>지표에서 이만큼 [m] 아래가 빈 곳이면 굴이 지표까지 뚫린 것으로 봅니다.</summary>
@@ -1759,7 +1765,7 @@ public sealed class HeroVolume
         {
             mouth++;
         }
-        if (mouth > n)
+        if ((n - mouth) * length / n < WalkInInsideM)
         {
             return false;
         }

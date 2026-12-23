@@ -1174,11 +1174,32 @@ public partial class SmokeTest : Node
         player.SetNoclip(false);
         for (int i = 0; i < 2; i++)
         {
-            // 동굴 안이면 올리지 않는 것이 맞으므로, 몸 가운데가 동굴 밖(바위 속)인 깊이를 고릅니다.
-            Vector3 feet = terrain.ToGlobal(new Vector3(probe.X, terrain.HeightAt(probe), probe.Z));
-            float below = new[] { 3.0f, 1.5f, 6.0f, 10.0f }
-                .FirstOrDefault(b => !main.InCave(feet + (Vector3.Up * (player.Shape.Position.Y - b))), 3.0f);
-            feet.Y -= below;
+            // 동굴 안이면 올리지 않는 것이 맞으므로, 몸 가운데가 동굴 밖(바위 속)인 자리를 고릅니다.
+            // 바로 밑이 수직굴이면 어느 깊이나 동굴 안이라(laptop 시드 4), 동서로 옮겨 가며 찾습니다.
+            Vector3? buried = null;
+            foreach (float shift in new[] { 0.0f, 10.0f, -10.0f, 20.0f, -20.0f, 40.0f, -40.0f, 80.0f, -80.0f })
+            {
+                var at = new Vector3(probe.X + shift, 0.0f, probe.Z);
+                float h = terrain.HeightAt(at);
+                if (buried is not null || !float.IsFinite(h))
+                {
+                    continue;
+                }
+                Vector3 top = terrain.ToGlobal(new Vector3(at.X, h, at.Z));
+                foreach (float below in new[] { 3.0f, 1.5f, 6.0f, 10.0f })
+                {
+                    if (!main.InCave(top + (Vector3.Up * (player.Shape.Position.Y - below))))
+                    {
+                        buried = top + (Vector3.Down * below);
+                        break;
+                    }
+                }
+            }
+            if (buried is not Vector3 feet)
+            {
+                player.SetNoclip(true);
+                return Fail($"({probe.X:F0}, {probe.Z:F0}) 둘레 80 m 안에 동굴이 아닌 땅속 자리가 없어, 걷는 중에 프랙탈 디테일을 바꿔 보지 못했습니다");
+            }
             player.GlobalPosition = feet;
             baked.ToggleLayer("fractal_detail");
             float ground = main.GroundY(player.GlobalPosition);

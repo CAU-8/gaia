@@ -16,18 +16,18 @@ public sealed class HeroVolumeCentersTests
 {
     /// <summary>
     /// 강가 샘을 보는 tiny 시드. 강가 샘은 동굴 통로가 강둑으로 열리는 구멍입니다. 동굴은 지하수면 높이에 석회암처럼 물에 녹는
-    /// 암석이 있는 히어로 유역에만 생깁니다. 시드 12 의 이 자리에는 아래층 동굴 3,406칸과 강가 샘 8곳이
+    /// 암석이 있는 히어로 유역에만 생깁니다. 시드 21 의 이 자리에는 아래층 동굴 3,532칸과 강가 샘이
     /// 있습니다 (2026-12-23). 파이썬 시험의 karst_hero(tests/conftest.py 의 KARST_SEED)와 같은 시드입니다.
     /// </summary>
-    private const long KarstSeed = 12;
+    private const long KarstSeed = 21;
 
     /// <summary>지층이 습곡(물결처럼 휜 지층)으로 기울고, 가파른 땅에 지하수면이 얕은 칸이 있는 tiny 시드.</summary>
-    private const long FoldSeed = 2;
+    private const long FoldSeed = 10;
 
-    private static readonly Lazy<(HeroState Hero, Config Cfg)> Tiny = new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", FoldSeed), new("hero.site_lat_lon_deg", new List<object?> { 10.12, 25.03 })])));
+    private static readonly Lazy<(HeroState Hero, Config Cfg)> Tiny = new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", FoldSeed), new("hero.site_lat_lon_deg", new List<object?> { -42.84, -124.05 })])));
 
     private static readonly Lazy<(HeroState Hero, Config Cfg)> Karst =
-        new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", KarstSeed), new("hero.site_lat_lon_deg", new List<object?> { 4.08, 96.12 })])));
+        new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", KarstSeed), new("hero.site_lat_lon_deg", new List<object?> { 3.77, 176.68 })])));
 
     private static (HeroState Hero, Config Cfg) Generate(Config cfg)
     {
@@ -140,6 +140,8 @@ public sealed class HeroVolumeCentersTests
             if (walkIn.Contains(e))
             {
                 Assert.True(hit >= 0, $"굴 {e}: 지표가 축 높이에 닿지 않는데 걸어 들어갈 수 있다고 적었습니다");
+                double inside = double.Hypot(At(0, Steps) - At(0, hit), At(1, Steps) - At(1, hit));
+                Assert.True(inside >= 1.0, $"굴 {e}: 지표가 굴의 안쪽 끝에서야 닿아 들어갈 깊이가 {inside:F2} m 뿐입니다");
                 double d = vol.Evaluate([At(0, hit), At(1, hit), At(2, hit)]).DCave[0];
                 Assert.True(
                     ground[hit] < At(2, hit) + vol.CapR[e], $"굴 {e}: 바깥 끝까지 땅속이라 구멍이 없습니다 (지표 {ground[hit]:F1} m, 굴 {At(2, hit):F1} m)");
