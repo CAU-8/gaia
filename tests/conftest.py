@@ -6,8 +6,8 @@
 | tiny_planet_again | planet --profile tiny --seed 0 (다른 폴더) | 결정성 |
 | flat_run | hero --flat --profile tiny --seed 3 → bake | 평면 히어로 |
 | cave_run | hero --flat (강 문턱·n 을 낮춤) → bake | 동굴·선상지 호수가 꼭 생기는 회랑 |
-| karst_hero | planet --profile tiny --seed 20 → hero --from | 아래층 동굴이 있는 히어로 유역 |
-| fold_run | planet --profile tiny --seed 2 → hero --from | 습곡충상대에 놓인 히어로 유역 |
+| karst_hero | planet --profile tiny --seed 21 → hero --from | 아래층 동굴이 있는 히어로 유역 |
+| fold_run | planet --profile tiny --seed 10 → hero --from | 습곡충상대에 놓인 히어로 유역 |
 | no_detail_run | bake --set detail.fractal_gain=0 | 프랙탈 디테일을 끈 굽기 |
 
 dotnet 이 없으면 C# 결과를 쓰는 시험은 모두 건너뜁니다 (.NET 10 SDK 필요).
@@ -33,15 +33,15 @@ CAVE_OVERRIDES = (
 CAVE_SEED = "55"
 
 # 행성에서 고른 히어로 유역에 아래층 동굴이 있는 tiny 시드.
-# 시드 12 의 이 자리에는 아래층 동굴 3,406칸과 강가 샘 8곳이 있습니다(2026-12-23).
+# 시드 21 의 이 자리에는 아래층 동굴 3,532칸과 강가 샘이 있습니다(2026-12-23).
 # C# 테스트 HeroVolumeCentersTests 의 KarstSeed 도 이 시드입니다.
 # 히어로 자리는 석회암이 드러난 대륙 안쪽의 칸 하나로 정해 둡니다(위도, 경도 [°]).
-KARST_SEED = "12"
-KARST_SITE = "hero.site_lat_lon_deg=[4.08, 96.12]"
+KARST_SEED = "21"
+KARST_SITE = "hero.site_lat_lon_deg=[3.77, 176.68]"
 
 # 습곡충상대(지층이 휘고 밀려 겹친 띠)에 놓인 히어로 유역. C# 테스트의 FoldSeed 도 이 자리입니다.
-FOLD_SEED = "2"
-FOLD_SITE = "hero.site_lat_lon_deg=[10.12, 25.03]"
+FOLD_SEED = "10"
+FOLD_SITE = "hero.site_lat_lon_deg=[-42.84, -124.05]"
 
 
 @pytest.fixture(scope="session")

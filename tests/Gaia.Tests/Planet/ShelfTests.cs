@@ -117,6 +117,31 @@ public sealed class ShelfTests
     }
 
     [Fact]
+    public void ThePlainRisesSlowlyNearTheShoreAndFollowsTheShelfWidth()
+    {
+        // 얕은 바다의 폭이 1,000 km(조용한 해안)와 400 km(부딪치는 해안)일 때, 비율 1 이면 평야의 폭도 그만큼입니다.
+        Config cfg = Cfg(("shelf.plain_ratio", 1.0));
+        int[] counts = new int[2];
+        for (int k = 0; k < 2; k++)
+        {
+            (CellGraph g, FieldSet f, _) = Halves(cfg, k == 0 ? double.PositiveInfinity : 0.0);
+            double[] unit = g.Unit();
+            bool[] ocean = Array.ConvertAll(f.Get<byte>("crust_type"), v => v == 0);
+            double[] factor = Shelf.PlainFactor(g, f, ocean, cfg)!;
+            for (int c = 0; c < factor.Length; c++)
+            {
+                double inland = 6.371e6 * Math.Asin(unit[(c * 3) + 2]);
+                Assert.InRange(factor[c], 0.0, 1.0);
+                Assert.True(ocean[c] ? factor[c] == 1.0 : inland < 1.0e6 || factor[c] == 1.0, $"칸 {c}: 안쪽으로 {inland} m, {factor[c]}");
+                Assert.True(ocean[c] || inland > 100_000.0 || factor[c] < 0.15, $"해안 칸 {c}: {factor[c]}");
+                counts[k] += factor[c] < 1.0 ? 1 : 0;
+            }
+        }
+        Assert.InRange(counts[1] / (double)counts[0], 0.25, 0.55); // 400 ÷ 1,000
+        Assert.Null(Shelf.PlainFactor(Halves(cfg, 0.0).Graph, Halves(cfg, 0.0).Fields, [], Cfg(("shelf.plain_ratio", 0.0))));
+    }
+
+    [Fact]
     public void ThePlanetGetsAShallowSeaAtItsOwnSeaLevel()
     {
         // tiny 의 칸은 약 313 km 라 폭을 넓혀 봅니다.

@@ -17,9 +17,10 @@ public sealed class HeroStrataTests
 {
     private static readonly Lazy<PlanetState> Planet = new(() => Pipeline.GeneratePlanet(Tiny(), null));
 
+    // 시드 10 에는 습곡충상대에 놓인 히어로 후보 칸이 있습니다(2026-12-23).
     // 용암층(LavaFieldsTests 가 따로 봄)은 끕니다. 여기서는 그 아래의 지층만 봅니다.
     private static Config Tiny() =>
-        Config.LoadConfig("earth", "tiny", [new KeyValuePair<string, object?>("lava_fields.enabled", false)]);
+        Config.LoadConfig("earth", "tiny", [new("lava_fields.enabled", false), new("planet.seed", 10L)]);
 
     private static FieldSet GeologyInputs(FieldSet f, string upliftField) => new()
     {

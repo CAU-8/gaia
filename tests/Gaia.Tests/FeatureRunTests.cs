@@ -22,13 +22,13 @@ public sealed class FeatureRun
 {
     /// <summary>
     /// tiny 프로필에 덮어쓰는 설정. 기본 tiny 시드 0 히어로 유역에는 석회암 위를 흐르는 작은 강이 없습니다.
-    /// 시드 4 의 이 자리에는 땅속으로 사라지는 개울 27곳, 동굴 방 87곳, 틈 동굴 61곳이 모두 있습니다(2026-12-23).
+    /// 시드 6 의 이 자리에는 땅속으로 사라지는 개울 23곳과 동굴 방, 틈 동굴이 모두 있습니다(2026-12-23).
     /// </summary>
     public static readonly (string Key, object Value)[] Overrides =
     [
-        ("planet.seed", 4L),
+        ("planet.seed", 6L),
         // 석회암이 드러난 대륙 안쪽의 칸 하나(위도, 경도 [°])를 히어로 자리로 정합니다.
-        ("hero.site_lat_lon_deg", new List<object?> { 3.95, -15.19 }),
+        ("hero.site_lat_lon_deg", new List<object?> { 1.64, -151.48 }),
         // 초당 0.02 m³ 넘게 흐르는 칸을 강으로 봅니다(기본 0.3). 석회암 위의 작은 개울이 강이 되어, 그 가운데 일부가 땅속으로 사라집니다.
         ("rivers.min_discharge_m3_per_s", 0.02),
         // 산맥이 솟아 온 기간을 1,500만 년으로 봅니다(기본 3천만 년). 깎인 두께(융기 × 기간)가 약 2.8 km 로 줄어, 히어로 유역에
@@ -43,7 +43,7 @@ public sealed class FeatureRun
 
     public FeatureRun()
     {
-        Cfg = ConfigFor(4L);
+        Cfg = ConfigFor(6L);
         Planet = Pipeline.GeneratePlanet(Cfg, null);
         Hero = Pipeline.GenerateHero(Cfg, Planet, null);
         Volume = new HeroVolume(Hero, Cfg);

@@ -37,8 +37,16 @@ public static class Shelf
     /// </summary>
     public const double IslandWidthShare = 0.28;
 
+    /// <summary>
+    /// 바닷가 평야에서 솟는 속도가 줄어드는 모양: 해안에서는 원래의 PlainFloor 배이고, 안쪽으로 (거리 ÷ 폭)^PlainPower 로 돌아옵니다.
+    /// 지구 해안의 칸 높이(해안에서 첫 칸 56 m, 둘째 칸 164 m)에 맞춘 값입니다. 하한이 없으면 넓은 평야가 통째로 높이 0 m 가 됩니다.
+    /// </summary>
+    public const double PlainPower = 4.0;
+    public const double PlainFloor = 0.01;
+
     private sealed record Settings(
-        double QuietWidthM, double ActiveWidthM, double WidthSpread, double WidthSegmentM, double BreakDepthM, double ReliefM, double ReliefSizeM);
+        double QuietWidthM, double ActiveWidthM, double WidthSpread, double WidthSegmentM, double BreakDepthM, double ReliefM, double ReliefSizeM,
+        double PlainRatio);
 
     private static Settings? Read(Config cfg)
     {
@@ -63,7 +71,8 @@ public static class Shelf
         }
         return new Settings(
             F("quiet_width_m"), F("active_width_m"), F("width_spread", zeroOk: true), F("width_segment_m"), F("break_depth_m"),
-            F("relief_m", zeroOk: true), F("relief_size_m"));
+            F("relief_m", zeroOk: true), F("relief_size_m"),
+            cfg.Sec("shelf").Contains("plain_ratio") ? F("plain_ratio", zeroOk: true) : 0.0);
     }
 
     /// <summary>
@@ -95,15 +104,8 @@ public static class Shelf
         double[] unit = graph.Unit();
         long seed = cfg.I("planet.seed");
         double radius = cfg.F("planet.radius_m");
-        double[] xi = Standard(Noise.Fbm3(unit, Plates.SubSeed(seed, StreamWidth), WidthOctaves, frequency: radius / st.WidthSegmentM));
         double[] hill = Standard(Noise.Fbm3(unit, Plates.SubSeed(seed, StreamRelief), ReliefOctaves, frequency: radius / st.ReliefSizeM));
-        double[] width = new double[n];
-        for (int c = 0; c < n; c++)
-        {
-            double quiet = double.IsFinite(dConv[c]) ? Crust.Smoothstep((dConv[c] / ActiveReachM) - 1.0) : 1.0;
-            width[c] = (st.ActiveWidthM + ((st.QuietWidthM - st.ActiveWidthM) * quiet))
-                * Math.Exp((st.WidthSpread * xi[c]) - (0.5 * st.WidthSpread * st.WidthSpread));
-        }
+        double[] width = WidthM(graph, dConv, st, seed, radius);
         (bool[] edge, double[] half) = Crust.EdgeCells(graph.Nbr, land, graph.Dist);
         (double[] dist, long[] src) = Distance.NearestSource(graph, edge, double.PositiveInfinity);
         double[] inner = InnerRadiusM(graph, land, dist);
@@ -141,6 +143,60 @@ public static class Shelf
             }
         }
         return height;
+    }
+
+    // 해안마다 다른 얕은 바다의 폭 [m]: 판이 부딪치는 해안에서 좁고, 해안을 따라 로그 정규 분포로 달라집니다(평균은 그대로).
+    private static double[] WidthM(CellGraph graph, double[] dConv, Settings st, long seed, double radius)
+    {
+        double[] xi = Standard(Noise.Fbm3(
+            graph.Unit(), Plates.SubSeed(seed, StreamWidth), WidthOctaves, frequency: radius / st.WidthSegmentM));
+        double[] width = new double[graph.NCells];
+        for (int c = 0; c < width.Length; c++)
+        {
+            double quiet = double.IsFinite(dConv[c]) ? Crust.Smoothstep((dConv[c] / ActiveReachM) - 1.0) : 1.0;
+            width[c] = (st.ActiveWidthM + ((st.QuietWidthM - st.ActiveWidthM) * quiet))
+                * Math.Exp((st.WidthSpread * xi[c]) - (0.5 * st.WidthSpread * st.WidthSpread));
+        }
+        return width;
+    }
+
+    /// <summary>
+    /// 바닷가 평야: 육지 칸마다 땅이 솟는 속도에 곱할 값(0~1). 해안에서 0 에 가깝고, 평야의 폭만큼 들어가면 1 입니다.
+    /// 평야의 폭은 그 해안의 얕은 바다 폭 × <c>shelf.plain_ratio</c> 입니다. 끄면 null 입니다.
+    /// </summary>
+    /// <remarks>
+    /// 얕은 바다와 바닷가 평야는 물에 잠겼다 드러나기를 되풀이한 같은 면입니다. 지금 물이 어디까지 차 있는지만 다릅니다.
+    /// 실제 평야가 느리게 솟는 것은 아닙니다. 드러난 지 얼마 되지 않아 골짜기가 아직 깊게 파이지 않았습니다. 다 자란 지형만 구하는
+    /// 솔버로는 젊은 땅을 만들 수 없어, 솟는 속도를 줄여 골짜기가 얕은 땅을 흉내 냅니다.
+    /// 예: 폭이 60 km 인 평야에서 해안으로부터 30 km 들어온 칸은 0.01 + 0.99 × (30 ÷ 60)⁴ ≈ 0.07배로 솟습니다.
+    /// </remarks>
+    public static double[]? PlainFactor(CellGraph graph, FieldSet fields, bool[] isOcean, Config cfg)
+    {
+        Settings? st = Read(cfg);
+        if (st is null || st.PlainRatio == 0.0)
+        {
+            return null;
+        }
+        double[] width = WidthM(graph, fields.GetFloat64("dist_convergent_m"), st, cfg.I("planet.seed"), cfg.F("planet.radius_m"));
+        bool[] land = Array.ConvertAll(isOcean, v => !v);
+        (bool[] edge, double[] half) = Crust.EdgeCells(graph.Nbr, land, graph.Dist);
+        (double[] dist, long[] src) = Distance.NearestSource(graph, edge, double.PositiveInfinity);
+        double[] inner = InnerRadiusM(graph, land, dist);
+        double[] output = new double[graph.NCells];
+        for (int c = 0; c < output.Length; c++)
+        {
+            output[c] = 1.0;
+            if (land[c] && src[c] >= 0)
+            {
+                double y = dist[c] + half[src[c]];
+                double w = Math.Min(st.PlainRatio * width[c], IslandWidthShare * inner[c]);
+                if (y < w)
+                {
+                    output[c] = PlainFloor + ((1.0 - PlainFloor) * Math.Pow(y / w, PlainPower));
+                }
+            }
+        }
+        return output;
     }
 
     /// <summary>얕은 바다 칸을 해수면에 맞춰 낮춘 기준 고도. 땅을 높이지는 않습니다.</summary>

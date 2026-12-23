@@ -215,7 +215,7 @@ public sealed class VolcanicConesTests
         // tiny 의 행성 칸은 한 변이 약 300 km 라 화산을 작고 촘촘하게 두고, 유역은 한 변 25.6 km 로 넓혀 화산이 출구를 덮지 않게 합니다.
         Config cfg = Cfg.WithOverrides(
         [
-            new("volcanoes.tube_density_per_m2", 1.0e-6), new("volcanoes.rift_spacing_m", 3_000.0),
+            new("planet.seed", 1L), new("volcanoes.tube_density_per_m2", 1.0e-6), new("volcanoes.rift_spacing_m", 3_000.0),
             new("volcanoes.cone_volume_m3", 2.0e9), new("profile.hero.size_m", 25_600.0), new("profile.hero.spacing_m", 200.0),
         ]);
         PlanetState planet = Pipeline.GeneratePlanet(cfg, null);
@@ -234,7 +234,7 @@ public sealed class VolcanicConesTests
         double[] rise = hero.Fields.GetFloat64("volcano_rise_m");
         Assert.Contains(rise, v => v > 0.0);
         var vol = new HeroVolume(hero, cfg);
-        Assert.True(vol.LavaTubeM > 0.0, "tiny 시드 0 의 화산 유역에 용암 동굴이 없어 시험이 아무것도 확인하지 않습니다");
+        Assert.True(vol.LavaTubeM > 0.0, "tiny 시드 1 의 화산 유역에 용암 동굴이 없어 시험이 아무것도 확인하지 않습니다");
         var mid = new List<double>();
         var under = new List<double>();
         for (int e = 0; e < vol.CapR.Length; e++)

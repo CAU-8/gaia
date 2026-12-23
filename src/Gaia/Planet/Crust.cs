@@ -93,7 +93,7 @@ public static class Crust
     /// 대륙 지각 마스크 (continent_mask): 점수가 큰 칸부터(같으면 번호순) 면적을 더해 continental_area_fraction 에
     /// 가장 가깝게 자릅니다.
     /// </summary>
-    public static bool[] ContinentMask(CellGraph graph, Config cfg)
+    public static bool[] ContinentMask(CellGraph graph, Config cfg, double[]? penalty = null)
     {
         double frac = cfg.F("plates.continental_area_fraction");
         if (!(0.0 <= frac && frac <= 1.0))
@@ -102,6 +102,10 @@ public static class Crust
         }
         double[] score = ContinentScore(graph, cfg);
         int n = graph.NCells;
+        for (int c = 0; penalty is not null && c < n; c++)
+        {
+            score[c] -= penalty[c];
+        }
         // np.lexsort((arange(n), -score)): −score 오름차순, 같으면 번호순 (NaN 은 뒤)
         int[] order = new int[n];
         for (int i = 0; i < n; i++)
