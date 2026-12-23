@@ -5,6 +5,7 @@ using System.Linq;
 using Gaia.Core;
 using Gaia.Geology;
 using Gaia.Hydro;
+using Gaia.Numerics;
 using Gaia.Planet;
 
 namespace Gaia.Landscape;
@@ -268,6 +269,139 @@ public static class VolcanicCones
             ErodedM3 = sumEroded,
         };
     }
+
+    /// <summary>
+    /// 화산이 골짜기를 막아 생긴 호수를 강이 실어 온 흙으로 메웁니다. zc: 화산까지 얹은 높이 [m], sedimentM3PerYr: 솔버가 구한 흙의 양.
+    /// 흙의 부피 = 그 호수로 드는 가장 큰 흙의 양 × 화산의 나이입니다. 호수보다 많으면 넘치는 자리에서 멀어질수록 FillSlope 안팎으로 높아지는
+    /// 평지로 메우고, 적으면 아래부터 채워 얕은 호수로 남깁니다. 예: 한 해 15만 m³ 가 드는 부피 15 km³ 의 호수는 10만 년이면 다 메워집니다.
+    /// 반환: (메운 높이, 메운 칸).
+    /// </summary>
+    public static (double[] Z, bool[] Filled) FillLakes(CellGraph graph, double[] zc, bool[] isOutlet, ConeResult cones, double[] sedimentM3PerYr, long seed)
+    {
+        int n = graph.NCells;
+        double[] z = (double[])zc.Clone();
+        bool[] filled = new bool[n];
+        double[] level = Depressions.FillDepressions(zc, graph.Nbr, isOutlet);
+        int[] pond = new int[n];
+        var full = new Queue<int>();
+        for (int s = 0; s < n; s++)
+        {
+            if (pond[s] != 0 || !(level[s] > zc[s]))
+            {
+                continue;
+            }
+            var cells = new List<int> { s };
+            pond[s] = 1;
+            double sediment = 0.0;
+            double volume = 0.0;
+            bool dammed = false;
+            for (int k = 0; k < cells.Count; k++)
+            {
+                int c = cells[k];
+                // 화산이 덮은 칸의 값은 묻힌 옛 강의 것이라 세지 않습니다. 그래서 꼭대기의 분화구 호수는 메워지지 않습니다.
+                sediment = cones.Thickness[c] > 0.0 ? sediment : Math.Max(sediment, sedimentM3PerYr[c]);
+                volume += (level[c] - zc[c]) * graph.Area[c];
+                dammed |= cones.Thickness[c] > 0.0;
+                for (int e = c * CellGraph.NSlots; e < (c + 1) * CellGraph.NSlots; e++)
+                {
+                    int m = graph.Nbr[e];
+                    dammed |= m >= 0 && cones.Thickness[m] > 0.0;
+                    if (m >= 0 && pond[m] == 0 && level[m] > zc[m])
+                    {
+                        pond[m] = 1;
+                        cells.Add(m);
+                    }
+                }
+            }
+            double budget = dammed ? sediment * AgeNear(graph, cones, cells[0]) : 0.0;
+            if (budget >= volume && budget > 0.0)
+            {
+                foreach (int c in cells)
+                {
+                    pond[c] = 2;
+                    full.Enqueue(c);
+                }
+                continue;
+            }
+            if (!(budget > 0.0))
+            {
+                continue;
+            }
+            // 흙이 모자라면 낮은 칸부터 같은 높이로 채웁니다.
+            cells.Sort((a, b) => zc[a] != zc[b] ? zc[a].CompareTo(zc[b]) : a.CompareTo(b));
+            double top = zc[cells[0]];
+            double area = 0.0;
+            foreach (int c in cells)
+            {
+                double need = area * (zc[c] - top);
+                if (need >= budget)
+                {
+                    break;
+                }
+                budget -= need;
+                top = zc[c];
+                area += graph.Area[c];
+            }
+            top += budget / area;
+            foreach (int c in cells)
+            {
+                if (zc[c] < top)
+                {
+                    z[c] = top;
+                    filled[c] = true;
+                }
+            }
+        }
+        if (full.Count == 0)
+        {
+            return (z, filled);
+        }
+        (double[] flat, bool[] raised) = Depressions.FillAlluvial(zc, graph.Nbr, graph.Dist, isOutlet, PlainSlope(graph, seed));
+        while (full.TryDequeue(out int c))
+        {
+            z[c] = Math.Max(flat[c], zc[c]);
+            filled[c] = z[c] > zc[c];
+            for (int e = c * CellGraph.NSlots; e < (c + 1) * CellGraph.NSlots; e++)
+            {
+                int m = graph.Nbr[e];
+                if (m >= 0 && pond[m] == 0 && raised[m])
+                {
+                    pond[m] = 2;
+                    full.Enqueue(m);
+                }
+            }
+        }
+        return (z, filled);
+    }
+
+    /// <summary>골짜기를 메운 흙이 넘치는 자리에서 멀어지며 높아지는 경사 [m/m] (가정). 모래와 자갈로 메운 넓은 골짜기의 경사입니다.</summary>
+    public const double FillSlope = 2.0e-3;
+
+    // 메운 평지의 경사 (N,). 경사가 어디나 같으면 강이 격자의 여덟 방향으로 곧게 흐릅니다. 진짜 평지에는 옛 물길과 모래 둔덕이 있어 자리마다
+    // 다르므로, 파장 PlainWaveM 의 노이즈로 약 3분의 1 배에서 3배까지 바꿉니다. 유역의 변 가까이는 더 높여, 강이 변을 따라 흐르지 않게 합니다.
+    private static double[] PlainSlope(CellGraph graph, long seed)
+    {
+        double[] rough = Noise.Fbm3(graph.Pos, (long)(Hashing.Hash3(seed, StreamPlain, 0) >> 33), 3, frequency: 1.0 / PlainWaveM);
+        double half = 0.0;
+        foreach (double v in graph.Pos)
+        {
+            half = Math.Max(half, Math.Abs(v));
+        }
+        double[] slope = new double[graph.NCells];
+        for (int c = 0; c < slope.Length; c++)
+        {
+            double edge = half - Math.Max(Math.Abs(graph.Pos[c * 3]), Math.Abs(graph.Pos[(c * 3) + 1]));
+            slope[c] = FillSlope * Math.Exp(NpMath.Clip(4.0 * rough[c], -1.1, 1.1)) * (1.0 + (4.0 * Math.Max(1.0 - (edge / EdgeMarginM), 0.0)));
+        }
+        return slope;
+    }
+
+    private const double PlainWaveM = 500.0;
+    private const long StreamPlain = 9113;
+
+    // 칸 c 에서 가운데가 가장 가까운 화산의 나이 [yr].
+    private static double AgeNear(CellGraph graph, ConeResult cones, int c) => cones.Placed
+        .MinBy(v => double.Hypot(graph.Pos[c * 3] - v.X, graph.Pos[(c * 3) + 1] - v.Y))!.Volcano.AgeYr;
 
     /// <summary>
     /// 화산 하나가 지금의 땅 z 를 덮는 두께 [m] (N,). 용암은 골짜기를 메우고 높은 봉우리는 남기므로, 두께를 땅에 그대로 더하지 않고

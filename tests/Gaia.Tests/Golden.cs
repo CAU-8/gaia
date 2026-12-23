@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Gaia.Core;
 using Gaia.IO;
@@ -53,6 +54,20 @@ public static class Golden
 {
     private const string Hint = "커밋한 작은 사례는 tests/golden/data 에 있고, 큰 사례는 포팅 때 만든 out/golden 이 있어야 합니다 (GAIA_GOLDEN 으로 위치를 줄 수 있음)";
 
+    /// <summary>
+    /// 기준값을 만든 플랫폼(macOS arm64)인지. 삼각·지수 함수의 마지막 자리는 운영체제의 수학 라이브러리를 따라 달라집니다.
+    /// GAIA_OTHER_PLATFORM=1 을 주면 맥에서도 다른 플랫폼처럼 건너뛰어, Ubuntu CI 에서 무엇이 도는지 미리 볼 수 있습니다.
+    /// </summary>
+    public static bool SamePlatform { get; } =
+        OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+        && Environment.GetEnvironmentVariable("GAIA_OTHER_PLATFORM") != "1";
+
+    // 삼각·지수 함수를 거친 기준값이 든 묶음. 정수 해시, 노이즈, 설정, 파일 형식은 어느 플랫폼에서나 같아야 하므로 여기에 넣지 않습니다.
+    private static readonly HashSet<string> MathLibraryModules = new(StringComparer.Ordinal)
+    {
+        "core/cubesphere", "core/distance", "core/graph", "core/resample", "hydro", "numerics/tanh", "planet",
+    };
+
     private static IEnumerable<string> Roots()
     {
         string? env = Environment.GetEnvironmentVariable("GAIA_GOLDEN");
@@ -67,6 +82,10 @@ public static class Golden
     /// <summary>사례 하나를 읽습니다 (module 예: "core/noise", name 예: "fbm3_test_p").</summary>
     public static GoldenCase Load(string module, string name)
     {
+        if (!SamePlatform && MathLibraryModules.Contains(module))
+        {
+            Assert.Skip($"golden 사례 {module}/{name} 는 macOS arm64 의 수학 라이브러리로 만든 값이라, 마지막 자리가 다른 이 플랫폼에서는 건너뜁니다");
+        }
         foreach (string root in Roots())
         {
             string npz = Path.Combine(root, module, name + ".npz");

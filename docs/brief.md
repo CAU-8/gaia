@@ -185,7 +185,7 @@ Core, IO, Numerics → Planet, Geology, Hydro → Landscape → Subsurface → H
 `tools/download_pilot.py`로 내려받는 실제 지구 원자료(약 4.5 GB, 해시 목록은 `data/manifest.json`)는 두 가지 목적에 쓰입니다.
 
 1. **실제 지구와의 정량 비교 (구현 완료):** `uv run gaia earth-ref`가 7종 원자료(ETOPO 2022, CHELSA 강수, Global Aridity 건조 지수·잠재 증발산, RiverATLAS 하천망, OCTOPUS $^{10}\text{Be}$ 침식률, Copernicus GLO-90 40개 유역, AfriSAR 가봉 열대우림 레이더)를 생성기와 동일한 격자 크기·수식으로 집계해 43 kB 요약 파일(`configs/reference/earth.json`)로 저장합니다. 원자료를 내려받지 않은 팀원도 커밋된 `earth.json`으로 스튜디오 **진짜 지구와 비교** 탭에서 20개 지표를 즉시 비교할 수 있습니다.
-2. **하천·비탈 매개변수 데이터 학습 (계획 단계):** 딥러닝이 아니라 GLO-90, RiverATLAS, OCTOPUS 자료로부터 $\chi_Q$ 분석과 침식률 회귀를 통해 $\theta$, $k_s$, $S_{\text{crit}}$를 역산해 `configs/learned/`에 넣는 보정 작업입니다. 현재 생성기는 논문 기본값과 초기 수동 보정값(`configs/planets/earth.toml`)을 사용합니다.
+2. **하천·비탈 매개변수 데이터 학습 (계획 단계):** 딥러닝이 아니라 GLO-90, RiverATLAS, OCTOPUS 자료로부터 $\chi_Q$ 분석과 침식률 회귀를 통해 $\theta$, $k_s$, $S_{\text{crit}}$를 역산해 `configs/learned/`에 넣는 보정 작업입니다. 현재 생성기는 논문 기본값과 초기 수동 보정값(`configs/planets/earth.toml`)을 사용합니다. 진짜 강 유역 29곳에서 $\theta$와 $k_s$를 재는 첫 스크립트(`analysis/river_fit/`)는 있습니다. 지금 값은 바꾸지 않았습니다.
 
 ---
 
@@ -217,7 +217,7 @@ Core, IO, Numerics → Planet, Geology, Hydro → Landscape → Subsurface → H
 - **히어로 유역의 물길 진동:** 시드에 따라 히어로 칸의 12~55%(시드 0은 32%)가 반복 진동 후 고정 칸으로 묶입니다(`laptop` 시드 10개, 2026-12-23). 고정 칸을 줄이는 차기 해결책은 멀티그리드·앤더슨 가속 도입입니다.
 - **지구보다 좁은 대륙붕과 적은 닫힌 분지:** 대륙붕의 폭은 지구에서 잰 값에 맞췄지만 큰 땅의 해안이 지구의 60~78% 길이라, 수심 200 m 미만 바다가 바다의 3.6~5.0%(지구 약 7%)입니다(laptop 시드 0·3·15, [pipeline.md](pipeline.md) 4.12절). 물이 바다로 못 나가는 땅은 육지의 6.5~13.1%로 지구(약 20%)의 절반쯤입니다(`laptop` 시드 10개, 2026-12-23).
 - **닫힌 근사식 지하수면과 문턱 기반 맨 암반:** 분수령 아래에서 지하수면 단차가 생길 수 있으며(2D 지하수 방정식 미도입), 맨 암반이 경사비 0.9 문턱에서 급격히 전환됩니다. 또한 `n = 2` 설정 대비 선상지 경사비 문턱(`4.0`)이 높아 평면 히어로에서 선상지 개수가 적게 생성됩니다.
-- **매개변수 데이터 학습 미실시:** `configs/learned/`를 채우는 $\theta \cdot k_s \cdot S_{\text{crit}}$ 자동 피팅 스크립트가 아직 없습니다.
+- **매개변수 데이터 학습 미실시:** `configs/learned/`를 채우는 $\theta \cdot k_s \cdot S_{\text{crit}}$ 값을 아직 만들지 않았습니다. 진짜 강 유역 29곳에서 $\theta$와 $k_s$를 재는 첫 스크립트(`analysis/river_fit/`)는 있습니다. 지금 값은 바꾸지 않았습니다.
 
 ---
 

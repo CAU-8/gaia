@@ -18,7 +18,7 @@
 | `earth/etopo.py` 및 노이즈 대조군 | 결과 그림용 ETOPO 읽기는 `src/Gaia.Figures/Etopo.cs`에 구현됨. 실제 지구 데이터 7종과의 동일 격자·동일 수식 비교는 `src/gaia_studio/earthref.py`·`earth.py`(`configs/reference/earth.json`, 스튜디오 **진짜 지구와 비교** 탭)로 구현되었고, 행성 전체 노이즈 대조군은 `src/Gaia/NoiseWorld/`(`gaia noise`)로 구현됨 |
 | `analysis/compare_routing.py` | 별도 스크립트 미작성 (`tests/fixtures/`의 실제 지형 타일은 `gaia compare`의 `quilting` 기법에서 활용 중) |
 | `landscape/steady_state.py`, `deposition.py` | `src/Gaia/Landscape/Solver.cs`에 통합(`CellLaw.Update`가 G-법칙 퇴적 항을 함께 계산) |
-| `analysis/theta_pilot/` | 미구현 (`configs/learned/` 비어 있으며 현재 문헌 기본값 및 수동 보정값 사용) |
+| `analysis/river_fit/` | $\theta$와 $k_s$를 재는 것까지 구현 (`configs/learned/` 비어 있으며 현재 문헌 기본값 및 수동 보정값 사용) |
 | `analysis/hero_finder.py` | 생성기 본체 `src/Gaia/Hero/Finder.cs` (`Finder.FindHero`)로 통합 |
 
 ---

@@ -67,11 +67,12 @@
 | 깎인 두께 (노출 깊이) | `exhumation_m` | 산맥이 솟는 동안 깎여 나간 누적 암석 두께. 값이 클수록 깊은 지하에서 변성된 암석이 지표에 드러남 | 스튜디오 지질 지도 |
 | 기후 (강수·기온·유출) | `precip_m_per_yr`, `temperature_c`, `runoff_m_per_yr` | 위도, 고도, 바람이 바다에서 실어 온 물기로 계산한 연강수량과 연평균 기온, 그리고 강수량에서 증발산량을 빼 실제로 강으로 흘러드는 물의 양(유출) | `Planet/Climate.cs`, 스튜디오 기후 지도 |
 | 건조 지수 | $\text{AI} = P / \text{PET}$ | 연강수량($P$)을 잠재 증발산량($\text{PET}$, 수분이 충분할 때 증발 가능한 최대량)으로 나눈 값. 0.5 미만은 건조·반건조 기후대 | [pipeline.md](pipeline.md) 4.6절 |
-| 바람이 실어 온 물기 | `[moisture]`, `Moisture.Factor` | 바람이 바다 위에서 채우고 땅과 산을 지나며 잃는 물기(0~1). 비에 곱함. 작으면 사막이 됨 | 스튜디오 강수 지도, [pipeline.md](pipeline.md) 4.5절 |
+| 바람이 실어 온 물기 | `[moisture]`, `Moisture.Compute` | 바람이 바다 위에서 채우고 땅과 산을 지나며 잃는 물기(0~1). 비에 곱함. 작으면 사막이 됨. 위도 27.5° 둘레에는 여름비를 더함 | 스튜디오 강수 지도, [pipeline.md](pipeline.md) 4.5절 |
 | 닫힌 분지 | `[inland_basins]`, `InlandBasins` | 강물이 바다에 닿지 못하고 증발해 사라지는 내륙의 땅. 카스피해 둘레와 사하라가 그렇습니다. 지구 육지의 약 5분의 1입니다 | 스튜디오 물길·호수 지도, [pipeline.md](pipeline.md) 7.9절 |
 | 바이옴 | `biome` | 기온과 건조 지수로 분류한 육상 생태계 9종(빙원·툰드라·북방림·온대 활엽수림·초원·관목지·사막·사바나·열대우림)과 바다(`0`) | `Planet/Biomes.cs`, 스튜디오·지구본 '바이옴' 레이어 |
 | 광상 가능성 (원래 광맥·사금) | `prospect_lode`, `prospect_placer` | 섭입대 화산호를 따라 구리·금이 생성될 가능성(`prospect_lode`, 0~1)과, 상류 광맥에서 깎여 나온 금 입자가 하류 완경사 구간에 퇴적될 사금 가능성(`prospect_placer`, 0~1) | 스튜디오 지질 지도, [pipeline.md](pipeline.md) 4.7절 |
 | 해양·해안 환경 필드 | `sea_temp_c`, `sea_ice`, `river_plume`, `wave_exposure`, `seabed`, `coast_kind` | 게임 생태계 배치 등에 활용할 수 있도록 행성 묶음에 계산해 두는 6종의 해양·해안 지표: 해수면 수온(`sea_temp_c`), 해빙 여부(`sea_ice`), 하구 탁수 확산(`river_plume`), 16방향 개방도 기반 파랑 노출도(`wave_exposure`), 해저 퇴적물 종류(`seabed`: 펄·모래·자갈·암반·석회 모래), 해안 지형 종류(`coast_kind`: 모래 해변·자갈 해변·암석 해안·갯벌·백사장) | `Planet/SeaFields.cs`, 스튜디오 '해양' 그룹, [pipeline.md](pipeline.md) 4.8절 |
+| 해안의 모양 | `[coast]`, `CoastForms`, `coast_form` | 해안 칸이 절벽, 낮은 해안, 물에 잠긴 골짜기, 피오르, 삼각주 가운데 무엇인지 적은 값. 피오르는 빙하가 판 골짜기에 바닷물이 들어찬 만이고, 삼각주는 강이 실어 온 흙이 어귀에 쌓인 땅 | 스튜디오 '해안의 모양' 지도, [pipeline.md](pipeline.md) 4.8절 |
 
 ---
 
@@ -129,6 +130,8 @@
 | 큰 방 | `CaveRoom`, `[cave_shape]` | 통로가 만나거나 파쇄대가 엇갈리는 자리에서 천장이 무너져 넓어진 곳. 폭 12~120 m | `caves.glb`, [pipeline.md](pipeline.md) 8.8절 |
 | 싱크홀, 수직굴, 샘, 동굴 입구 | `Sinks`, `SegIsShaft`, `BankSprings`, `cave_entrance`, `WalkInCells` | 지표수가 땅속으로 유입되는 구멍(싱크홀)과 동굴 층까지 수직으로 내려가는 굴(수직굴), 그리고 지하수가 골짜기 벽이나 강가로 빠져나오는 출구(샘·동굴 입구) | `Subsurface/CaveNetwork.cs`, Godot `T` 키 |
 | 돌리네 (꺼진 땅) | `HeroVolume.DolineDepthAt` | 완만한 경사(약 12° 이하)에 놓인 싱크홀 주변 지표가 반지름 15~60 m의 그릇 모양으로 오목하게 내려앉은 카르스트 지형 | `Volume/Sample.cs`, Godot 회랑 지표 |
+| 흩어진 꺼진 땅 | `DolineField`, `caves.doline_field_per_km2` | 물이 모이는 구멍이 없어도 완만한 석회암에 빗물이 스며 생긴 그릇 모양의 자리. 지름 평균 약 83 m | Godot 회랑 지표, [pipeline.md](pipeline.md) 10장 |
+| 빙하가 쌓은 둑 (빙퇴석) | `[moraines]`, `Moraines` | 빙하가 싣고 온 바위 부스러기를 녹는 자리에 내려놓아 생긴 긴 둑. 골짜기를 활 모양으로 가로지르거나 벽을 따라감 | 히어로 유역 고도 지도, [pipeline.md](pipeline.md) 7.10절 |
 | 동굴 통로망과 동굴 호수 | `CaveNetwork`, `Caves.SolubleFloor` | 유입량이 큰 싱크홀부터 샘까지 합류하며 굵어지는 나뭇가지 모양의 3D 동굴 통로망. 아래층 통로는 기울어진 층리면을 따라 지하수면 아래로 오르내리며(용해성 암석 바닥 `SolubleFloor` 위까지만 하강), 물이 깊게 고인 구간에 동굴 호수를 형성 | `Subsurface/CaveNetwork.cs`, `caves.glb` |
 
 ---

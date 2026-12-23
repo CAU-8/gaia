@@ -1,3 +1,4 @@
+using System.Linq;
 using Gaia.Volume;
 using Xunit;
 
@@ -59,5 +60,44 @@ public sealed class DolineTests
             prev = now;
         }
         Assert.True(HeroVolume.DolineProfile(depth, radius, 19.0) < 0.1);
+    }
+
+    private static readonly DolineFieldSettings Field = new(
+        DensityPerKm2: 30.0, MeanAreaM2: 5_450.0, AreaSpread: 1.2, DepthRatio: 0.10, DepthRatioSpread: 0.04, MaxSlope: 0.21);
+
+    /// <summary>꺼진 땅은 완만하고 비가 오고 지하수면이 깊은 석회암 땅에만 많습니다.</summary>
+    [Fact]
+    public void FieldDolinesNeedGentleWetGroundAboveADeepWaterTable()
+    {
+        Assert.Equal(30.0, DolineField.DensityPerKm2(0.05, 1.0, 80.0, Field));
+        Assert.Equal(15.0, DolineField.DensityPerKm2(0.14, 1.0, 80.0, Field), 9);
+        Assert.Equal(0.0, DolineField.DensityPerKm2(0.25, 1.0, 80.0, Field));
+        Assert.Equal(0.0, DolineField.DensityPerKm2(0.05, 1.0, 8.0, Field));
+        Assert.InRange(DolineField.DensityPerKm2(0.05, 0.1, 80.0, Field), 4.0, 5.0);
+    }
+
+    /// <summary>10 km × 10 km 의 완만한 석회암 땅에 1 km² 에 30개쯤 놓이고, 녹지 않는 땅에는 없습니다. 깊이는 둘 수 있는 깊이의 절반을 넘지 않습니다.</summary>
+    [Fact]
+    public void FieldDolinesFillTheLimestoneAndNothingElse()
+    {
+        const int side = 400;
+        const double dx = 25.0;
+        int n = side * side;
+        bool[] soluble = [.. Enumerable.Range(0, n).Select(c => c % side < side / 2)];
+        double[] runoff = [.. Enumerable.Repeat(1.0, n)];
+        double[] vadose = [.. Enumerable.Repeat(60.0, n)];
+        double[] room = [.. Enumerable.Repeat(12.0, n)];
+        DolineField f = DolineField.Build(side, side, dx, 0.0, 0.0, soluble, (_, _, _) => 0.03, runoff, vadose, room, Field, seed: 3);
+        Assert.InRange(f.Count / 50.0, 26.0, 34.0);
+        for (int k = 0; k < f.Count; k++)
+        {
+            (double x, double y, double r, double d) = f[k];
+            Assert.True(x < side * dx / 2.0);
+            Assert.InRange(r, HeroVolume.DolineRadiusMinM, DolineField.RadiusMaxM);
+            Assert.InRange(d, 0.0, 6.0);
+            Assert.True(f.DepthAt(x, y) >= d - 1.0e-9);
+        }
+        Assert.Equal(0.0, f.DepthAt(side * dx * 0.9, -100.0));
+        Assert.Equal(0.0, f.DepthAt(-1.0, 1.0));
     }
 }

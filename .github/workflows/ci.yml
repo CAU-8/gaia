@@ -1,7 +1,7 @@
 # 저장소 점검 (CI). main 에 올리거나 PR 을 열면 돕니다.
 #
 #   lint    ruff 린트와 서식 검사 (Ubuntu)
-#   csharp  C# 빌드(Gaia.slnx: 생성기·콘솔·결과 그림·엔진·대조 시험), 대조 시험, dotnet format (macOS 15)
+#   csharp  C# 빌드(Gaia.slnx: 생성기·콘솔·결과 그림·엔진·테스트), 테스트, dotnet format (Ubuntu, macOS 15)
 #   test    파이썬 테스트 전부(C# 콘솔 결과 검사·스튜디오, slow 표시 포함)와 설치 스크립트 점검 모드
 #           (Ubuntu, Windows, macOS 15)
 #   engine  Godot 4.7.2 .NET 판을 받아 엔진 연기 시험(tests/test_engine.py) (Ubuntu)
@@ -62,10 +62,15 @@ jobs:
             || { echo "::error file=scripts/setup.ps1::UTF-8 BOM 이 없습니다"; exit 1; }
 
   csharp:
-    name: C# 빌드·대조 시험
-    # golden 자료는 macOS arm64 의 Python 이 만든 비트 단위 기준값입니다(초월 함수가 libm 을 따름).
-    # 그래서 대조 시험은 같은 플랫폼에서 돌립니다. 큰 사례(out/golden)는 커밋하지 않아 건너뜁니다.
-    runs-on: macos-15
+    name: C# 빌드·테스트 (${{ matrix.os }})
+    # golden 자료와 출력 지문은 macOS arm64 에서 만든 비트 단위 기준값입니다(삼각·지수 함수의 마지막 자리가 운영체제를 따름).
+    # 그래서 그 값과 견주는 테스트는 macOS 에서만 돌고, 나머지는 Ubuntu 에서도 돕니다. macOS 러너를 배정받지 못한 날에도
+    # C# 이 맞는지 볼 수 있게 둘로 나눴습니다. 큰 사례(out/golden)는 커밋하지 않아 건너뜁니다.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

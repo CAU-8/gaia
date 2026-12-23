@@ -24,6 +24,9 @@ public sealed class GlacialResult
     /// <summary>얼음이 덮였던 땅: 0 없음, 1 빙하기에만, 2 지금도 눈이 남는 땅. 골짜기를 따라 내려온 얼음도 1 입니다.</summary>
     public required byte[] Ice { get; init; }
 
+    /// <summary>빙하가 쌓은 둑의 두께 [m] (<see cref="Moraines"/>). 둑이 없으면 빈 배열.</summary>
+    public double[] Till { get; init; } = [];
+
     public required OrderedDictionary<string, object?> Diag { get; init; }
 }
 
@@ -32,7 +35,7 @@ public sealed class GlacialResult
 /// </summary>
 /// <remarks>
 /// 왜 필요한가: 산의 호수는 거의 모두 빙하가 판 자리에 있습니다. 강만으로 깎은 산에는 물이 고일 자리가 없습니다.
-/// 하는 일은 네 가지입니다.
+/// 하는 일은 다섯 가지입니다.
 /// 1. 빙하기의 기온에서 칸마다 눈이 남는 높이(설선)를 구하고, 설선 위에 쌓인 얼음을 솔버의 물길을 따라 아래로 모읍니다.
 ///    설선 아래에서는 녹는 만큼 줄어, 얼음이 없어지는 자리가 빙하의 끝입니다 (Hergarten 2021 의 방법).
 /// 2. 얼음이 지난 물길의 바닥을 깎고 골짜기를 U 자로 넓힙니다. 폭과 깊이는 아이다호에서 빙하 골짜기와 강 골짜기를 잰 식의
@@ -40,7 +43,8 @@ public sealed class GlacialResult
 /// 3. 빙하의 머리마다 둥근 우묵한 자리를 팝니다. 크기는 10,362곳의 평균 길이 744 m 를 따릅니다
 ///    (Barr &amp; Spagnolo 2015).
 /// 4. 얼음이 물러난 뒤 강이 실어 온 흙으로 웅덩이를 메웁니다. 다 메우지 못한 웅덩이가 호수가 됩니다.
-/// 땅을 낮추기만 하므로 산이 높아지지 않습니다. 얼음이 막거나 빙하가 쌓은 둑(빙퇴석)은 만들지 않습니다.
+/// 5. 빙하가 내려놓은 부스러기로 끝과 옆에 둑을 쌓습니다 (<see cref="Moraines"/>). 앞의 네 가지는 땅을 낮추기만 합니다.
+/// 얼음이 강을 막아 생기는 호수는 만들지 않습니다.
 /// </remarks>
 public static class GlacialValleys
 {
@@ -173,6 +177,8 @@ public static class GlacialValleys
             ["n_carved_cells"] = 0L,
             ["removed_m3"] = 0.0,
             ["snowline_m"] = null,
+            ["n_glacier_ends"] = 0L,
+            ["moraine_m3"] = 0.0,
         };
         GlacialSettings? st = Settings(cfg);
         if (st is null || graph.Kind != "flat")
@@ -243,11 +249,29 @@ public static class GlacialValleys
             }
             removed += (z[c] - zNew[c]) * graph.Area[c];
         }
+        double[] till = [];
+        if (MoraineSettings.FromConfig(cfg) is MoraineSettings ms)
+        {
+            till = Moraines.Build(
+                graph, zNew, rcv, order, flux, trunk, snowline, result.DrainageArea, isOutlet, st, ms, cfg.I("planet.seed"), out int nEnds);
+            double built = 0.0;
+            for (int c = 0; c < n; c++)
+            {
+                if (till[c] > 0.0)
+                {
+                    zNew[c] += till[c];
+                    carved[c] = true;
+                    built += till[c] * graph.Area[c];
+                }
+            }
+            diag["n_glacier_ends"] = (long)nEnds;
+            diag["moraine_m3"] = built;
+        }
         diag["n_ice_cells"] = nIce;
         diag["n_cirques"] = nCirques;
         diag["n_carved_cells"] = carved.LongCount(b => b);
         diag["removed_m3"] = removed;
-        return new GlacialResult { Z = zNew, Carved = carved, Ice = ice, Diag = diag };
+        return new GlacialResult { Z = zNew, Carved = carved, Ice = ice, Till = till, Diag = diag };
     }
 
     // 빙하 아래 물길 바닥의 높이 [m]. 얼음의 양에 맞춰 깎고, 노이즈가 큰 자리는 HollowDepthM 까지 더 깎아 웅덩이를 만듭니다.
@@ -361,6 +385,16 @@ public static class GlacialValleys
         double turn = half * NpMath.Power(MaxWallSlope / (WallSlope * WallPower), 1.0 / (WallPower - 1.0));
         double u = Math.Min(d, turn);
         return (WallSlope * half * NpMath.Power(u / half, WallPower)) + (MaxWallSlope * Math.Max(d - turn, 0.0));
+    }
+
+    /// <summary>벽이 바닥보다 rise [m] 높아지는 자리까지의 거리 [m]. <see cref="TroughWall"/> 을 거꾸로 푼 값입니다.</summary>
+    public static double TroughReachAt(double rise, double half)
+    {
+        double turn = half * NpMath.Power(MaxWallSlope / (WallSlope * WallPower), 1.0 / (WallPower - 1.0));
+        double atTurn = WallSlope * half * NpMath.Power(turn / half, WallPower);
+        return rise <= atTurn
+            ? half * NpMath.Power(Math.Max(rise, 0.0) / (WallSlope * half), 1.0 / WallPower)
+            : turn + ((rise - atTurn) / MaxWallSlope);
     }
 
     /// <summary>

@@ -16,10 +16,10 @@ public sealed class HeroVolumeCentersTests
 {
     /// <summary>
     /// 강가 샘을 보는 tiny 시드. 강가 샘은 동굴 통로가 강둑으로 열리는 구멍입니다. 동굴은 지하수면 높이에 석회암처럼 물에 녹는
-    /// 암석이 있는 히어로 유역에만 생깁니다. 시드 0~70 가운데 열 개뿐이고, 시드 20 의 아래층 동굴이 3,297칸으로 가장
-    /// 넓습니다 (2026-12-23). 파이썬 시험의 karst_hero(tests/conftest.py 의 KARST_SEED)와 같은 시드입니다.
+    /// 암석이 있는 히어로 유역에만 생깁니다. 시드 12 의 이 자리에는 아래층 동굴 3,406칸과 강가 샘 8곳이
+    /// 있습니다 (2026-12-23). 파이썬 시험의 karst_hero(tests/conftest.py 의 KARST_SEED)와 같은 시드입니다.
     /// </summary>
-    private const long KarstSeed = 20;
+    private const long KarstSeed = 12;
 
     /// <summary>지층이 습곡(물결처럼 휜 지층)으로 기울고, 가파른 땅에 지하수면이 얕은 칸이 있는 tiny 시드.</summary>
     private const long FoldSeed = 2;
@@ -27,7 +27,7 @@ public sealed class HeroVolumeCentersTests
     private static readonly Lazy<(HeroState Hero, Config Cfg)> Tiny = new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", FoldSeed), new("hero.site_lat_lon_deg", new List<object?> { 10.12, 25.03 })])));
 
     private static readonly Lazy<(HeroState Hero, Config Cfg)> Karst =
-        new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", KarstSeed), new("hero.site_lat_lon_deg", new List<object?> { 11.67, 13.30 })])));
+        new(() => Generate(Config.LoadConfig("earth", "tiny", [new("planet.seed", KarstSeed), new("hero.site_lat_lon_deg", new List<object?> { 4.08, 96.12 })])));
 
     private static (HeroState Hero, Config Cfg) Generate(Config cfg)
     {
@@ -71,6 +71,25 @@ public sealed class HeroVolumeCentersTests
             Assert.True(vol.ZGwLowerMap[c] <= vol.ZGwMap[c], $"칸 {c}: 아래 {vol.ZGwLowerMap[c]} > 맨 위 {vol.ZGwMap[c]}");
         }
         Assert.True(nodeAbove > 0, "이 히어로에는 대표점의 지하수면이 칸 중심 지표 위에 있는 칸이 없어 시험이 아무것도 확인하지 않습니다");
+    }
+
+    /// <summary>회랑 둘레의 땅(Surroundings)은 물이 있는 칸에서만 바닥을 낮추고, 수면은 늘 바닥보다 높습니다.</summary>
+    [Fact]
+    public void SurroundingsLowerOnlyTheCellsUnderWater()
+    {
+        HeroVolume vol = new(Karst.Value.Hero, Karst.Value.Cfg);
+        (double[] ground, double[] water) = vol.Surroundings();
+        for (int c = 0; c < ground.Length; c++)
+        {
+            if (double.IsFinite(water[c]))
+            {
+                Assert.True(water[c] > ground[c] && ground[c] <= vol.Z[c], $"칸 {c}: 수면 {water[c]}, 바닥 {ground[c]}, 지표 {vol.Z[c]}");
+            }
+            else
+            {
+                Assert.Equal(vol.Z[c], ground[c]);
+            }
+        }
     }
 
     [Fact]

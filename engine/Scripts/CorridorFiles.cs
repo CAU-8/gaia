@@ -99,6 +99,11 @@ public sealed class CorridorFiles
 
     public MeshArrays? WaterMesh { get; private set; }
 
+    /// <summary>회랑 밖 넓은 강과 호수의 수면 (히어로 칸 간격)과 그 면. 회랑 안쪽 칸은 만들지 않습니다.</summary>
+    public HeightmapLoader? SurroundWater { get; private set; }
+
+    public MeshArrays? SurroundWaterMesh { get; private set; }
+
     public HeightmapLoader? WaterTable { get; private set; }
 
     public HeightmapLoader? WaterTableLower { get; private set; }
@@ -214,6 +219,15 @@ public sealed class CorridorFiles
         if (Water is not null)
         {
             WaterMesh = BakedLayers.WetQuadArrays(Water);
+        }
+        // 회랑 밖 넓은 강과 호수의 수면입니다. 이 파일이 생기기 전에 구운 회랑과 노이즈 비교본에는 없으므로 조용히 넘어갑니다.
+        if (HeightmapLoader.Exists(Dir.PathJoin("surround_water25")))
+        {
+            SurroundWater = ReadOptional("surround_water25", "주변 강과 호수의 수면");
+            if (SurroundWater is not null)
+            {
+                SurroundWaterMesh = BakedLayers.WetQuadArrays(SurroundWater, CorridorRect);
+            }
         }
         WaterTable = ReadOptional("water_table", "지하수면");
         WaterTableLower = ReadOptional("water_table_lower", "아래 지하수면");

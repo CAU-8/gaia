@@ -11,7 +11,7 @@ namespace Gaia.Tests.Planet;
 /// </summary>
 public sealed class PlanetFunctionTests
 {
-    private static readonly GoldenCase G = Golden.Load("planet", "functions");
+    private static GoldenCase G => Golden.Load("planet", "functions");
 
     private static Config Cfg() => PlanetGolden.Cfg(G);
 

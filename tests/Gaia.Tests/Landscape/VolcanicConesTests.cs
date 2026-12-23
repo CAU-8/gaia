@@ -4,6 +4,7 @@ using System.Linq;
 using Gaia.Core;
 using Gaia.Geology;
 using Gaia.Hero;
+using Gaia.Hydro;
 using Gaia.Landscape;
 using Gaia.Planet;
 using Gaia.Volume;
@@ -82,6 +83,57 @@ public sealed class VolcanicConesTests
             }
         }
         Assert.True(nPairs > 1000);
+    }
+
+    /// <summary>골짜기를 막은 화산 뒤의 호수를 흙으로 메웁니다. 화산 꼭대기의 웅덩이와 화산에서 먼 웅덩이는 그대로 둡니다.</summary>
+    [Fact]
+    public void SedimentFillsOnlyTheLakeBehindTheVolcano()
+    {
+        CellGraph g = Graph.FlatGraph(N, N, Dx, 0.0, 0, (-0.5 * N * Dx, 0.5 * N * Dx));
+        int n = g.NCells;
+        // 왼쪽(x 가 작은 쪽)으로 흐르는 골짜기. 양옆은 골짜기에서 멀수록 높습니다.
+        double[] z = Enumerable.Range(0, n).Select(c => (0.01 * g.Pos[c * 3]) + (0.2 * Math.Abs(g.Pos[(c * 3) + 1]))).ToArray();
+        bool[] outlet = Enumerable.Range(0, n).Select(c => c % N == 0).ToArray();
+        double[] thick = new double[n];
+        double[] flux = new double[n];
+        for (int c = 0; c < n; c++)
+        {
+            double r = double.Hypot(g.Pos[c * 3], g.Pos[(c * 3) + 1]);
+            thick[c] = r < 1_000.0 ? 100.0 - (r < 150.0 ? 30.0 : 0.0) : 0.0;
+            flux[c] = Math.Abs(g.Pos[(c * 3) + 1]) < 100.0 ? 1.0e6 : 0.0;
+        }
+        double[] zc = z.Select((v, c) => v + thick[c]).ToArray();
+        int far = (150 * N) + 150;
+        zc[far] -= 40.0;
+        ConeResult Cones(double age) => new()
+        {
+            Z = zc,
+            Thickness = thick,
+            Base = z,
+            Placed = [new SiteVolcano(Make(age), 0.0, 0.0)],
+            Tubes = [],
+            NSkipped = 0,
+            BuiltM3 = 0.0,
+            ErodedM3 = 0.0,
+        };
+        double[] Depth(double[] ground) => Depressions.FillDepressions(ground, g.Nbr, outlet).Select((v, c) => v - ground[c]).ToArray();
+        double[] before = Depth(zc);
+        int behind = (N / 2 * N) + (N / 2) + 30;
+        int crater = (N / 2 * N) + (N / 2);
+        Assert.True(before[behind] > 5.0 && before[crater] > 5.0 && before[far] > 5.0, "막힌 호수, 분화구, 먼 웅덩이가 모두 있어야 합니다");
+
+        (double[] old, bool[] filled) = VolcanicCones.FillLakes(g, zc, outlet, Cones(3.0e5), flux, 0);
+        double[] after = Depth(old);
+        Assert.Equal(0.0, after[behind], 9);
+        Assert.True(filled[behind]);
+        Assert.Equal(before[crater], after[crater], 9);
+        Assert.Equal(before[far], after[far], 9);
+
+        // 어린 화산 뒤에는 흙이 아직 적어 호수가 얕아지기만 합니다. 쌓인 흙의 부피는 흙의 양 × 나이입니다.
+        (double[] young, _) = VolcanicCones.FillLakes(g, zc, outlet, Cones(10.0), flux, 0);
+        double[] shallow = Depth(young);
+        Assert.InRange(shallow[behind], 1.0, before[behind]);
+        Assert.Equal(1.0e7, young.Select((v, c) => (v - zc[c]) * g.Area[c]).Sum(), 0);
     }
 
     [Fact]

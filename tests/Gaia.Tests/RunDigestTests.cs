@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Gaia.Core;
@@ -42,7 +41,7 @@ public sealed class RunDigestTests
     public void TinyRunOutputMatchesCommittedDigest()
     {
         // 초월 함수(exp, log, pow)가 운영체제의 수학 라이브러리를 따라 마지막 자리가 달라지므로, 지문은 한 플랫폼에서만 맞습니다.
-        if (!OperatingSystem.IsMacOS() || RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+        if (!Golden.SamePlatform)
         {
             Assert.Skip("출력 지문은 macOS arm64 에서 만든 값이라 다른 플랫폼에서는 건너뜁니다 (golden 대조 시험과 같은 까닭)");
         }

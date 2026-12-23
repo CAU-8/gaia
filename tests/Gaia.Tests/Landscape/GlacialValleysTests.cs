@@ -69,7 +69,7 @@ public sealed class GlacialValleysTests
     {
         (CellGraph g, SolverResult r, bool[] outlet) = Mountain.Value;
         // 작은 산이라 얼음이 물러난 지 1만 년이면 흙이 웅덩이를 다 메웁니다. 1천 년으로 줄여 호수가 남은 모습을 봅니다.
-        Config young = Cfg(("lakes.hollow_age_yr", 1_000.0));
+        Config young = Cfg(("lakes.hollow_age_yr", 1_000.0), ("moraines.enabled", false));
         GlacialResult v = Apply(young, 10.0);
         Assert.True((long)v.Diag["n_ice_cells"]! > 1_000);
         Assert.True((long)v.Diag["n_cirques"]! >= 3);
@@ -122,6 +122,46 @@ public sealed class GlacialValleysTests
         }
         // 뒷벽의 경사 1.4 에 타원의 짧은 쪽과 노이즈가 더해져 2 를 조금 넘을 수 있습니다.
         Assert.True(after < 2.2, $"가장 가파른 경사가 {before} 에서 {after} 로 늘었습니다");
+    }
+
+    /// <summary>얼음 두께는 끝에서 1 km 위에서 약 149 m 이고, 둑의 단면은 얼음 쪽이 바깥쪽보다 가파릅니다.</summary>
+    [Fact]
+    public void MoraineShapeFollowsTheIceEdge()
+    {
+        Assert.InRange(Moraines.IceThickness(1_000.0), 148.0, 150.0);
+        Assert.Equal(20.0, Moraines.Profile(0.0, 20.0));
+        Assert.Equal(20.0 - 7.5, Moraines.Profile(-10.0, 20.0), 9);
+        Assert.Equal(20.0 - 6.2, Moraines.Profile(10.0, 20.0), 9);
+        Assert.Equal(0.0, Moraines.Profile(50.0, 20.0));
+        foreach (double rise in new[] { 5.0, 100.0, 900.0 })
+        {
+            Assert.Equal(rise, GlacialValleys.TroughWall(GlacialValleys.TroughReachAt(rise, 800.0), 800.0), 6);
+        }
+    }
+
+    /// <summary>빙하가 끝나는 골짜기에 둑이 쌓이고, 물이 모이는 칸은 비어 있습니다. 설선보다 높은 땅에는 둑이 없습니다.</summary>
+    [Fact]
+    public void MorainesPileUpWhereTheIceEndsAndLeaveTheRiverOpen()
+    {
+        (_, SolverResult r, bool[] outlet) = Mountain.Value;
+        GlacialResult v = Apply(Cfg(), 10.8);
+        GlacialResult bare = Apply(Cfg(("moraines.enabled", false)), 10.8);
+        Assert.True((long)v.Diag["n_glacier_ends"]! > 0, "빙하의 끝이 없습니다");
+        double snowline = (double)v.Diag["snowline_m"]!;
+        int cells = 0;
+        for (int c = 0; c < v.Z.Length; c++)
+        {
+            Assert.Equal(bare.Z[c] + v.Till[c], v.Z[c], 9);
+            Assert.InRange(v.Till[c], 0.0, 65.0);
+            if (v.Till[c] > 0.0)
+            {
+                cells++;
+                Assert.True(bare.Z[c] < snowline && !outlet[c] && r.DrainageArea[c] < 2.5e5, $"둑 칸 {c}: 높이 {bare.Z[c]:F0} m, 설선 {snowline:F0} m, 넓이 {r.DrainageArea[c]:F0} m²");
+            }
+        }
+        Assert.True(cells > 20, $"둑 칸 {cells}개");
+        Assert.Equal(v.Z, Apply(Cfg(), 10.8).Z);
+        Assert.Throws<ArgumentException>(() => MoraineSettings.FromConfig(Cfg(("moraines.stages", 0L))));
     }
 
     [Fact]
