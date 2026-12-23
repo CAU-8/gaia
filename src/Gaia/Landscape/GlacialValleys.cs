@@ -40,8 +40,8 @@ public sealed class GlacialResult
 ///    설선 아래에서는 녹는 만큼 줄어, 얼음이 없어지는 자리가 빙하의 끝입니다 (Hergarten 2021 의 방법).
 /// 2. 얼음이 지난 물길의 바닥을 깎고 골짜기를 U 자로 넓힙니다. 폭과 깊이는 아이다호에서 빙하 골짜기와 강 골짜기를 잰 식의
 ///    차이로 정합니다 (Amerson 외 2008).
-/// 3. 빙하의 머리마다 둥근 우묵한 자리를 팝니다. 크기는 10,362곳의 평균 길이 744 m 를 따릅니다
-///    (Barr &amp; Spagnolo 2015).
+/// 3. 뒤에 높은 비탈이 있는 빙하의 머리에 둥근 우묵한 자리를 팝니다. 크기는 10,362곳의 평균 길이 744 m 를 따릅니다
+///    (Barr &amp; Spagnolo 2015). 골짜기까지 통째로 얼음판에 묻힌 유역에는 파지 않습니다.
 /// 4. 얼음이 물러난 뒤 강이 실어 온 흙으로 웅덩이를 메웁니다. 다 메우지 못한 웅덩이가 호수가 됩니다.
 /// 5. 빙하가 내려놓은 부스러기로 끝과 옆에 둑을 쌓습니다 (<see cref="Moraines"/>). 앞의 네 가지는 땅을 낮추기만 합니다.
 /// 얼음이 강을 막아 생기는 호수는 만들지 않습니다.
@@ -89,6 +89,19 @@ public static class GlacialValleys
     // 우묵한 자리가 생기는 높이: 설선에서 이만큼 아래부터 이만큼 위까지 [m] (가정). 얼음이 해마다 쌓이고 녹는 높이 가까이에서 파입니다.
     private const double CirqueBelowM = 100.0;
     private const double CirqueAboveM = 500.0;
+
+    // 골짜기 머리의 뒤로 권곡 하나의 길이 안에서 땅이 이만큼은 높아야 팝니다 [m]. 지구 권곡의 높이는 흔히 150 ~ 600 m 입니다 (Barr & Spagnolo 2015).
+    private const double CirqueMinRiseM = 150.0;
+
+    // 길이의 흩어짐 (로그 표준편차). 잰 평균 744 m 와 가운데값 625 m 의 비에서 나옵니다: sqrt(2 ln(744 ÷ 625)) ≈ 0.59.
+    private const double CirqueSpread = 0.59;
+
+    // 바닥을 울퉁불퉁하게 하는 노이즈의 간격 [m] (가정). 호숫가가 매끈한 원이 되지 않습니다.
+    private const double CirqueBedWaveM = 260.0;
+
+    // 파인 넓이가 바닥 넓이의 이 배는 되어야 권곡으로 칩니다 (가정).
+    private const double MinCutFloors = 2.5;
+
     private const double HollowWaveM = 2_500.0;
     private const double OutletTaperM = 2_000.0;
 
@@ -230,7 +243,7 @@ public static class GlacialValleys
         double[] zNew = (double[])z.Clone();
         double[] bed = Bed(graph, z, rcv, order, flux, trunk, isOutlet, st, cfg);
         int[] foot = CarveTroughs(graph, z, zNew, bed, rcv, order, flux, trunk, isOutlet, st);
-        long nCirques = CarveCirques(graph, z, zNew, rcv, order, flux, trunk, foot, isOutlet, snowline, st, cfg);
+        long nCirques = CarveCirques(graph, z, zNew, rcv, order, trunk, foot, isOutlet, snowline, latRad, st, cfg);
         FillWithSediment(graph, z, zNew, trunk, isOutlet, result, st);
         double removed = 0.0;
         for (int c = 0; c < n; c++)
@@ -413,11 +426,27 @@ public static class GlacialValleys
         return t < bend ? HeadwallSlope * t * t / (2.0 * bend) : HeadwallSlope * (t - (0.5 * bend));
     }
 
+    /// <summary>
+    /// 우묵한 자리의 길이 [m]. 평균이 meanM 인 로그정규분포입니다: 짧은 것이 많고 아주 긴 것이 드물게 있습니다.
+    /// u1, u2 는 0 ~ 1 의 해시 값이고, 길이는 평균의 0.55 ~ 2배(약 410 ~ 1,490 m)로 자릅니다. 예: u1 = 1 이면 가운데값 744 × exp(−0.174) ≈ 625 m 입니다.
+    /// </summary>
+    public static double CirqueLength(double meanM, double u1, double u2)
+    {
+        double normal = Math.Sqrt(-2.0 * Math.Log(Math.Max(u1, 1.0e-12))) * Math.Cos(2.0 * Math.PI * u2);
+        return meanM * NpMath.Clip(Math.Exp((CirqueSpread * normal) - (0.5 * CirqueSpread * CirqueSpread)), 0.55, 2.0);
+    }
+
+    /// <summary>
+    /// 골짜기 머리를 권곡으로 팔 확률. poleward: 비탈이 보는 방향과 극 방향 사이 각의 코사인. 극 쪽이면 1, 반대쪽이면 0 입니다.
+    /// 이러면 권곡의 약 82%가 극 쪽 절반을 봅니다. 지구의 산지에서 잰 쏠림(벡터 세기 45 ~ 65%)으로 셈하면 79 ~ 87% 입니다.
+    /// </summary>
+    public static double PolewardChance(double poleward) => 0.5 + (0.5 * poleward);
+
     // 빙하의 머리(위로 이어지는 골짜기 빙하가 없는 자리)마다 둥근 우묵한 자리를 팝니다. 반환: 판 수.
     // 머리 칸은 물이 넘쳐 나가는 턱이 되고, 우묵한 자리의 가운데는 거기서 비탈 위쪽에 놓입니다.
     private static long CarveCirques(
-        CellGraph graph, double[] z, double[] zNew, long[] rcv, long[] order, double[] flux, bool[] trunk, int[] foot, bool[] isOutlet,
-        double[] snowline, GlacialSettings st, Config cfg)
+        CellGraph graph, double[] z, double[] zNew, long[] rcv, long[] order, bool[] trunk, int[] foot, bool[] isOutlet,
+        double[] snowline, double latRad, GlacialSettings st, Config cfg)
     {
         if (!(st.CirqueLengthM > 0.0))
         {
@@ -427,8 +456,12 @@ public static class GlacialValleys
         int nx = (int)graph.Shape[1];
         int ny = (int)graph.Shape[0];
         bool[] fed = new bool[n];
-        for (int c = 0; c < n; c++)
+        // 물길을 따라 내려가 유역을 나가는 자리도 설선 위인지. 그런 유역은 골짜기까지 통째로 얼음판에 묻혀, 산꼭대기 밑의 작은 빙하가 없습니다.
+        bool[] buried = new bool[n];
+        foreach (long k in order)
         {
+            int c = (int)k;
+            buried[c] = rcv[c] == c ? z[c] > snowline[c] : buried[rcv[c]];
             if (trunk[c] && rcv[c] != c)
             {
                 fed[rcv[c]] = true;
@@ -438,27 +471,29 @@ public static class GlacialValleys
         long shape = (long)(Hashing.Hash3(seed, StreamCirque, 1) >> 1);
         double[] p = new double[3];
         long count = 0;
+        var cut = new List<(int Cell, double Z)>();
         foreach (long k in order)
         {
             int o = (int)k;
             // 머리가 설선보다 많이 낮으면 위에서 내려온 얼음이 지나간 자리일 뿐이라 우묵한 자리를 만들지 않습니다.
             // 설선보다 많이 높은 땅은 골짜기 빙하가 아니라 얼음판 밑에 통째로 덮여, 머리마다 파이지 않습니다.
-            if (!trunk[o] || fed[o] || z[o] < snowline[o] - CirqueBelowM || z[o] > snowline[o] + CirqueAboveM)
+            if (!trunk[o] || fed[o] || buried[o] || z[o] < snowline[o] - CirqueBelowM || z[o] > snowline[o] + CirqueAboveM)
             {
                 continue;
             }
-            double length = st.CirqueLengthM * (0.7 + (0.8 * Hashing.HashUnit(seed, StreamCirque, o)));
+            double length = CirqueLength(st.CirqueLengthM, Hashing.HashUnit(seed, StreamCirque, o), Hashing.HashUnit(seed, StreamCirque + 3, o));
             double v = Hashing.HashUnit(seed, StreamCirque + 1, o);
             double stretch = 0.8 + (0.5 * Hashing.HashUnit(seed, StreamCirque + 2, o));
             double floor = CirqueFloor * length;
-            // 바닥의 가운데는 물이 넘치는 턱보다 0 ~ HollowDepthM 낮습니다 (가정).
-            double hollow = st.HollowDepthM * v;
+            // 바닥의 가운데는 물이 넘치는 턱보다 0 ~ HollowDepthM 낮습니다. 절반은 웅덩이 없이 비탈진 바닥입니다 (가정).
+            double hollow = st.HollowDepthM * Math.Max((2.0 * v) - 1.0, 0.0);
             double lip = zNew[o];
             int oj = o / nx;
             int oi = o % nx;
             // 비탈 위쪽의 방향: 이 머리로 물을 보내는 가까운 칸들의 평균 자리를 봅니다.
             double ux = 0.0;
             double uy = 0.0;
+            double crest = z[o];
             int near = (int)Math.Ceiling(length / graph.Spacing);
             for (int j = Math.Max(oj - near, 0); j <= Math.Min(oj + near, ny - 1); j++)
             {
@@ -467,29 +502,35 @@ public static class GlacialValleys
                     int c = (j * nx) + i;
                     if (foot[c] == o && c != o)
                     {
+                        crest = Math.Max(crest, z[c]);
                         ux += graph.Pos[c * 3] - graph.Pos[o * 3];
                         uy += graph.Pos[(c * 3) + 1] - graph.Pos[(o * 3) + 1];
                     }
                 }
             }
             double norm = Math.Sqrt((ux * ux) + (uy * uy));
-            if (!(norm > 0.0))
+            if (!(norm > 0.0) || crest - z[o] < CirqueMinRiseM)
             {
                 continue;
             }
             ux /= norm;
             uy /= norm;
+            // 비탈이 극 쪽을 볼수록 그늘져 눈이 오래 남습니다. 비탈이 보는 쪽은 위쪽 방향의 반대입니다. 북반구의 극은 +y 입니다.
+            if (Hashing.HashUnit(seed, StreamCirque + 4, o) >= PolewardChance(latRad >= 0.0 ? -uy : uy))
+            {
+                continue;
+            }
             double cx = graph.Pos[o * 3] + (floor * stretch * ux);
             double cy = graph.Pos[(o * 3) + 1] + (floor * stretch * uy);
             double limit = CirqueReach * floor;
             int reach = (int)Math.Ceiling(((CirqueReach * stretch) + stretch + 1.0) * floor / graph.Spacing);
-            bool cut = false;
+            cut.Clear();
             for (int j = Math.Max(oj - reach, 0); j <= Math.Min(oj + reach, ny - 1); j++)
             {
                 for (int i = Math.Max(oi - reach, 0); i <= Math.Min(oi + reach, nx - 1); i++)
                 {
                     int c = (j * nx) + i;
-                    if (isOutlet[c] || lip - hollow >= zNew[c])
+                    if (isOutlet[c] || lip - (2.0 * hollow) >= zNew[c])
                     {
                         continue;
                     }
@@ -504,15 +545,29 @@ public static class GlacialValleys
                     }
                     // 둘레가 매끈한 원이 되지 않게 거리를 노이즈로 늘이고 줄입니다. 멀리서도 같은 양만 바꿔 뒷벽이 울퉁불퉁해지지 않습니다.
                     r = Math.Max(r + (0.35 * Math.Min(r, floor) * NpMath.Clip(Noise.Fbm3(p, shape, 1, frequency: 1.0 / CirqueWaveM)[0], -0.6, 0.6)), 0.0);
-                    double h = Math.Max(lip + CirqueSurface(r, floor, hollow), 0.0);
+                    double rise = CirqueSurface(r, floor, hollow);
+                    if (r < floor)
+                    {
+                        // 바닥의 깊이를 자리마다 −0.4 ~ 2.0 배로 바꿉니다 (가정). 0 아래인 자리는 물 위로 나와 곶이나 작은 섬이 됩니다.
+                        rise *= 0.8 - (1.2 * NpMath.Clip(2.0 * Noise.Fbm3(p, shape + 1, 1, frequency: 1.0 / CirqueBedWaveM)[0], -1.0, 1.0));
+                    }
+                    double h = Math.Max(lip + rise, 0.0);
                     if (h < zNew[c])
                     {
-                        zNew[c] = h;
-                        cut = true;
+                        cut.Add((c, h));
                     }
                 }
             }
-            count += cut ? 1 : 0;
+            // 이미 가파른 골짜기 벽에서는 바닥만 조금 파여 벽에 난 구멍처럼 보입니다. 바닥 넓이의 MinCutFloors 배보다 좁게 파이면 만들지 않습니다.
+            if (cut.Count * graph.Spacing * graph.Spacing < MinCutFloors * Math.PI * floor * floor * stretch)
+            {
+                continue;
+            }
+            foreach ((int c, double h) in cut)
+            {
+                zNew[c] = h;
+            }
+            count++;
         }
         return count;
     }

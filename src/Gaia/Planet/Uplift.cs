@@ -60,8 +60,9 @@ public static class Uplift
 
     /// <summary>
     /// 융기 필드를 만듭니다 (generate_uplift): uplift_m_per_yr (바다 0), exhumation_m, dist_arc_m (위판 쪽만 d_arc).
+    /// <paramref name="plain"/> 은 바닷가 평야에서 대륙의 기본 융기에 곱하는 값(0~1, Shelf.PlainFactor)입니다. null 이면 곱하지 않습니다.
     /// </summary>
-    public static FieldSet GenerateUplift(CellGraph graph, FieldSet fields, Config cfg)
+    public static FieldSet GenerateUplift(CellGraph graph, FieldSet fields, Config cfg, double[]? plain = null)
     {
         int n = graph.NCells;
         foreach (string name in Required)
@@ -102,7 +103,7 @@ public static class Uplift
         for (int c = 0; c < n; c++)
         {
             bool cont = crustType[c] == 1;
-            uplift[c] = cont || !isOcean[c] ? craton : 0.0;
+            uplift[c] = cont || !isOcean[c] ? craton * (plain is null ? 1.0 : plain[c]) : 0.0;
             double gamma = Math.Max(conv[c], 0.0);
             overriding[c] = side[c] == 1 && (kind[c] == Plates.KindOceanContinent || kind[c] == Plates.KindOceanOcean);
             if (overriding[c])

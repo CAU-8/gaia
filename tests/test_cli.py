@@ -165,7 +165,7 @@ def test_rewriting_a_run_folder_leaves_no_stage_from_the_old_run(csharp_cli, tin
     run = tmp_path / "copy"
     shutil.copytree(tiny_run, run)
     proc = csharp_cli(
-        "hero", "--from", run / "planet", "--set", "hero.site_lat_lon_deg=[8.39, -0.92]"
+        "hero", "--from", run / "planet", "--set", "hero.site_lat_lon_deg=[29.13, 1.82]"
     )
     assert "[실행 폴더] 묵은 단계 폴더 2개를 지웠습니다: corridor, globe" in proc.stdout
     assert not (run / "corridor").exists() and not (run / "globe").exists()
@@ -196,12 +196,12 @@ def test_hero_from_moves_site_without_new_planet(csharp_cli, tiny_run, hero, tmp
     auto = hero.manifest["meta"]["site"]
     proc = csharp_cli(
         "hero", "--from", tiny_run / "planet", "--out", tmp_path,
-        "--set", "hero.site_lat_lon_deg=[8.39, -0.92]",
+        "--set", "hero.site_lat_lon_deg=[29.13, 1.82]",
     )  # fmt: skip
-    assert "설정 hero.site_lat_lon_deg [8.39, -0.92] 에서 가장 가까운 칸" in proc.stdout
+    assert "설정 hero.site_lat_lon_deg [29.13, 1.82] 에서 가장 가까운 칸" in proc.stdout
     moved = read_json(tmp_path / "hero" / "manifest.json")["meta"]["site"]
     assert moved["l0_cell"] != auto["l0_cell"]
-    assert abs(moved["lat_deg"] - 8.39) < 0.01 and abs(moved["lon_deg"] + 0.92) < 0.01
+    assert abs(moved["lat_deg"] - 29.13) < 0.01 and abs(moved["lon_deg"] - 1.82) < 0.01
     assert not (tmp_path / "planet").exists()
 
     proc = csharp_cli(

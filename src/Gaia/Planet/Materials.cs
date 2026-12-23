@@ -19,6 +19,9 @@ namespace Gaia.Planet;
 /// </remarks>
 public static class Materials
 {
+    // 대륙 가르기를 되풀이하는 상한
+    private const int BreakupRounds = 4;
+
     public static readonly string[] CategoricalFields =
         ["plate_id", "boundary_type", "convergence_kind", "subduction_side", "crust_type", "stress_azimuth_deg", "stress_regime"];
 
@@ -107,6 +110,23 @@ public static class Materials
 
         long t = Stopwatch.GetTimestamp();
         (FieldSet plateFields, OrderedDictionary<string, object?> plateInfo) = Plates.GeneratePlates(graph, continental, cfg);
+        // 대륙 가르기: 판이 갈라진 자리를 비우면 바다 판이 바뀌고, 그러면 판의 움직임도 바뀔 수 있어(모든 바다 판에 해령 두기) 같아질 때까지 다시 합니다.
+        bool[] whole = continental;
+        for (int round = 0; round < BreakupRounds; round++)
+        {
+            double[]? penalty = Breakup.ScorePenalty(graph, plateFields, whole, cfg);
+            if (penalty is null)
+            {
+                break;
+            }
+            bool[] opened = Crust.ContinentMask(graph, cfg, penalty);
+            if (opened.AsSpan().SequenceEqual(continental))
+            {
+                break;
+            }
+            continental = opened;
+            (plateFields, plateInfo) = Plates.GeneratePlates(graph, continental, cfg);
+        }
         // 대륙 조각: 떼어 낼 해안을 고르려면 판이 부딪치는 곳을 알아야 하고, 옮긴 뒤에는 판의 성질(바다끼리인지 대륙끼리인지)이 달라지므로 한 번 더 만듭니다.
         Fragments.Result? fragments = Fragments.Place(graph, continental, plateFields, cfg);
         if (fragments is not null)
@@ -438,7 +458,7 @@ public static class Materials
         double tOcean = Seconds(t);
 
         t = Stopwatch.GetTimestamp();
-        output.Update(Uplift.GenerateUplift(fineGraph, output, cfg));
+        output.Update(Uplift.GenerateUplift(fineGraph, output, cfg, Shelf.PlainFactor(fineGraph, output, isOcean, cfg)));
         output.Update(Climate.GenerateClimate(fineGraph, cfg, z: PositivePart(bathymetry), ocean: isOcean));
         double tRest = Seconds(t);
         Fields.CheckFields(output.Names);

@@ -35,12 +35,12 @@ public sealed class GlacialValleysTests
         return (g, r, outlet);
     });
 
-    private static GlacialResult Apply(Config cfg, double seaLevelC)
+    private static GlacialResult Apply(Config cfg, double seaLevelC, double latDeg = 45.0)
     {
         (CellGraph g, SolverResult r, bool[] outlet) = Mountain.Value;
         int n = g.NCells;
         return GlacialValleys.Apply(
-            g, r.Z, r, outlet, [.. Enumerable.Repeat(1.0, n)], [.. Enumerable.Repeat(seaLevelC, n)], 45.0 * Math.PI / 180.0, cfg);
+            g, r.Z, r, outlet, [.. Enumerable.Repeat(1.0, n)], [.. Enumerable.Repeat(seaLevelC, n)], latDeg * Math.PI / 180.0, cfg);
     }
 
     /// <summary>적도의 바다 높이가 26 °C, 강수 1.0 m/yr 이면 빙하기의 설선은 약 2,900 m 입니다. 비가 많을수록, 추울수록 낮습니다.</summary>
@@ -70,9 +70,10 @@ public sealed class GlacialValleysTests
         (CellGraph g, SolverResult r, bool[] outlet) = Mountain.Value;
         // 작은 산이라 얼음이 물러난 지 1만 년이면 흙이 웅덩이를 다 메웁니다. 1천 년으로 줄여 호수가 남은 모습을 봅니다.
         Config young = Cfg(("lakes.hollow_age_yr", 1_000.0), ("moraines.enabled", false));
-        GlacialResult v = Apply(young, 10.0);
+        // 이 산의 골짜기 머리는 모두 남쪽을 봅니다. 남반구에서는 극 쪽이라 그늘집니다.
+        GlacialResult v = Apply(young, 10.0, -45.0);
         Assert.True((long)v.Diag["n_ice_cells"]! > 1_000);
-        Assert.True((long)v.Diag["n_cirques"]! >= 3);
+        Assert.True((long)v.Diag["n_cirques"]! >= 2, $"우묵한 자리 {v.Diag["n_cirques"]}곳, 설선 {v.Diag["snowline_m"]} m");
         for (int c = 0; c < v.Z.Length; c++)
         {
             Assert.True(v.Z[c] <= r.Z[c], $"칸 {c} 가 {v.Z[c] - r.Z[c]} m 높아졌습니다");
@@ -84,7 +85,40 @@ public sealed class GlacialValleysTests
         Assert.True(ponded > 10, $"2 m 보다 깊은 웅덩이 칸 {ponded}개");
         // 골짜기 전체가 호수 하나가 되면 안 됩니다.
         Assert.True(ponded < 0.1 * level.Length, $"2 m 보다 깊은 웅덩이 칸 {ponded}개");
-        Assert.Equal(v.Z, Apply(young, 10.0).Z);
+        Assert.Equal(v.Z, Apply(young, 10.0, -45.0).Z);
+        // 북반구에서는 같은 머리가 볕이 드는 쪽이라 더 적게 파입니다.
+        Assert.True((long)Apply(young, 10.0).Diag["n_cirques"]! < (long)v.Diag["n_cirques"]!);
+    }
+
+    /// <summary>
+    /// 골짜기 바닥까지 설선 위에 있는 유역은 통째로 얼음판에 묻힌 땅입니다. 산꼭대기 밑의 둥근 자리는 파지 않고 골짜기만 넓힙니다.
+    /// </summary>
+    [Fact]
+    public void LandBuriedByAnIceSheetHasNoRoundHollows()
+    {
+        GlacialResult v = Apply(Cfg(("moraines.enabled", false)), -15.0);
+        Assert.True((double)v.Diag["snowline_m"]! < 0.0);
+        Assert.Equal(0L, (long)v.Diag["n_cirques"]!);
+        Assert.True((long)v.Diag["n_carved_cells"]! > 1_000);
+    }
+
+    /// <summary>둥근 자리의 길이는 평균이 설정과 같고, 짧은 것이 더 많습니다. 다섯에 넷은 극 쪽 비탈에 있습니다.</summary>
+    [Fact]
+    public void RoundHollowsFollowTheMeasuredSizesAndFaceThePole()
+    {
+        double[] length = [.. Enumerable.Range(0, 20_000).Select(i => GlacialValleys.CirqueLength(744.0, Hashing.HashUnit(1, 2, i), Hashing.HashUnit(1, 3, i))).Order()];
+        Assert.InRange(length.Average(), 700.0, 790.0);
+        Assert.InRange(length[length.Length / 2], 600.0, 650.0);
+        Assert.InRange(length[0], 400.0, 420.0);
+        double all = 0.0;
+        double pole = 0.0;
+        for (int d = 0; d < 360; d++)
+        {
+            double c = Math.Cos(d * Math.PI / 180.0);
+            all += GlacialValleys.PolewardChance(c);
+            pole += c > 0.0 ? GlacialValleys.PolewardChance(c) : 0.0;
+        }
+        Assert.InRange(pole / all, 0.79, 0.87);
     }
 
     /// <summary>벽은 끊기지 않고 올라가며 정해 둔 경사를 넘지 않습니다. 우묵한 자리의 바닥은 턱보다 낮고 턱에서 벽과 만납니다.</summary>
