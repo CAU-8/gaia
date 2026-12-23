@@ -100,7 +100,7 @@
 | 선상지 | `Fans.AddFans`, `fan` | 산지에서 평야로 나와 강 경사가 급감하는 지점에 부채꼴 퇴적 원뿔을 얹는 3단계 후처리(`not_steady` 표시) | `Landscape/Fans.cs`, 스튜디오 오버레이 |
 | 산사태 둑과 메운 평지 | `Dams.Apply`, `FillAlluvial`, `dam` | 히어로 유역의 가파른 골짜기에서 암석 붕괴로 형성되는 자연 둑과 그 상류에 토사가 쌓여 만들어진 완만한 충적 평지. 토사가 아직 다 메우지 못한 젊은 둑 상류에만 산지 호수가 남음 | `Landscape/Dams.cs`, [pipeline.md](pipeline.md) 7.4절 |
 | 호수 분지와 빙하 침식 흔적 | `Hollows.AddBasins`, `glaciated` | 행성 지도(`L0`)에서 호수가 생길 우묵한 지형을 만드는 후처리. 퇴적이 따라가지 못하는 침강 열곡대와, 빙하기·현재 빙하 분포(`Glaciation.IceCover`)에 따라 얼음이 깎아 낸 고위도 지대에 분지를 형성하고 깊이 2 m 미만·면적 1 ha 미만의 얕은 웅덩이는 메움 | `Landscape/Hollows.cs`, `Planet/Glaciation.cs` |
-| 빙하 골짜기와 권곡 | `[glacial_valleys]`, `GlacialValleys.Apply` | 빙하가 U자로 넓힌 골짜기와, 골짜기 머리에 판 둥근 우묵한 자리(권곡). 물이 고이면 산의 호수가 됨 | 추운 산지의 히어로 유역, [pipeline.md](pipeline.md) 7.10절 |
+| 빙하 골짜기와 권곡 | `[glacial_valleys]`, `GlacialValleys.Apply` | 빙하가 U자로 넓힌 골짜기와, 뒤에 높은 비탈이 있는 골짜기 머리에 판 둥근 우묵한 자리(권곡). 물이 고이면 산의 호수가 됨 | 추운 산지의 히어로 유역, [pipeline.md](pipeline.md) 7.10절 |
 | 아격자 기복 보정 | `Relief.SubgridRelief`, `relief_m` | 약 19.5 km 크기인 `L0` 칸 하나 안의 골짜기 바닥(`z_m`)과 능선 사이의 높이 차를 수식으로 추정한 값. 평균 지표 고도(`z_mean_m`) 산출에 사용 | `Landscape/Relief.cs` |
 | Hack 법칙 지수 | `hack_exponent` | 유역 본류 길이 $L$과 유역 넓이 $A$의 거듭제곱 관계($L = c A^h$)에서 지수 $h$(지구 하천은 보통 0.49~0.60) | 점수표, `Metrics/Drainage.cs` |
 
@@ -122,6 +122,8 @@
 | 화산 (화산호·열점·열곡) | `volcano_kind`, `VolcanicCones` | 바다 판이 파고드는 곳(화산호), 맨틀의 뜨거운 자리(열점), 대륙이 갈라지는 선(열곡)에 선 산. 히어로 유역에서 땅에 얹고 나이만큼 깎음 | 스튜디오 화산 지도, [pipeline.md](pipeline.md) 4.10절·7.6절 |
 | 바다의 화산 줄 (호상열도) | `[island_arcs]`, `IslandArcs` | 두 바다 판이 부딪치는 곳의 위쪽 판에 줄지어 선 화산섬. 마그마가 지각을 두껍게 해 바다 밑이 떠올라 생김. 알류샨이 예 | 스튜디오 지각 두께 지도와 고도 지도, [pipeline.md](pipeline.md) 4.11절 |
 | 대륙 둘레의 얕은 바다 (대륙붕) | `[shelf]`, `Shelf`, `planet.shelf_area` | 대륙 가장자리가 바닷물 바로 아래로 평평하게 깎인 띠. 바깥 끝의 깊이가 약 85 m이고, 남은 언덕은 섬이 됨 | 스튜디오 고도 지도와 바다 수심 지도, [pipeline.md](pipeline.md) 4.12절 |
+| 대륙 가르기 | `plates.breakup_myr`, `Breakup` | 판이 멀어지는 곳에서 대륙이 갈라지고 그 사이에 바다가 열리는 일. 값은 갈라지기 시작한 지 평균 몇 백만 년이 지났는지이고, 0이면 가르지 않아 대륙이 한 덩어리로 뭉침 | 스튜디오 고도 지도와 판 경계 지도, [pipeline.md](pipeline.md) 4.2절 |
+| 바닷가 평야 | `shelf.plain_ratio`, `Shelf.PlainFactor` | 해안을 따라 놓인 낮고 평평한 땅. 앞바다의 얕은 바다가 넓은 해안일수록 넓음 | 스튜디오 고도 지도, [pipeline.md](pipeline.md) 4.12절 |
 | 대륙 조각 | `[fragments]`, `Fragments`, `continental_fragment` | 바다가 열릴 때 대륙 가장자리에서 떨어져 나와 멀어진 땅. 두꺼우면 마다가스카르 같은 섬, 얇으면 물에 잠긴 고원 | 스튜디오 '떨어져 나간 대륙 조각' 지도, [pipeline.md](pipeline.md) 4.13절 |
 | 큰 강 앞바다 메우기 | `[river_shelf]`, `RiverShelf`, `sea_fill_m` | 강이 실어 온 토사의 양만큼 하구 앞바다를 메워 얕은 바다를 넓히는 일 | 스튜디오 '토사가 메운 높이' 지도, [pipeline.md](pipeline.md) 7.7절 |
 | 칸보다 작은 화산섬 | `islet_count`, `islet_area_m2`, `islet_peak_m` | 행성 지도의 한 칸(약 320 km²)에 담기지 않아 개수·넓이·높이만 적어 둔 화산섬. 칸 자체는 바다로 남음 | 스튜디오 행성 지도의 주황색 칸, Godot 지구본 `I` 키, [pipeline.md](pipeline.md) 4.11절 |
