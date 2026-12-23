@@ -158,7 +158,7 @@ public static class NoiseCorridor
     }
 
     /// <summary>
-    /// 회랑 파일을 굽습니다. outDir 에 Gaia 회랑과 같은 파일(heightmap, surround25, water, water_table, water_table_lower,
+    /// 회랑 파일을 굽습니다. outDir 에 Gaia 회랑과 같은 파일(heightmap, surround25, surround_water25, water, water_table, water_table_lower,
     /// cave_mouth, caves.glb, strata.u8·.json, strata_top, entrances.json, manifest.json)을 쓰고, engineDir 이 있으면 그곳에도 복사합니다.
     /// </summary>
     public static OrderedDictionary<string, object?> Bake(
@@ -262,6 +262,9 @@ public static class NoiseCorridor
         double dxh = hero.SpacingM;
         double[] oS = [(-0.5 * hero.SizeM) + (0.5 * dxh) - cx, -frame.YOffset, -(((0.5 * hero.SizeM) - (0.5 * dxh)) - cy)];
         files["surround25"] = Heightmap.WriteHeightmap(Path.Combine(outDir, "surround25"), hero.Z, hn, hn, dxh, oS);
+        // 둘레의 물은 바다뿐입니다. 노이즈 비교본은 강을 회랑 안에서만 놓습니다.
+        files["surround_water25"] = Heightmap.WriteHeightmap(
+            Path.Combine(outDir, "surround_water25"), Array.ConvertAll(hero.Z, v => v < 0.0 ? 0.0 : Corridor.WaterNoneM), hn, hn, dxh, oS);
 
         // --- 동굴 메시
         t = Stopwatch.GetTimestamp();
@@ -322,7 +325,7 @@ public static class NoiseCorridor
 
         var fileNames = new List<string>
         {
-            "heightmap.bin", "heightmap.json", "surround25.bin", "surround25.json",
+            "heightmap.bin", "heightmap.json", "surround25.bin", "surround25.json", "surround_water25.bin", "surround_water25.json",
             "water.bin", "water.json", "water_table.bin", "water_table.json", "water_table_lower.bin", "water_table_lower.json",
             "strata.u8", "strata.json", "strata_top.bin", "strata_top.json", "entrances.json",
             "cave_mouth.bin", "cave_mouth.json",

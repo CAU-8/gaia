@@ -411,6 +411,7 @@ public static class Pipeline
         {
             Say(log, $"[3단계] 빙하기에 얼음이 덮였던 칸 {LogText.N((long)glacial.Diag["n_ice_cells"]!)}개(눈이 남는 높이 {(double)glacial.Diag["snowline_m"]!:F0} m), "
                 + $"골짜기 머리의 우묵한 자리 {glacial.Diag["n_cirques"]}곳, 깎아 낸 땅 {(double)glacial.Diag["removed_m3"]! / 1.0e9:F1} km³, "
+                + $"빙하의 끝 {glacial.Diag["n_glacier_ends"]}곳에 쌓은 둑 {(double)glacial.Diag["moraine_m3"]! / 1.0e6:F1}백만 m³, "
                 + $"{(double)sec["glacial_valleys"]!:F2} s");
         }
         // 화산: 히어로 유역에서는 원뿔을 얹고 나이만큼 깎습니다. 둑 뒤를 메우는 계산 뒤에 놓아야, 용암이 막은 강과 분화구에 물이 고입니다.
@@ -421,13 +422,24 @@ public static class Pipeline
         {
             z = cones.Z;
             volcanicM = cones.Thickness;
+            // 화산이 막은 골짜기의 호수는 화산의 나이만큼 강이 실어 온 흙으로 메웁니다.
+            (z, bool[] lakeFill) = VolcanicCones.FillLakes(graph, z, isOutlet, cones, res.SedimentFlux, cfg.I("planet.seed"));
+            for (int c = 0; c < n; c++)
+            {
+                valleyFill[c] |= lakeFill[c];
+            }
         }
         else if (islandRise is not null)
         {
             z = (double[])z.Clone();
+            // 화산섬이 화산 줄의 산맥 위에 겹치면 두 높이가 더해져 9 km 까지 올라갑니다. 지각은 그 무게를 버티지 못해 가라앉으므로,
+            // 더한 높이의 칸 평균이 지각 세기 한계에 다가갈수록 화산이 높인 몫을 줄입니다.
+            Section up = cfg.Sec("uplift");
+            double limit = up.Contains("elevation_limit_m") && up.Get("elevation_limit_m") is not null ? up.F("elevation_limit_m") : double.PositiveInfinity;
+            (_, double[] ground) = Relief.SubgridRelief(graph, z, res.KS, res.SCritSurface, rEff, u, ocean, cfg);
             for (int c = 0; c < n; c++)
             {
-                volcanicM[c] = isOutlet[c] ? 0.0 : islandRise[c];
+                volcanicM[c] = isOutlet[c] ? 0.0 : SupportedRise(ground[c], islandRise[c], limit);
                 z[c] += volcanicM[c];
             }
         }
@@ -501,7 +513,8 @@ public static class Pipeline
         bool anyMoved = apexes.Count > 0 || dams.Count > 0 || !ReferenceEquals(routeOutlet, isOutlet);
         for (int c = 0; c < n; c++)
         {
-            fanRaise[c] = Math.Max(z[c] - res.Z[c] - volcanicM[c], 0.0) + (valley.Floor[c] ? valley.AlluviumM : 0.0);
+            fanRaise[c] = Math.Max(Math.Max(z[c] - res.Z[c] - volcanicM[c], 0.0), glacial.Till.Length > 0 ? glacial.Till[c] : 0.0)
+                + (valley.Floor[c] ? valley.AlluviumM : 0.0);
             notSteady[c] |= valley.Gentle[c] || (inland is not null && inland.Basin[c] >= 0);
             raised[c] = fan[c] || dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c] || glacial.Carved[c];
             notSteady[c] |= dam[c] || valleyFill[c] || hollow[c] || pitFilled[c] || volcanic[c] || glacial.Carved[c];
@@ -939,6 +952,23 @@ public static class Pipeline
         return cfg.WithOverrides([new("landscape.deposition_g", cfg.F("landscape.deposition_g_l0"))]);
     }
 
+    /// <summary>
+    /// 평균 높이 ground 인 땅에 화산이 rise 를 더 쌓을 때 실제로 높아지는 양 [m]. 합 h 를 h ÷ (1 + (h ÷ limit)⁴)^¼ 로 눌러 limit 를 넘지 않게 합니다.
+    /// 예: limit 5,500 m 에서 3,000 m 땅에 6,000 m 를 쌓으면 합 9,000 m 가 약 5,320 m 로 눌려, 2,320 m 만 높아집니다.
+    /// 1,000 m 땅에 2,000 m 를 쌓으면 합 3,000 m 가 약 2,940 m 로 거의 그대로입니다.
+    /// </summary>
+    public static double SupportedRise(double ground, double rise, double limit)
+    {
+        double h = ground + rise;
+        if (rise <= 0.0 || h <= 0.0 || double.IsPositiveInfinity(limit))
+        {
+            return Math.Max(rise, 0.0);
+        }
+        double q = h / limit;
+        double held = h / Math.Sqrt(Math.Sqrt(1.0 + (q * q * q * q)));
+        return NpMath.Clip(held - ground, 0.0, rise);
+    }
+
     /// <summary>지각 세기 한계로 줄인 융기 (strength_limited_uplift). 반환: (U', 첫 풀이 지형 또는 null, 진단).</summary>
     public static (double[] Uplift, double[]? ZStart, InlandBasinPlan? Inland, OrderedDictionary<string, object?> Diag) StrengthLimitedUplift(
         CellGraph graph, bool[] ocean, FieldSet fields, LayerColumns columns, Config cfg, Action<string>? log = null)
@@ -1153,6 +1183,15 @@ public static class Pipeline
         // 바다 필드: 바다와 물길, 기온이 다 정해진 뒤에 셈합니다. 구면 격자에서 방향을 재므로 행성 단계에만 있습니다.
         t = Stopwatch.GetTimestamp();
         fields.Update(SeaFields.Compute(l0, fields, cfgL0));
+        if (CoastForms.Compute(l0, fields, cfgL0) is FieldSet coastForms)
+        {
+            fields.Update(coastForms);
+            byte[] form = coastForms.Get<byte>("coast_form");
+            int total = form.Count(v => v != CoastForms.None);
+            string Share(byte kind) => LogText.Pct(form.Count(v => v == kind) / (double)Math.Max(total, 1));
+            Say(log, $"[행성] 해안 {LogText.N(total)}칸: 절벽 {Share(CoastForms.Cliff)}, 낮은 해안 {Share(CoastForms.Low)}, "
+                + $"물에 잠긴 골짜기 {Share(CoastForms.DrownedValley)}, 피오르 {Share(CoastForms.Fjord)}, 삼각주 {LogText.N(form.Count(v => v == CoastForms.Delta))}칸");
+        }
         sec["sea"] = Seconds(t);
         Fields.CheckFields(fields.Names);
 

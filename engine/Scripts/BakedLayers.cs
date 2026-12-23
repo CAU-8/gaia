@@ -165,6 +165,7 @@ public partial class BakedLayers : Node3D
     /// <summary>히어로 전체의 성긴 지형. 굽지 않았으면 null. 프레임마다 묻는 값이라 노드 이름으로 찾지 않고 들고 있습니다.</summary>
     public HeightmapTerrain? Surround => _surround;
     private MeshInstance3D? _water;
+    private MeshInstance3D? _surroundWater;
     private Node3D? _waterTable;
     private Node3D? _caves;
     private MeshInstance3D? _section;
@@ -267,7 +268,8 @@ public partial class BakedLayers : Node3D
         }
 
         yield return 3;
-        BuildWater(files.Water, files.WaterMesh);
+        _water = BuildWater("Water", files.Water, files.WaterMesh);
+        _surroundWater = BuildWater("SurroundWater", files.SurroundWater, files.SurroundWaterMesh);
         if (files.WaterTable is not null)
         {
             WaterTable = files.WaterTable;
@@ -326,9 +328,20 @@ public partial class BakedLayers : Node3D
                 break;
             case "surround":
                 _surround?.SetMeshVisible(on);
+                if (_surroundWater is not null)
+                {
+                    _surroundWater.Visible = on && IsLayerVisible("water");
+                }
                 break;
             case "water":
-                _water!.Visible = on;
+                if (_water is not null)
+                {
+                    _water.Visible = on;
+                }
+                if (_surroundWater is not null)
+                {
+                    _surroundWater.Visible = on && IsLayerVisible("surround");
+                }
                 break;
             case "water_table":
                 if (on && _waterTable is null)
@@ -702,31 +715,34 @@ public partial class BakedLayers : Node3D
         }
     }
 
-    private void BuildWater(HeightmapLoader? hm, MeshArrays? wet)
+    // 수면 한 장을 만들어 붙입니다. 파일이 없거나 물이 한 칸도 없으면 null.
+    private MeshInstance3D? BuildWater(string name, HeightmapLoader? hm, MeshArrays? wet)
     {
-        if (hm is null || wet is null)
+        if (hm is null || wet is null || (name != "Water" && wet.Indices.Length == 0))
         {
-            return;
+            return null;
         }
-        _water = new MeshInstance3D
+        var water = new MeshInstance3D
         {
-            Name = "Water",
+            Name = name,
             Mesh = wet.ToArrayMesh(),
             Position = hm.Origin,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         ShaderMaterial m = NewCutMaterial(WaterShaderPath);
         m.SetShaderParameter("water_color", WaterColor);
-        _water.MaterialOverride = m;
-        AddChild(_water);
+        water.MaterialOverride = m;
+        AddChild(water);
         _visible["water"] = true;
+        return water;
     }
 
     /// <summary>
     /// 물이 있는 표본이 하나라도 닿는 칸마다 사각형을 만듭니다. 물이 없는 꼭짓점은 같은 칸의 물 높이 평균을 씁니다
     /// (그 자리는 지표가 더 높아 가려집니다). 물이 없으면 빈 배열. Godot 자원을 만들지 않으므로 주 스레드 밖에서 불러도 됩니다.
+    /// hole 안에 다 들어가는 사각형은 만들지 않습니다 (회랑의 고운 수면이 따로 있는 자리).
     /// </summary>
-    public static MeshArrays WetQuadArrays(HeightmapLoader hm)
+    public static MeshArrays WetQuadArrays(HeightmapLoader hm, Rect2 hole = default)
     {
         int w = hm.Width;
         int h = hm.Height;
@@ -762,6 +778,11 @@ public partial class BakedLayers : Node3D
         {
             int row = q / w;
             int col = q % w;
+            Rect2 cell = new(hm.Origin.X + (col * s), hm.Origin.Z + (row * s), s, s);
+            if (hole.HasArea() && hole.Grow(0.01f).Encloses(cell))
+            {
+                continue;
+            }
             int[] ids = [q, q + 1, q + w, q + w + 1];
             double sum = 0.0;
             int wet = 0;

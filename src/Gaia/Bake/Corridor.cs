@@ -1054,7 +1054,11 @@ public static class Corridor
         double dxh = g.Spacing;
         double[] oS = [g.Origin.East + (0.5 * dxh) - cx, -frame.YOffset, -((g.Origin.North - (0.5 * dxh)) - cy)];
         // 회랑 지표(vol)와 같은 칸 중심 높이를 씁니다. 격자점 높이(z_m)를 그대로 쓰면 둘레 지형에만 칸 크기의 바둑판 무늬가 남습니다.
-        files["surround25"] = Heightmap.WriteHeightmap(Path.Combine(outDir, "surround25"), vol.Z, hny, hnx, dxh, oS);
+        // 넓은 강은 강바닥까지 파고 수면을 따로 줍니다. 회랑 안의 강이 가장자리에서 끊기지 않습니다.
+        (double[] ground, double[] level) = vol.Surroundings();
+        files["surround25"] = Heightmap.WriteHeightmap(Path.Combine(outDir, "surround25"), ground, hny, hnx, dxh, oS);
+        files["surround_water25"] = Heightmap.WriteHeightmap(
+            Path.Combine(outDir, "surround_water25"), Array.ConvertAll(level, v => double.IsFinite(v) ? v : WaterNoneM), hny, hnx, dxh, oS);
 
         // --- 동굴 메시
         t = Stopwatch.GetTimestamp();
@@ -1101,6 +1105,7 @@ public static class Corridor
         var fileNames = new List<string>
         {
             "heightmap.bin", "heightmap.json", "surround25.bin", "surround25.json",
+            "surround_water25.bin", "surround_water25.json",
             "water.bin", "water.json", "water_table.bin", "water_table.json", "water_table_lower.bin", "water_table_lower.json",
             "strata.u8", "strata.json", "strata_top.bin", "strata_top.json", "entrances.json",
             "cave_mouth.bin", "cave_mouth.json",
@@ -1193,6 +1198,13 @@ public static class Corridor
         caves["n_sinks_on_steep_ground"] = (long)vol.NSteepSinks;
         // 싱크홀 둘레의 꺼진 땅(돌리네)과 동굴 호수가 생기는 방의 수.
         caves["n_dolines"] = (long)vol.DolineDepth.Count(d => d > 0.0);
+        caves["n_field_dolines"] = (long)(vol.Dolines?.Count ?? 0);
+        long fieldIn = 0;
+        for (int k = 0; k < (vol.Dolines?.Count ?? 0); k++)
+        {
+            fieldIn += Inside(vol.Dolines![k].X, vol.Dolines[k].Y) ? 1 : 0;
+        }
+        caves["field_dolines_in_corridor"] = fieldIn;
         // 회랑 안 싱크홀의 자리와 그 둘레 꺼진 땅의 크기: [동쪽, 북쪽, 반지름, 깊이] (히어로 국소 좌표, m).
         var sinksIn = new List<object?>();
         for (int i = 0; i < vol.Network.Sinks.Length; i++)

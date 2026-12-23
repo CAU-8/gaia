@@ -115,6 +115,12 @@ public static class Climate
             band[c] = pBase + (pEq * Math.Exp(-(a * a))) + (pMid * Math.Exp(-(b * b)));
         });
         double eta = cfg.F("climate.p_noise");
+        // 바다에서 실어 온 물기: 바람이 땅과 산을 지나며 마른 곳은 비가 적고, 바람받이 땅에는 여름비가 더해집니다
+        // ([moisture] 가 없으면 위도로만 정함).
+        if (ocean is not null && Moisture.Compute(graph, ocean, z, cfg) is var (factor, summerRain))
+        {
+            Parallelism.For(0, n, c => band[c] = (band[c] * factor[c]) + summerRain[c]);
+        }
         double[] precip;
         if (eta != 0.0)
         {
@@ -130,11 +136,6 @@ public static class Climate
         else
         {
             precip = (double[])band.Clone();
-        }
-        // 바다에서 실어 온 물기: 바람이 땅과 산을 지나며 마른 곳은 비가 적습니다 ([moisture] 가 없으면 위도로만 정함).
-        if (ocean is not null && Moisture.Factor(graph, ocean, z, cfg) is double[] wet)
-        {
-            Parallelism.For(0, n, c => precip[c] *= wet[c]);
         }
         foreach (double v in precip)
         {

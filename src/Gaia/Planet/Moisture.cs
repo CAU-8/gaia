@@ -6,10 +6,11 @@ namespace Gaia.Planet;
 
 /// <summary>바람이 나르는 물기의 설정 ([moisture]).</summary>
 public sealed record MoistureSettings(
-    double LandDecayM, double SeaRecoveryM, double MountainDecayM, double DryFloor, double MonsoonShare, double SubtropicPower);
+    double LandDecayM, double SeaRecoveryM, double MountainDecayM, double DryFloor, double MonsoonShare, double SubtropicPower,
+    double SummerRainMPerYr, double SummerPower, double SummerMonsoonShare);
 
 /// <summary>
-/// 바람이 바다에서 실어 온 물기 (docs/pipeline.md 4.5). 강수에 곱하는 값입니다.
+/// 바람이 바다에서 실어 온 물기 (docs/pipeline.md 4.5). 강수에 곱하는 값과, 여름에 습한 바람이 드는 땅에 더하는 비입니다.
 /// </summary>
 /// <remarks>
 /// 왜 필요한가: 비를 위도로만 정하면 위도 25° 둘레의 땅이 모두 사막이 됩니다. 지구에서는 같은 위도라도 상하이는 비가 많고 사하라는
@@ -18,6 +19,8 @@ public sealed record MoistureSettings(
 /// 산을 올라가면 높이 H 마다 더 잃습니다. 그래서 산맥 너머가 마릅니다.
 /// 바람은 셋입니다: 적도 쪽 위도에서 부는 동풍, 중위도의 서풍, 여름에 적도 쪽 바다에서 땅으로 부는 계절풍. 위도마다 셋의 몫을 섞습니다.
 /// 위도 27° 둘레에서는 하늘에서 내려오는 공기가 비구름을 눌러, 물기가 적은 곳이 특히 마릅니다. 물기에 지수를 주어 나타냅니다.
+/// 그런데 누르기만 하면 같은 위도의 동쪽 땅도 마릅니다. 상하이나 플로리다는 여름에 바다에서 습한 바람이 들어 비가 많습니다. 그래서 동풍과
+/// 계절풍이 실어 온 물기로 여름비를 따로 더합니다. 물기에 큰 지수를 주므로 바다 가까운 바람받이 땅에만 내립니다.
 /// 길이와 강수의 크기는 지구 육지의 위도별 강수와 강수 분포(CHELSA)에 맞춘 값입니다. 그래서 강수 지표는 지구다움의 근거가 아닙니다.
 /// 계산은 위도·경도 격자에서 합니다. 바람마다 줄을 따라 한 방향으로 훑으면 되므로 되풀이해 풀지 않습니다.
 /// 예: 물기 1 인 바람이 땅 위를 5,000 km 지나면 (바닥값 0.05) 0.05 + 0.95 × e⁻¹ ≈ 0.40 이 남습니다.
@@ -36,6 +39,10 @@ public static class Moisture
     // 내려오는 공기가 비를 누르는 띠의 가운데와 폭 [°].
     private const double SubsidenceCenterDeg = 27.0;
     private const double SubsidenceWidthDeg = 10.0;
+
+    // 여름비가 내리는 띠의 가운데와 폭 [°]. 지구 육지의 강수에 맞춘 값입니다.
+    private const double SummerCenterDeg = 27.5;
+    private const double SummerWidthDeg = 12.0;
 
     // 극 쪽은 공기가 차서 물기를 적게 품습니다: 이 위도부터 줄어듭니다 [°].
     private const double PolarStartDeg = 60.0;
@@ -56,24 +63,27 @@ public static class Moisture
         }
         var st = new MoistureSettings(
             cfg.F("moisture.land_decay_m"), cfg.F("moisture.sea_recovery_m"), cfg.F("moisture.mountain_decay_m"),
-            cfg.F("moisture.dry_floor"), cfg.F("moisture.monsoon_share"), cfg.F("moisture.subtropic_power"));
+            cfg.F("moisture.dry_floor"), cfg.F("moisture.monsoon_share"), cfg.F("moisture.subtropic_power"),
+            cfg.F("moisture.summer_rain_m_per_yr"), cfg.F("moisture.summer_power"), cfg.F("moisture.summer_monsoon_share"));
         if (!(st.LandDecayM > 0.0 && st.SeaRecoveryM > 0.0 && st.MountainDecayM > 0.0 && st.DryFloor > 0.0 && st.DryFloor < 1.0
-            && st.MonsoonShare >= 0.0 && st.MonsoonShare <= 1.0 && st.SubtropicPower >= 0.0))
+            && st.MonsoonShare >= 0.0 && st.MonsoonShare <= 1.0 && st.SubtropicPower >= 0.0
+            && st.SummerRainMPerYr >= 0.0 && st.SummerPower > 0.0 && st.SummerMonsoonShare >= 0.0 && st.SummerMonsoonShare <= 1.0))
         {
             throw new ArgumentException(
                 "moisture 는 land_decay_m > 0, sea_recovery_m > 0, mountain_decay_m > 0, 0 < dry_floor < 1, 0 ≤ monsoon_share ≤ 1, "
-                + $"subtropic_power ≥ 0 이어야 합니다. 받은 값: land_decay_m {st.LandDecayM}, sea_recovery_m {st.SeaRecoveryM}, "
+                + $"subtropic_power ≥ 0, summer_rain_m_per_yr ≥ 0, summer_power > 0, 0 ≤ summer_monsoon_share ≤ 1 이어야 합니다. 받은 값: land_decay_m {st.LandDecayM}, sea_recovery_m {st.SeaRecoveryM}, "
                 + $"mountain_decay_m {st.MountainDecayM}, dry_floor {st.DryFloor}, monsoon_share {st.MonsoonShare}, "
-                + $"subtropic_power {st.SubtropicPower}");
+                + $"subtropic_power {st.SubtropicPower}, summer_rain_m_per_yr {st.SummerRainMPerYr}, summer_power {st.SummerPower}, "
+                + $"summer_monsoon_share {st.SummerMonsoonShare}");
         }
         return st;
     }
 
     /// <summary>
-    /// 칸마다 강수에 곱하는 값 (0~1). ocean: (N,) 바다. zM: (N,) 땅의 높이 [m] (산이 막는 물기를 셈할 때 씀) 또는 null.
+    /// Factor: 칸마다 위도가 정하는 강수에 곱하는 값 (0~1). SummerRain: 그 뒤에 더하는 여름비 [m/yr]. ocean: (N,) 바다. zM: (N,) 땅의 높이 [m] (산이 막는 물기를 셈할 때 씀) 또는 null.
     /// 설정이 없거나 평면 그래프이면 null.
     /// </summary>
-    public static double[]? Factor(CellGraph graph, bool[] ocean, double[]? zM, Config cfg)
+    public static (double[] Factor, double[] SummerRain)? Compute(CellGraph graph, bool[] ocean, double[]? zM, Config cfg)
     {
         MoistureSettings? st = Settings(cfg);
         if (st is null || graph.Kind != "sphere")
@@ -178,8 +188,15 @@ public static class Moisture
             }
         }
         mixed = Smooth(mixed, ny, nx, MixingDeg / step);
+        double[] summer = new double[ny * nx];
+        for (int g = 0; g < summer.Length; g++)
+        {
+            summer[g] = ((1.0 - st.SummerMonsoonShare) * east[g]) + (st.SummerMonsoonShare * monsoon[g]);
+        }
+        summer = Smooth(summer, ny, nx, MixingDeg / step);
 
-        double[] o = new double[n];
+        double[] factor = new double[n];
+        double[] summerRain = new double[n];
         Parallelism.For(0, n, c =>
         {
             double fy = NpMath.Clip(row[c], 0.0, ny - 1.0);
@@ -189,15 +206,21 @@ public static class Moisture
             double u = col[c] - i;
             int i0 = Wrap(i, nx);
             int i1 = Wrap(i + 1, nx);
-            double lo = ((1.0 - u) * mixed[(j * nx) + i0]) + (u * mixed[(j * nx) + i1]);
-            double hi = ((1.0 - u) * mixed[((j + 1) * nx) + i0]) + (u * mixed[((j + 1) * nx) + i1]);
-            double m = ((1.0 - v) * lo) + (v * hi);
+            double At(double[] grid)
+            {
+                double lo = ((1.0 - u) * grid[(j * nx) + i0]) + (u * grid[(j * nx) + i1]);
+                double hi = ((1.0 - u) * grid[((j + 1) * nx) + i0]) + (u * grid[((j + 1) * nx) + i1]);
+                return ((1.0 - v) * lo) + (v * hi);
+            }
             double a = Math.Abs(((row[c] + 0.5) * step) - 90.0);
             double s = (a - SubsidenceCenterDeg) / SubsidenceWidthDeg;
             double cold = Math.Max(a - PolarStartDeg, 0.0) / PolarWidthDeg;
-            o[c] = NpMath.Power(m, 1.0 + (st.SubtropicPower * Math.Exp(-(s * s)))) * Math.Exp(-(cold * cold));
+            double polar = Math.Exp(-(cold * cold));
+            factor[c] = NpMath.Power(At(mixed), 1.0 + (st.SubtropicPower * Math.Exp(-(s * s)))) * polar;
+            double t = (a - SummerCenterDeg) / SummerWidthDeg;
+            summerRain[c] = st.SummerRainMPerYr * Math.Exp(-(t * t)) * NpMath.Power(At(summer), st.SummerPower) * polar;
         });
-        return o;
+        return (factor, summerRain);
     }
 
     private static double Dot(double[] unit, int c, double[] e) =>

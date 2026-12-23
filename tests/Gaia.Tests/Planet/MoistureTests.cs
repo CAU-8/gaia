@@ -38,7 +38,7 @@ public sealed class MoistureTests
     {
         Config cfg = Cfg(("planet.axis", new List<object?> { 0.0, 0.0, 1.0 }));
         (CellGraph g, bool[] ocean, double[] lat, double[] lon) = OneContinent(cfg);
-        double[] f = Moisture.Factor(g, ocean, null, cfg)!;
+        double[] f = Moisture.Compute(g, ocean, null, cfg)!.Value.Factor;
         Assert.All(f, v => Assert.InRange(v, 0.0, 1.0));
         double Coast(double latLo, double latHi, bool east) => Mean(f, c =>
             !ocean[c] && lat[c] > latLo && lat[c] < latHi && (east ? lon[c] > 45.0 : lon[c] < -45.0));
@@ -46,6 +46,21 @@ public sealed class MoistureTests
         Assert.True(Coast(42.0, 55.0, east: false) > 1.2 * Coast(42.0, 55.0, east: true));
         // 바다 위의 공기는 대륙 안쪽보다 물기가 많습니다.
         Assert.True(Mean(f, c => ocean[c] && lat[c] > 10.0 && lat[c] < 50.0) > 1.5 * Mean(f, c => !ocean[c] && Math.Abs(lon[c]) < 20.0));
+    }
+
+    /// <summary>위도 28° 둘레에서 동쪽 바다를 낀 땅은 여름비가 내려, 같은 위도의 서쪽 땅보다 훨씬 젖습니다 (상하이와 사하라).</summary>
+    [Fact]
+    public void SummerRainFallsOnTheEasternSubtropics()
+    {
+        Config cfg = Cfg(("planet.axis", new List<object?> { 0.0, 0.0, 1.0 }));
+        (CellGraph g, bool[] ocean, double[] lat, double[] lon) = OneContinent(cfg);
+        double[] summer = Moisture.Compute(g, ocean, null, cfg)!.Value.SummerRain;
+        double[] rain = Climate.GenerateClimate(g, cfg, ocean: ocean).GetFloat64("precip_m_per_yr");
+        bool Belt(int c) => !ocean[c] && lat[c] > 23.0 && lat[c] < 33.0;
+        double east = Mean(rain, c => Belt(c) && lon[c] > 45.0);
+        double west = Mean(rain, c => Belt(c) && lon[c] < -30.0);
+        Assert.True(east > 0.6 && east > 3.0 * west, $"동쪽 {east:F2} m/yr, 서쪽 {west:F2} m/yr");
+        Assert.True(Mean(summer, c => Math.Abs(lat[c]) > 65.0) < 0.05);
     }
 
     /// <summary>산맥을 넘은 바람은 마릅니다.</summary>
@@ -59,8 +74,8 @@ public sealed class MoistureTests
         {
             z[c] = !ocean[c] && lon[c] > -45.0 && lon[c] < -30.0 ? 4_000.0 : 0.0;
         }
-        double[] flat = Moisture.Factor(g, ocean, null, cfg)!;
-        double[] high = Moisture.Factor(g, ocean, z, cfg)!;
+        double[] flat = Moisture.Compute(g, ocean, null, cfg)!.Value.Factor;
+        double[] high = Moisture.Compute(g, ocean, z, cfg)!.Value.Factor;
         bool Lee(int c) => !ocean[c] && lat[c] > 42.0 && lat[c] < 55.0 && lon[c] > -20.0 && lon[c] < 10.0;
         Assert.True(Mean(high, Lee) < 0.85 * Mean(flat, Lee));
     }
@@ -70,8 +85,8 @@ public sealed class MoistureTests
     {
         Config off = Cfg(("moisture.enabled", false));
         (CellGraph g, bool[] ocean, _, _) = OneContinent(off);
-        Assert.Null(Moisture.Factor(g, ocean, null, off));
-        Assert.Null(Moisture.Factor(Graph.FlatGraph(8, 8, 25.0), new bool[64], null, Cfg()));
+        Assert.Null(Moisture.Compute(g, ocean, null, off));
+        Assert.Null(Moisture.Compute(Graph.FlatGraph(8, 8, 25.0), new bool[64], null, Cfg()));
         Assert.Throws<ArgumentException>(() => Moisture.Settings(Cfg(("moisture.dry_floor", 0.0))));
     }
 }

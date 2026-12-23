@@ -47,6 +47,14 @@ uv run python analysis/scale/scale_ladder_calcs.py
 
 실행 명령은 저장소 루트 기준이며, 표의 `D/`는 `data/derived/`, `C/`는 `data/cache/afrisar/data/`를 뜻합니다. 1 MB 미만의 핵심 요약 결과만 각 폴더의 `results/`에 커밋합니다.
 
+### 0. `river_fit/` — 진짜 강에서 잰 오목도와 가파름
+
+생성기의 강 경사를 정하는 두 값(θ, k_s)이 진짜 강과 맞는지 봅니다. 유역 40곳 가운데 자료가 넉넉한 29곳을 씁니다. 맥북 에어 M3에서 27초 걸립니다.
+
+| 스크립트 | 역할 | 입력 | 출력 |
+|---|---|---|---|
+| `fit_pilot.py` | 강들의 높이가 한 줄로 모이는 θ를 고르고, 깎이는 속도에 따라 k_s가 커지는 정도를 잼 | GLO-90, CHELSA, Global Aridity, OCTOPUS (`data/`) | 터미널 출력, 결과 JSON (이름을 주면) |
+
 ### 1. `afrisar/` — 가봉 TomoSAR 지형 및 수문 분석
 
 | 스크립트 | 역할 | 입력 | 출력 | 뒷받침하는 설계 근거 |

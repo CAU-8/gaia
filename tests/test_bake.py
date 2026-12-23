@@ -13,8 +13,8 @@ from bundles import read_json
 from PIL import Image
 
 HEIGHTMAP_STEMS = (
-    "heightmap", "surround25", "water", "water_table", "strata_top", "cave_mouth",
-    "heightmap_detail", "cave_mouth_detail",
+    "heightmap", "surround25", "surround_water25", "water", "water_table", "strata_top",
+    "cave_mouth", "heightmap_detail", "cave_mouth_detail",
 )  # fmt: skip
 WATER_NONE_M = -10_000.0
 

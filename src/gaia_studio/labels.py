@@ -105,6 +105,16 @@ COAST_CATS = [
     for i in range(len(COAST_KO))
 ]
 
+# 해안의 모양 (src/Gaia/Planet/CoastForms.cs 와 같은 번호).
+COAST_FORM_CATS = [
+    {"value": 0, "label": "해안 아님", "color": "#9a9a9a"},
+    {"value": 1, "label": "낮은 해안", "color": "#e6cf8b"},
+    {"value": 2, "label": "절벽", "color": "#7a4b3a"},
+    {"value": 3, "label": "물에 잠긴 골짜기", "color": "#2a9d8f"},
+    {"value": 4, "label": "피오르", "color": "#2f5fb3"},
+    {"value": 5, "label": "삼각주", "color": "#e76f51"},
+]
+
 ROCK_CATS = [
     {"value": i, "label": f"{ROCK_KO[i]} ({ROCK_NAMES[i]})", "color": hex_color(ROCK_COLOR_RGB[i])}
     for i in range(N_ROCKS)
@@ -554,6 +564,46 @@ FIELD_TEXT: dict[str, dict[str, Any]] = {
         "맨 암반이면 바위 해안, 강어귀 곁의 평평한 해안은 갯벌, 비탈이 10° 를 넘으면 자갈 해변, "
         "앞바다가 석회 모래면 흰 모래 해변, 나머지는 모래 해변입니다. 해안선을 따라 한 칸 폭의 "
         "줄로 보이므로 크게 확대해서 봅니다. 흰 모래 해변이 따뜻한 바다 곁에만 있어야 맞습니다.",
+    },
+    "wave_height_m": {
+        "label": "파도 높이",
+        "group": "해양",
+        "cmap": "viridis",
+        "read": "바다 칸의 파도 높이[m]입니다. 바람의 빠르기와 "
+        "바다가 트인 거리로 정합니다. 밝을수록 높습니다. 위도 50° 둘레의 "
+        "트인 바다가 가장 밝고, 적도와 만 안이 어두워야 맞습니다. "
+        "바람은 위도로만 정해 동서로 띠가 보입니다.",
+    },
+    "coast_form": {
+        "label": "해안의 모양",
+        "group": "해양",
+        "kind": "categorical",
+        "categories": COAST_FORM_CATS,
+        "read": "바다와 닿은 뭍 칸에 어떤 모양의 해안이 있는지입니다. 피오르는 빙하기에 얼음이 "
+        "바다까지 내려온 산지라 위도가 높은 산악 해안에만, 삼각주는 흙을 많이 나르는 강의 "
+        "어귀에만 있어야 맞습니다. 한 칸이 약 20 km 라 지형에는 그려지지 않고, "
+        "칸 안에 무엇이 있는지를 뜻합니다.",
+    },
+    "sea_cliff_m": {
+        "label": "해안 절벽 높이",
+        "group": "해양",
+        "cmap": "ylorbr",
+        "read": "파도가 6,000년 동안 깎아 만든 절벽의 높이[m]입니다. 진할수록 높습니다. "
+        "기복이 크고 파도가 센 해안이 진하고, 낮은 평야의 해안은 0 이어야 맞습니다.",
+    },
+    "inlet_depth_m": {
+        "label": "좁은 만의 물 깊이",
+        "group": "해양",
+        "cmap": "viridis",
+        "read": "육지로 파고든 좁은 만의 물 깊이[m]입니다. 피오르는 150~450 m, "
+        "물에 잠긴 강 골짜기는 20~60 m 입니다. 다른 칸은 0 입니다.",
+    },
+    "delta_channels": {
+        "label": "삼각주 물길 수",
+        "group": "해양",
+        "cmap": "viridis",
+        "read": "삼각주에서 강이 몇 갈래로 갈라지는지입니다. 강이 나르는 흙이 많고 파도가 낮을수록 "
+        "늘어납니다. 삼각주가 아닌 칸은 0 입니다.",
     },
     # --- 기후
     "precip_m_per_yr": {

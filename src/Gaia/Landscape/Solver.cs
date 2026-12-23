@@ -160,8 +160,8 @@ public static class Solver
     public const double InitNoiseWavelengthCells = 16.0;
     private const long StreamInitNoise = 7101;
 
-    // 평면 격자의 네 변을 높이는 양 [m] 과 폭 (격자 한 변 대비). 초기 노이즈(±10 m)를 넘어야 물이 처음부터 안쪽으로 흐릅니다.
-    internal const double InitEdgeRiseM = 50.0;
+    // 평면 격자의 네 변을 높이는 양 [m] 과 폭 (격자 한 변 대비). 초기 노이즈(±10 m)를 넘어야 물이 처음부터 안쪽으로 흐릅니다. 50 m 로 두면 세 시드에서 강이 변을 따라 0.5~1.0 km 흘렀습니다.
+    internal const double InitEdgeRiseM = 100.0;
     internal const double InitEdgeWidth = 0.125;
     public const int FreezeAfterFlips = 16;
 

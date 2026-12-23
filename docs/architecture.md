@@ -104,7 +104,7 @@ C# 생성기 라이브러리(`src/Gaia/`)는 역할과 계산 단계에 따라 *
 3. **`Planet/`**: 지각판 분할(`Plates.cs`), 지각 두께와 Airy 기준 고도(`Crust.cs`), 물 부피 또는 목표 면적 비율 기반 해수면(`Ocean.cs`), 판 경계 융기·침강 속도(`Uplift.cs`), 판이 바위를 누르는 방향(`Stress.cs`), 화산의 자리(`Volcanoes.cs`), 두 바다 판이 부딪치는 곳에서 지각이 두꺼워져 생기는 화산섬 줄(`IslandArcs.cs`), 대륙 둘레의 얕은 바다와 섬(`Shelf.cs`), 대륙에서 떨어져 나간 조각(`Fragments.cs`), 큰 강 앞바다 메우기(`RiverShelf.cs`), 위도·고도 기반 강수·기온·유출(`Climate.cs`), 바람이 바다에서 실어 온 물기(`Moisture.cs`), 거친 격자에서 `L0`로의 재료 전달(`Materials.cs`), 빙하 침식 범위 판정(`Glaciation.cs`), 기온과 건조 지수로 육상 생태계 9종(빙원·툰드라·북방림·온대 활엽수림·초원·관목지·사막·사바나·열대우림)을 분류하는 바이옴(`Biomes.cs`), 그리고 해수면 수온·해빙·하구 탁수 확산·파랑 노출도·해저 퇴적물·해안 지형 등 해양·해안 환경 필드 6종을 계산하는 `SeaFields.cs`.
 4. **`Geology/`**: 암석 12종의 침식·경사·투수율 물성표와 온도별 변성 규칙(`Rocks.cs`), 판 경계 거리에 따른 3종 층서 템플릿·습곡·지층 기둥 생성(`Model.cs`), 대륙 안쪽의 퇴적층 두께(`SedimentCover.cs`), 용암이 넓게 덮은 땅(`LavaFields.cs`), 그리고 섭입대 화산호 광맥 가능성(`prospect_lode`)과 하류 퇴적 사금 가능성(`prospect_placer`)을 계산하는 `Prospects.cs`.
 5. **`Hydro/`**: Priority-Flood 웅덩이 메우기(`Depressions.cs`), D8 물길 방향 선택(`Routing.cs`), 상류 면적·유량·퇴적물 누적(`Accumulate.cs`), 유역·하천 구간 추출(`Network.cs`), 분지별 유입량과 수면 증발량을 비교해 월류·합병(Fill–Spill–Merge)과 내륙 닫힌 호수(`lake_closed`)를 판정하는 `LakeBalance.cs`.
-6. **`Landscape/`**: 정상상태 지형 고도를 푸는 `Solver.cs`, 바다로 물이 못 나가는 분지를 고르는 `InlandBasins.cs`, 강가의 평평한 바닥을 만드는 `ValleyFloor.cs`, 추운 산의 골짜기를 U자로 넓히고 머리에 우묵한 자리를 파는 `GlacialValleys.cs`, 산지 출구에 부채꼴 퇴적층을 얹는 선상지(`Fans.cs`), 가파른 골짜기에 암석 붕괴 둑과 상류 충적 평지를 만드는 `Dams.cs`, 열곡 침강지와 빙하 침식지에 호수 분지를 파고 얕은 웅덩이를 메우는 `Hollows.cs`, `L0` 칸 내부의 능선–골짜기 높이 차를 추정하는 아격자 기복(`Relief.cs`), 히어로 유역 초기 지형을 4배 거친 격자에서 먼저 구하는 `Warmstart.cs`.
+6. **`Landscape/`**: 정상상태 지형 고도를 푸는 `Solver.cs`, 바다로 물이 못 나가는 분지를 고르는 `InlandBasins.cs`, 강가의 평평한 바닥을 만드는 `ValleyFloor.cs`, 추운 산의 골짜기를 U자로 넓히고 머리에 우묵한 자리를 파는 `GlacialValleys.cs`, 빙하의 끝과 옆에 둑을 쌓는 `Moraines.cs`, 산지 출구에 부채꼴 퇴적층을 얹는 선상지(`Fans.cs`), 가파른 골짜기에 암석 붕괴 둑과 상류 충적 평지를 만드는 `Dams.cs`, 열곡 침강지와 빙하 침식지에 호수 분지를 파고 얕은 웅덩이를 메우는 `Hollows.cs`, `L0` 칸 내부의 능선–골짜기 높이 차를 추정하는 아격자 기복(`Relief.cs`), 히어로 유역 초기 지형을 4배 거친 격자에서 먼저 구하는 `Warmstart.cs`.
 7. **`Subsurface/`**: 강·호수 수면과 수력 기하학 기반 강폭·수심(`Water.cs`), 토양·충적층 두께와 맨 암반 판정(`Soil.cs`), 투수율 기반 2층 지하수면(`Groundwater.cs`), 석회암·대리암 내 2단 동굴 고도와 입구(`Caves.cs`), 히어로 유역에서 지하수면 위에 뜬 작은 개울이 싱크홀로 사라졌다가 큰 강가 샘으로 솟아나는 카르스트 복류 하천(`KarstStreams.cs`), 싱크홀에서 샘까지 합류하는 3D 동굴 통로망(`CaveNetwork.cs`).
 8. **`Hero/` & `Volume/`**: 히어로 유역 최적 후보지를 고르는 `Finder.cs`, 구면 조각을 접평면 격자로 펼치는 `Domain.cs`, `L0` 경계조건을 받아 2~4단계를 25 m 격자로 다시 푸는 `Refine.cs`, 행성 없이 평면 유역만 바로 생성하는 `Flat.cs`, 흔들린 대표점 값을 정칙 칸 중앙으로 재배치하는 `Volume/NodeResample.cs`, 임의의 3D 좌표 $(x, y, z)$에서 재질·물·동굴 거리를 질의하는 `Volume/Sample.cs`(`HeroVolume`).
 9. **`Bake/`, `Metrics/`, `Compare/`, `NoiseWorld/`**: 묶음 입출력(`Bake/Bundle.cs`), Godot 뷰어용 회랑·지구본 베이킹(`Bake/Corridor.cs`, `Bake/Globe.cs`, 프랙탈 미세 거칠기 `Bake/Detail.cs`), 행성 16개·히어로 13개 지표를 채점하는 점수표(`Metrics/Scorecard.cs`), 기존 지형 생성 기법 10종과 Gaia를 동일 평면 격자에서 비교하는 `Compare/CompareRunner.cs`, 그리고 물리 시뮬레이션 없이 노이즈만으로 동일 규격의 대조용 행성·회랑·지구본을 생성하는 `NoiseWorld/NoiseRuns.cs`.
@@ -308,6 +308,7 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
    - **바이옴(`biome`)**: 최종 기온과 건조 지수($\text{AI} = P / \text{PET}$)로 육지를 9종 생태계(빙원·툰드라·북방림·온대 활엽수림·초원·관목지·사막·사바나·열대우림)로, 바다를 `0`으로 분류합니다.
    - **광상 가능성(`prospect_lode`, `prospect_placer`, 행성 단계)**: 섭입대 상판 화산호 띠를 따라 군집 형태로 분포하는 구리·금 원래 광맥 가능성(`prospect_lode`, 0~1)과, 상류 광맥에서 침식된 입자가 하류 급감 경사·선상지·충적층에 모이는 사금 가능성(`prospect_placer`, 0~1)을 계산합니다.
    - **해양·해안 환경 필드 6종(`Planet/SeaFields.cs`, 행성 단계)**: 게임 생태계·자원 배치가 바로 읽을 수 있도록 해수면 수온(`sea_temp_c`, 결빙 하한 $-1.8\text{ }^\circ\text{C}$), 해빙(`sea_ice`), 하구 탁수 확산(`river_plume`), 16방향 바다 개방 거리 기반 파랑 노출도(`wave_exposure`), 해저 바닥 재질(`seabed`: 펄·모래·자갈·암반·석회 모래), 해안 지형(`coast_kind`: 모래 해변·자갈 해변·암석 해안·갯벌·흰 모래 해변)을 생성합니다.
+   - **해안의 모양 필드 5종(`Planet/CoastForms.cs`, 행성 단계)**: 파도 높이, 절벽·낮은 해안·물에 잠긴 골짜기·피오르·삼각주를 가르는 번호, 절벽의 높이, 만의 깊이, 삼각주의 물길 수를 해안 칸마다 적습니다. 땅의 높이는 바꾸지 않습니다.
 
 ---
 
@@ -329,7 +330,7 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 
 히어로 유역 안에서 본류와 주요 지류를 따라 후보 직사각형을 탐색해 지표 암석 다양성, 경사 다양성, 동굴, 강, 호수(가장자리 100 m 안쪽 호수 면적 기준), 동굴의 큰 방 6개 항목 점수가 가장 높은 $6\text{ km} \times 1\text{ km}$ **회랑**을 고릅니다(`Corridor.ChooseCorridor`).
 
-먼저 흔들린 대표점의 고도와 수위를 칸 중앙으로 재배치(`NodeResample.SurfaceToCellCenters`)한 뒤, 회랑을 2 m 간격으로 샘플링해 기본 높이맵(`heightmap.bin`, $501 \times 3001$ 표본), 수면(`water.bin`), 2층 지하수면(`water_table.bin`, `water_table_lower.bin`), 동굴 입구 거리 맵(`cave_mouth.bin`)을 굽습니다. 25 m 격자가 담지 못하는 50 m 미만의 미세 거칠기는 시각 전용 높이맵 `heightmap_detail.bin`에 별도로 합성하며(`Detail.AddFractalDetail`, 수체 주변 6 m 제외), 동굴 내벽은 등위면 추출로 `caves.glb` 메시에 저장합니다.
+먼저 흔들린 대표점의 고도와 수위를 칸 중앙으로 재배치(`NodeResample.SurfaceToCellCenters`)한 뒤, 회랑을 2 m 간격으로 샘플링해 기본 높이맵(`heightmap.bin`, $501 \times 3001$ 표본), 수면(`water.bin`), 회랑 둘레의 25 m 지형과 수면(`surround25.bin`, `surround_water25.bin`), 2층 지하수면(`water_table.bin`, `water_table_lower.bin`), 동굴 입구 거리 맵(`cave_mouth.bin`)을 굽습니다. 25 m 격자가 담지 못하는 50 m 미만의 미세 거칠기는 시각 전용 높이맵 `heightmap_detail.bin`에 별도로 합성하며(`Detail.AddFractalDetail`, 수체 주변 6 m 제외), 동굴 내벽은 등위면 추출로 `caves.glb` 메시에 저장합니다.
 
 마지막으로 `Corridor.BakeStrata`가 `HeroVolume.EvaluateGridCoarse`를 호출해 지표 아래 306 m까지 수평 4 m × 수직 2 m 복셀($1501 \times 251 \times 153$)마다 재질 번호를 기록한 `strata.u8`을 생성합니다.
 
@@ -398,7 +399,7 @@ $$S(c, l) = \max\!\left(S_{\min},\ \min\!\left(S_{\text{crit}, l},\ \frac{1}{1 /
 
 `engine/` 프로젝트는 `src/Gaia` 라이브러리를 직접 참조합니다. 시작 화면(`scenes/start.tscn`, `Scripts/StartMenu.cs`)에서 **'행성 만들기'** 또는 **'노이즈 비교본'** 버튼을 누르면 각각 `Runs.All`과 `NoiseRuns.All`을 백그라운드에서 호출해 생성부터 베이킹까지 마친 뒤 바로 3D 장면을 엽니다. CLI나 스튜디오가 미리 구워 둔 실행 폴더도 그대로 불러옵니다.
 
-- **회랑 장면(`scenes/main.tscn`, `Scripts/Main.cs`)**: `<실행>/corridor/` 폴더에서 2 m 높이맵(`heightmap.bin`, 프랙탈 디테일 `heightmap_detail.bin`), 주변 25 m 지형(`surround25.bin`), 수면(`water.bin`), 2층 지하수면(`water_table.bin`, `water_table_lower.bin`), 동굴 메시(`caves.glb`), 3D 재질 볼륨(`strata.u8`, `strata_top.bin`)을 읽어 렌더링합니다(`Scripts/BakedLayers.cs`).
+- **회랑 장면(`scenes/main.tscn`, `Scripts/Main.cs`)**: `<실행>/corridor/` 폴더에서 2 m 높이맵(`heightmap.bin`, 프랙탈 디테일 `heightmap_detail.bin`), 주변 25 m 지형과 수면(`surround25.bin`, `surround_water25.bin`), 수면(`water.bin`), 2층 지하수면(`water_table.bin`, `water_table_lower.bin`), 동굴 메시(`caves.glb`), 3D 재질 볼륨(`strata.u8`, `strata_top.bin`)을 읽어 렌더링합니다(`Scripts/BakedLayers.cs`).
   - **청크 분할과 거리별 LOD**: `HeightmapTerrain.cs`와 `HeightmapLoader.BuildChunkArrays`가 높이맵을 64 × 64칸 청크로 나누어 화면 밖 청크를 컬링하고, 먼 청크는 단순화된 삼각형 격자(LOD)로 그리며 청크 경계 틈은 가장자리 스커트(치마) 벽으로 메워 프레임 속도를 유지합니다.
   - **동굴 보행 진입**: `CaveCollision.cs`가 동굴 메시를 128 m 구간별 충돌체로 구성하고, `HeightmapLoader.BuildHoleSet`이 동굴 입구·싱크홀 위치(`cave_mouth.bin < 0`)의 지표 충돌면에 구멍을 뚫어 걷기 모드에서 땅속 동굴로 직접 걸어 들어갈 수 있습니다.
   - **단면 칼(`X` 키)**: 카메라 앞 수직 절단면을 기준으로 지형·수면·동굴 앞쪽을 잘라 내고(`shaders/cross_section.gdshader`), 잘린 단면 위에 `strata.u8` 3D 텍스처의 지층 색상과 두 지하수면 경계선을 실시간으로 그립니다(`shaders/strata_section.gdshader`).

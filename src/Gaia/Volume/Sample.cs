@@ -727,6 +727,38 @@ public sealed class HeroVolume
         }
     }
 
+    /// <summary>석회암 평지에 흩어진 꺼진 땅. 설정이나 필드가 없으면 null.</summary>
+    public DolineField? Dolines { get; private set; }
+
+    // 싱크홀과 상관없이 완만한 석회암 땅에 흩어진 꺼진 땅을 놓습니다 (DolineField).
+    private void BuildDolineField(Config cfg, FieldSet fields, bool[] soluble)
+    {
+        Dolines = null;
+        DolineFieldSettings? st = DolineFieldSettings.FromConfig(cfg);
+        if (st is null || !fields.Contains("slope") || !fields.Contains("runoff_m_per_yr") || !fields.Contains("water_table_lower_m"))
+        {
+            return;
+        }
+        int n = Ny * Nx;
+        double[] slope = fields.GetFloat64("slope");
+        double[] table = fields.GetFloat64("water_table_lower_m");
+        double[] ground = fields.GetFloat64("z_m");
+        double[] vadose = new double[n];
+        double[] room = new double[n];
+        for (int c = 0; c < n; c++)
+        {
+            vadose[c] = double.IsFinite(table[c]) ? ground[c] - table[c] : 0.0;
+            room[c] = vadose[c];
+            for (int k = 0; k < NLevels; k++)
+            {
+                double lv = CaveLevels[(k * n) + c];
+                room[c] = double.IsFinite(lv) ? Math.Min(room[c], ground[c] - lv) : room[c];
+            }
+        }
+        Dolines = DolineField.Build(
+            Ny, Nx, Dx, X0, Y0, soluble, (x, y, r) => MeanSlopeAround(slope, x, y, r), fields.GetFloat64("runoff_m_per_yr"), vadose, room, st, Seed);
+    }
+
     /// <summary>싱크홀 가운데, 둘레 땅이 가팔라 그릇 모양으로 꺼뜨리지 않은 것의 수.</summary>
     public int NSteepSinks { get; private set; }
 
@@ -1454,6 +1486,7 @@ public sealed class HeroVolume
             cavesCfg.Contains("doline_depth_ratio") ? cfg.F("caves.doline_depth_ratio") : 0.0,
             cavesCfg.Contains("doline_max_slope") ? cfg.F("caves.doline_max_slope") : double.PositiveInfinity,
             fields.Contains("slope") ? fields.GetFloat64("slope") : null);
+        BuildDolineField(cfg, fields, sinkAllowed);
 
         // --- 3. 캡슐 목록: 층 통로와 수직굴(그물), 그 뒤에 입구 굴
         CaveShapeParams? shape = CaveShapeParams.FromConfig(cfg);
@@ -1959,14 +1992,14 @@ public sealed class HeroVolume
             waterDist[c] = Math.Min(lakeDist[c], riverGap);
             m[c] = Smoothstep01((waterDist[c] - WaterCalmM) / WaterCalmM);
         }
-        if (_dolineOf.Length > 0)
+        if (_dolineOf.Length > 0 || Dolines is { Count: > 0 })
         {
-            // 싱크홀 둘레의 꺼진 땅. 물가(WaterCalmM 안)에서는 꺼뜨리지 않아 강바닥과 호숫가가 그대로입니다.
+            // 싱크홀 둘레와 석회암 평지의 꺼진 땅. 물가(WaterCalmM 안)에서는 꺼뜨리지 않아 강바닥과 호숫가가 그대로입니다.
             Parallelism.For(0, cN, c =>
             {
                 if (m[c] > 0.0)
                 {
-                    zSurface[c] -= m[c] * DolineDepthAt(x[c], y[c]);
+                    zSurface[c] -= m[c] * Math.Max(DolineDepthAt(x[c], y[c]), Dolines?.DepthAt(x[c], y[c]) ?? 0.0);
                 }
             });
         }
@@ -2596,6 +2629,46 @@ public sealed class HeroVolume
         }
         return o;
     }, x, y);
+
+    /// <summary>
+    /// 회랑 둘레를 그리는 히어로 칸마다의 지표와 수면 [m] (칸 중심 순서). 수면이 없는 칸은 NaN.
+    /// </summary>
+    /// <remarks>
+    /// 히어로 칸의 높이(Z)는 강둑의 높이라, 깊은 강의 바닥을 담지 않습니다. 회랑만 강바닥을 파면 가장자리에서 강이 끊기고 벽이 섭니다.
+    /// 그래서 강의 반폭이 칸 한 변 이상인 넓은 강 안의 칸은 강바닥 높이로 낮추고, 그 위에 수면을 둡니다.
+    /// 더 좁은 강은 칸 중심이 강을 비켜 가는 일이 잦아 토막 난 웅덩이가 되므로 그대로 둡니다. 깊이도 3 m 를 넘지 않습니다.
+    /// 예: 폭 687 m, 깊이 21.5 m 인 강(laptop 시드 3)은 강둑에서 21.5 m 낮은 바닥과 그 위의 수면을 얻습니다.
+    /// </remarks>
+    public (double[] Ground, double[] Water) Surroundings()
+    {
+        (double[] x, double[] y) = CellCenters();
+        double[] bed = SurfaceHeight(x, y);
+        double[] level = ByChunks((xx, yy) =>
+        {
+            ColumnValues cols = Columns(xx, yy);
+            double[] o = new double[xx.Length];
+            for (int c = 0; c < o.Length; c++)
+            {
+                bool wide = cols.RiverHalfWidth[c] >= Dx && cols.RiverDist[c] <= cols.RiverHalfWidth[c];
+                o[c] = wide ? Fmax(cols.LakeLevel[c], cols.RiverLevel[c]) : cols.LakeLevel[c];
+            }
+            return o;
+        }, x, y);
+        double[] ground = (double[])Z.Clone();
+        for (int c = 0; c < ground.Length; c++)
+        {
+            double low = Math.Min(ground[c], bed[c]);
+            if (double.IsFinite(level[c]) && level[c] > low)
+            {
+                ground[c] = low;
+            }
+            else
+            {
+                level[c] = double.NaN;
+            }
+        }
+        return (ground, level);
+    }
 
     /// <summary>지하수면 z_gw (water_table, 쌍선형 보간).</summary>
     public double[] WaterTable(double[] x, double[] y) => MapBilinear(ZGwMap, x, y);

@@ -18,6 +18,7 @@ CORRIDOR_FILES = (
     "heightmap.bin",
     "heightmap.json",
     "surround25.bin",
+    "surround_water25.bin",
     "water.bin",
     "water_table.bin",
     "water_table_lower.bin",
